@@ -1,6 +1,6 @@
 /**
  * ClientHub
- * OCR Worker - Phase 2: Model Loading, Session Creation & Preprocessing
+ * OCR Worker - Phase 3: DB Post-Processing & Bounding Box Extraction
  */
 
 /**
@@ -15,7 +15,7 @@ importScripts(
  */
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/';
 
-console.log('[OCR Worker] Started - Phase 2');
+console.log('[OCR Worker] Started - Phase 3');
 
 let detSession = null;
 let recSession = null;
@@ -23,10 +23,11 @@ let recSession = null;
 /**
  * Send status messages to main thread
  */
-function sendStatus(status, message = '') {
+function sendStatus(status, message = '', extra = {}) {
     self.postMessage({
         status,
-        message
+        message,
+        ...extra
     });
 }
 
@@ -72,7 +73,7 @@ function calculateTargetDimensions(width, height, maxSideLen = 960) {
             ratio = maxSideLen / width;
         }
     }
-    
+
     let targetWidth = Math.round(width * ratio);
     let targetHeight = Math.round(height * ratio);
 
@@ -91,7 +92,7 @@ function calculateTargetDimensions(width, height, maxSideLen = 960) {
  */
 function preprocessImage(imageData, targetWidth, targetHeight) {
     const { data, width: srcWidth, height: srcHeight } = imageData;
-    
+
     const float32Data = new Float32Array(3 * targetHeight * targetWidth);
     const mean = [0.485, 0.456, 0.406];
     const std = [0.229, 0.224, 0.225];
@@ -121,6 +122,205 @@ function preprocessImage(imageData, targetWidth, targetHeight) {
 }
 
 /**
+ * Converts a detection probability map into a binary mask (0 or 1).
+ */
+function binarizeProbabilityMap(probMap, width, height, thresh = 0.3) {
+    const mask = new Uint8Array(width * height);
+    for (let i = 0; i < mask.length; i++) {
+        mask[i] = probMap[i] > thresh ? 1 : 0;
+    }
+    return mask;
+}
+
+/**
+ * Extracts connected foreground components from a binary mask.
+ */
+function extractComponents(mask, width, height, minArea = 9) {
+    const visited = new Uint8Array(width * height);
+    const components = [];
+
+    // 4-connected neighbors
+    const dirs = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1]
+    ];
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const startIdx = y * width + x;
+            if (!mask[startIdx] || visited[startIdx]) continue;
+
+            const stack = [[x, y]];
+            visited[startIdx] = 1;
+
+            const pixels = [];
+            let minX = x, maxX = x, minY = y, maxY = y;
+            let boundaryCount = 0;
+
+            while (stack.length > 0) {
+                const [cx, cy] = stack.pop();
+                pixels.push([cx, cy]);
+
+                if (cx < minX) minX = cx;
+                if (cx > maxX) maxX = cx;
+                if (cy < minY) minY = cy;
+                if (cy > maxY) maxY = cy;
+
+                let isBoundary = false;
+                for (let d = 0; d < dirs.length; d++) {
+                    const nx = cx + dirs[d][0];
+                    const ny = cy + dirs[d][1];
+
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height) {
+                        isBoundary = true;
+                        continue;
+                    }
+
+                    const nIdx = ny * width + nx;
+                    if (!mask[nIdx]) {
+                        isBoundary = true;
+                    } else if (!visited[nIdx]) {
+                        visited[nIdx] = 1;
+                        stack.push([nx, ny]);
+                    }
+                }
+
+                if (isBoundary) boundaryCount++;
+            }
+
+            if (pixels.length >= minArea) {
+                components.push({
+                    pixels,
+                    area: pixels.length,
+                    perimeter: Math.max(boundaryCount, 1),
+                    bbox: { minX, minY, maxX, maxY }
+                });
+            }
+        }
+    }
+
+    return components;
+}
+
+/**
+ * Computes polygon area using the Shoelace formula.
+ */
+function computePolygonArea(polygon) {
+    let area = 0;
+    const n = polygon.length;
+    for (let i = 0; i < n; i++) {
+        const [x1, y1] = polygon[i];
+        const [x2, y2] = polygon[(i + 1) % n];
+        area += x1 * y2 - x2 * y1;
+    }
+    return Math.abs(area) * 0.5;
+}
+
+/**
+ * Computes polygon perimeter.
+ */
+function computePolygonPerimeter(polygon) {
+    let peri = 0;
+    const n = polygon.length;
+    for (let i = 0; i < n; i++) {
+        const [x1, y1] = polygon[i];
+        const [x2, y2] = polygon[(i + 1) % n];
+        peri += Math.hypot(x2 - x1, y2 - y1);
+    }
+    return peri;
+}
+
+/**
+ * Expands a 4-point polygon outward by `expandDist` pixels around its centroid.
+ */
+function expandQuadOutward(quad, expandDist) {
+    let cx = 0, cy = 0;
+    for (const [x, y] of quad) {
+        cx += x;
+        cy += y;
+    }
+    cx /= quad.length;
+    cy /= quad.length;
+
+    return quad.map(([x, y]) => {
+        const dx = x - cx;
+        const dy = y - cy;
+        const len = Math.hypot(dx, dy) || 1;
+        return [
+            x + (dx / len) * expandDist,
+            y + (dy / len) * expandDist
+        ];
+    });
+}
+
+/**
+ * Post-processes DB detection output into scaled polygon bounding boxes.
+ */
+function postProcessDbOutput(
+    probMap,
+    detWidth,
+    detHeight,
+    srcWidth,
+    srcHeight,
+    options = {}
+) {
+    const {
+        thresh = 0.3,
+        boxThresh = 0.5,
+        unclipRatio = 1.6,
+        minArea = 9
+    } = options;
+
+    const mask = binarizeProbabilityMap(probMap, detWidth, detHeight, thresh);
+    const components = extractComponents(mask, detWidth, detHeight, minArea);
+
+    const scaleX = srcWidth / detWidth;
+    const scaleY = srcHeight / detHeight;
+    const boxes = [];
+
+    for (const comp of components) {
+        let scoreSum = 0;
+        for (const [px, py] of comp.pixels) {
+            scoreSum += probMap[py * detWidth + px];
+        }
+        const score = scoreSum / comp.pixels.length;
+        if (score < boxThresh) continue;
+
+        const { minX, minY, maxX, maxY } = comp.bbox;
+        let quad = [
+            [minX, minY],
+            [maxX + 1, minY],
+            [maxX + 1, maxY + 1],
+            [minX, maxY + 1]
+        ];
+
+        const area = computePolygonArea(quad);
+        const perimeter = Math.max(computePolygonPerimeter(quad), 1);
+        const expandDist = (area * unclipRatio) / perimeter;
+
+        quad = expandQuadOutward(quad, expandDist);
+
+        const scaledBox = quad.map(([qx, qy]) => {
+            const clampedX = Math.max(0, Math.min(detWidth, qx));
+            const clampedY = Math.max(0, Math.min(detHeight, qy));
+            return [
+                Math.round(clampedX * scaleX),
+                Math.round(clampedY * scaleY)
+            ];
+        });
+
+        boxes.push({
+            points: scaledBox,
+            score: Number(score.toFixed(4))
+        });
+    }
+
+    return boxes;
+}
+
+/**
  * Handle execution of OCR pipeline
  */
 async function handleRunOcr(payload) {
@@ -144,13 +344,30 @@ async function handleRunOcr(payload) {
         // 2. Run text detection inference session
         const feeds = { [detSession.inputNames[0]]: inputTensor };
         const detOutputs = await detSession.run(feeds);
-        
-        // 3. Output detection tensor ready for post-processing
+
+        // 3. DB post-processing and bounding box extraction
         const outputTensor = detOutputs[detSession.outputNames[0]];
+        const dims = outputTensor.dims;
+        const detHeight = dims[dims.length - 2];
+        const detWidth = dims[dims.length - 1];
+
+        const boxes = postProcessDbOutput(
+            outputTensor.data,
+            detWidth,
+            detHeight,
+            imageData.width,
+            imageData.height,
+            {
+                thresh: 0.3,
+                boxThresh: 0.5,
+                unclipRatio: 1.6
+            }
+        );
 
         sendStatus(
             'COMPLETE',
-            'OCR detection inference executed successfully'
+            `OCR detection executed with ${boxes.length} bounding box(es) extracted`,
+            { boxes }
         );
 
     } catch (error) {
