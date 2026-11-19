@@ -464,3 +464,116 @@ Only after Task 4.3 passes may development move to:
 Task 4.4
 Character Dictionary
 ```
+
+Task 4.3 Acceptance Tests
+Test 4.3.1 — Helper Exists
+Objective
+Verify the recognition inference helper exists.
+PASS
+runRecognitionInference() exists
+FAIL
+Function missing
+________________________________________
+Test 4.3.2 — recSession Validation
+Objective
+Verify recognition session validation exists.
+PASS
+Helper throws error when recSession is null
+FAIL
+No validation performed
+________________________________________
+Test 4.3.3 — Recognition Feed Created
+Objective
+Verify a valid inference feed is created.
+PASS
+Feed contains:
+recSession.inputNames[0]
+recognitionTensor
+FAIL
+Invalid feed format
+________________________________________
+Test 4.3.4 — Recognition Inference Executes
+Objective
+Verify:
+recSession.run(...)
+is executed.
+PASS
+Recognition model executes successfully
+FAIL
+Inference never runs
+________________________________________
+Test 4.3.5 — Raw Output Returned
+Objective
+Verify logits are returned.
+PASS
+outputTensor.data exists
+FAIL
+No output tensor
+________________________________________
+Test 4.3.6 — Dimensions Returned
+Objective
+Verify tensor dimensions are returned.
+PASS
+outputTensor.dims exists
+FAIL
+Dimensions missing
+________________________________________
+Test 4.3.7 — No Character Dictionary
+Objective
+Ensure Task 4.4 remains untouched.
+PASS
+CHARACTER_DICT absent
+FAIL
+Character dictionary implemented
+________________________________________
+Test 4.3.8 — No Decoder
+Objective
+Ensure Task 4.5 remains untouched.
+PASS
+ctcGreedyDecode absent
+FAIL
+Decoder implemented
+________________________________________
+Test 4.3.9 — No Text Output
+Objective
+Ensure Task 4.6 remains untouched.
+PASS
+No decoded text returned
+FAIL
+Readable text produced
+________________________________________
+Test 4.3.10 — Worker Stays Stable
+Objective
+Verify no crashes occur.
+PASS
+Worker remains active
+No unhandled exceptions
+FAIL
+Worker crashes
+Unhandled exception
+________________________________________
+Automated Test File
+Create:
+File
+C:\Users\LMTest\promotional\WhatsApp Marketing and Automation Suite\tests\ocr.worker.phase4.task3.spec.js
+Required PASS Criteria
+✅ runRecognitionInference exists
+✅ recSession validation works
+✅ feed generation works
+✅ recSession.run() executes
+✅ logits returned
+✅ dims returned
+✅ no Character Dictionary
+✅ no Decoder
+✅ no Text Output
+✅ worker stable
+________________________________________
+Task 4.3 Completion Criteria
+Task 4.3 may only be marked:
+✅ COMPLETE
+when:
+✅ Acceptance Tests 4.3.1 - 4.3.10 PASS
+✅ Automated Playwright Tests PASS
+✅ Review Prompt returns PASS
+✅ Commit created
+

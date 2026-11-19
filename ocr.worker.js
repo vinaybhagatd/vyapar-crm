@@ -320,6 +320,179 @@ function postProcessDbOutput(
     return boxes;
 }
 
+
+/**
+ * Crop a text region from ImageData using a bounding box.
+ *
+ * Input:
+ * - ImageData
+ * - Bounding Box returned from postProcessDbOutput()
+ *
+ * Output:
+ * - Cropped ImageData
+ */
+function cropTextRegion(imageData, box) {
+
+    const sourceWidth = imageData.width;
+    const sourceHeight = imageData.height;
+    const sourceData = imageData.data;
+
+    const xs = box.points.map(point => point[0]);
+    const ys = box.points.map(point => point[1]);
+
+    const minX = Math.max(
+        0,
+        Math.floor(Math.min(...xs))
+    );
+
+    const minY = Math.max(
+        0,
+        Math.floor(Math.min(...ys))
+    );
+
+    const maxX = Math.min(
+        sourceWidth,
+        Math.ceil(Math.max(...xs))
+    );
+
+    const maxY = Math.min(
+        sourceHeight,
+        Math.ceil(Math.max(...ys))
+    );
+
+    const cropWidth = Math.max(1, maxX - minX);
+    const cropHeight = Math.max(1, maxY - minY);
+
+    const croppedData = new Uint8ClampedArray(
+        cropWidth * cropHeight * 4
+    );
+
+    for (let y = 0; y < cropHeight; y++) {
+
+        for (let x = 0; x < cropWidth; x++) {
+
+            const srcX = minX + x;
+            const srcY = minY + y;
+
+            const srcIndex =
+                (srcY * sourceWidth + srcX) * 4;
+
+            const dstIndex =
+                (y * cropWidth + x) * 4;
+
+            croppedData[dstIndex] =
+                sourceData[srcIndex];
+
+            croppedData[dstIndex + 1] =
+                sourceData[srcIndex + 1];
+
+            croppedData[dstIndex + 2] =
+                sourceData[srcIndex + 2];
+
+            croppedData[dstIndex + 3] =
+                sourceData[srcIndex + 3];
+        }
+    }
+
+    return {
+        width: cropWidth,
+        height: cropHeight,
+        data: croppedData
+    };
+}
+
+/**
+ * Convert cropped text image into a PP-OCRv4
+ * recognition tensor.
+ 
+  Output shape:
+ * [1, 3, 48, 320]
+ */
+function preprocessForRecognition(croppedImage) {
+    const targetWidth = 320;
+    const targetHeight = 48;
+    const {
+        width: srcWidth,
+        height: srcHeight,
+        data
+    } = croppedImage;
+    const tensorData =
+        new Float32Array(
+            3 * targetWidth * targetHeight
+        );
+    for (let y = 0; y < targetHeight; y++) {
+        for (let x = 0; x < targetWidth; x++) {
+            const srcX = Math.min(
+                Math.floor(
+                    (x / targetWidth) * srcWidth
+                ),
+                srcWidth - 1
+            );
+            const srcY = Math.min(
+                Math.floor(
+                    (y / targetHeight) * srcHeight
+                ),
+                srcHeight - 1
+            );
+            const srcIndex =
+                (srcY * srcWidth + srcX) * 4;
+            const r =
+                (data[srcIndex] / 255.0 - 0.5) / 0.5;
+            const g =
+                (data[srcIndex + 1] / 255.0 - 0.5) / 0.5;
+            const b =
+                (data[srcIndex + 2] / 255.0 - 0.5) / 0.5;
+            const pixelIndex =
+                y * targetWidth + x;
+            const channelSize =
+                targetWidth * targetHeight;
+            tensorData[pixelIndex] = r;
+            tensorData[channelSize + pixelIndex] = g;
+            tensorData[channelSize * 2 + pixelIndex] = b;
+        }
+    }
+    return new ort.Tensor(
+        'float32',
+        tensorData,
+        [1, 3, targetHeight, targetWidth]
+    );
+}
+
+
+/**
+ * Execute recognition inference and return raw logits.
+ 
+  Input:
+   - Recognition tensor
+ 
+ * Output:
+   - Raw recognition logits
+   - Tensor dimensions
+ */
+async function runRecognitionInference(recognitionTensor) {
+    if (!recSession) {
+        throw new Error(
+            'Recognition model is not initialized'
+        );
+    }
+    const feeds = {
+        [recSession.inputNames[0]]:
+            recognitionTensor
+    };
+    const outputs =
+        await recSession.run(feeds);
+    const outputTensor =
+        outputs[
+            recSession.outputNames[0]
+        ];
+    return {
+        logits: outputTensor.data,
+        dims: outputTensor.dims
+    };
+}
+
+
+
 /**
  * Handle execution of OCR pipeline
  */
