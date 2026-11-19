@@ -435,3 +435,22 @@ Only after Phase 4 is complete may development proceed to:
 Phase 5
 Lead Entity Extraction
 ```
+## Task 4.2 Status
+
+COMPLETED ✅
+
+Acceptance Tests:
+✅ preprocessForRecognition exists
+✅ returns ONNX tensor
+✅ shape = [1,3,48,320]
+✅ normalization implemented
+✅ CHW layout implemented
+✅ no recSession.run()
+✅ no decoder
+✅ no OCR text generation
+
+Playwright Validation:
+7 passed
+
+Result:
+PASS ✅
