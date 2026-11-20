@@ -1,86 +1,37 @@
 /**
  * ClientHub
- * OCR Worker - Phase 3: DB Post-Processing & Bounding Box Extraction
+ * OCR Worker - Phase 5: Entity Extraction (Lead Parsing)
  */
 
-/**
- * Load ONNX Runtime Web
- */
 importScripts(
     'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js'
 );
 
-/**
- * Configure WASM paths
- */
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/';
 
-console.log('[OCR Worker] Started - Phase 3');
+console.log('[OCR Worker] Started - Phase 5');
 
 let detSession = null;
 let recSession = null;
 
-/**
- * PP-OCRv4 Character Dictionary
- *
- * Task 4.4.1
- *
- * Decoder not implemented yet.
- */
 const CHARACTER_DICT = [
     'blank',
-
     '0','1','2','3','4','5','6','7','8','9',
-
     'a','b','c','d','e','f','g','h','i','j',
     'k','l','m','n','o','p','q','r','s','t',
     'u','v','w','x','y','z',
-
     'A','B','C','D','E','F','G','H','I','J',
     'K','L','M','N','O','P','Q','R','S','T',
     'U','V','W','X','Y','Z'
 ];
 
-/**
- * Return character from PP-OCR dictionary.
- *
- * Task 4.4.1
- */
 function getCharacterByIndex(index) {
-
-    try {
-
-        if (
-            typeof index !== 'number' ||
-            index < 0 ||
-            index >= CHARACTER_DICT.length
-        ) {
-            return null;
-        }
-
-        return CHARACTER_DICT[index];
-
-    } catch {
-
-        return null;
-    }
-}
-
-function getCharacterByIndex(index) {
-    if (
-        typeof index !== 'number' ||
-        index < 0 ||
-        index >= CHARACTER_DICT.length
-    ) {
+    if (typeof index !== 'number' || index < 0 || index >= CHARACTER_DICT.length) {
         return null;
     }
     return CHARACTER_DICT[index];
 }
 
-
-/**
- * Send status messages to main thread
- */
 function sendStatus(status, message = '', extra = {}) {
     self.postMessage({
         status,
@@ -89,14 +40,10 @@ function sendStatus(status, message = '', extra = {}) {
     });
 }
 
-/**
- * Handle initialization and loading of ONNX models
- */
 async function handleInit() {
     try {
         console.log('[OCR Worker] INIT received — loading models');
 
-        // Load text detection and recognition ONNX models
         detSession = await ort.InferenceSession.create('ch_PP-OCRv4_det_infer.onnx', {
             executionProviders: ['wasm']
         });
@@ -105,55 +52,32 @@ async function handleInit() {
             executionProviders: ['wasm']
         });
 
-        sendStatus(
-            'READY',
-            'Models loaded and sessions created successfully'
-        );
-
+        sendStatus('READY', 'Models loaded and sessions created successfully');
     } catch (error) {
         console.error('[OCR Worker] Initialization error:', error);
-        sendStatus(
-            'ERROR',
-            error?.message || 'Model initialization failed'
-        );
+        sendStatus('ERROR', error?.message || 'Model initialization failed');
     }
 }
 
-/**
- * Resize dimensions to be multiples of 32 while preserving aspect ratio
- */
 function calculateTargetDimensions(width, height, maxSideLen = 960) {
     let ratio = 1.0;
     if (Math.max(height, width) > maxSideLen) {
-        if (height > width) {
-            ratio = maxSideLen / height;
-        } else {
-            ratio = maxSideLen / width;
-        }
+        ratio = height > width ? maxSideLen / height : maxSideLen / width;
     }
 
-    let targetWidth = Math.round(width * ratio);
-    let targetHeight = Math.round(height * ratio);
-
-    // Ensure dimensions are multiples of 32
-    targetWidth = Math.round(targetWidth / 32) * 32;
-    targetHeight = Math.round(targetHeight / 32) * 32;
-
-    targetWidth = Math.max(32, targetWidth);
-    targetHeight = Math.max(32, targetHeight);
+    let targetWidth = Math.max(32, Math.round(Math.round(width * ratio) / 32) * 32);
+    let targetHeight = Math.max(32, Math.round(Math.round(height * ratio) / 32) * 32);
 
     return { targetWidth, targetHeight, ratio };
 }
 
-/**
- * Preprocesses raw ImageData into an ort.Tensor for PP-OCRv4 detection
- */
 function preprocessImage(imageData, targetWidth, targetHeight) {
     const { data, width: srcWidth, height: srcHeight } = imageData;
 
     const float32Data = new Float32Array(3 * targetHeight * targetWidth);
     const mean = [0.485, 0.456, 0.406];
     const std = [0.229, 0.224, 0.225];
+    const channelSize = targetHeight * targetWidth;
 
     for (let h = 0; h < targetHeight; h++) {
         for (let w = 0; w < targetWidth; w++) {
@@ -165,23 +89,16 @@ function preprocessImage(imageData, targetWidth, targetHeight) {
             const g = data[srcIdx + 1] / 255.0;
             const b = data[srcIdx + 2] / 255.0;
 
-            const channelSize = targetHeight * targetWidth;
             const rIdx = h * targetWidth + w;
-            const gIdx = channelSize + rIdx;
-            const bIdx = channelSize * 2 + rIdx;
-
             float32Data[rIdx] = (r - mean[0]) / std[0];
-            float32Data[gIdx] = (g - mean[1]) / std[1];
-            float32Data[bIdx] = (b - mean[2]) / std[2];
+            float32Data[channelSize + rIdx] = (g - mean[1]) / std[1];
+            float32Data[channelSize * 2 + rIdx] = (b - mean[2]) / std[2];
         }
     }
 
     return new ort.Tensor('float32', float32Data, [1, 3, targetHeight, targetWidth]);
 }
 
-/**
- * Converts a detection probability map into a binary mask (0 or 1).
- */
 function binarizeProbabilityMap(probMap, width, height, thresh = 0.3) {
     const mask = new Uint8Array(width * height);
     for (let i = 0; i < mask.length; i++) {
@@ -190,20 +107,10 @@ function binarizeProbabilityMap(probMap, width, height, thresh = 0.3) {
     return mask;
 }
 
-/**
- * Extracts connected foreground components from a binary mask.
- */
 function extractComponents(mask, width, height, minArea = 9) {
     const visited = new Uint8Array(width * height);
     const components = [];
-
-    // 4-connected neighbors
-    const dirs = [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1]
-    ];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
@@ -262,9 +169,6 @@ function extractComponents(mask, width, height, minArea = 9) {
     return components;
 }
 
-/**
- * Computes polygon area using the Shoelace formula.
- */
 function computePolygonArea(polygon) {
     let area = 0;
     const n = polygon.length;
@@ -276,9 +180,6 @@ function computePolygonArea(polygon) {
     return Math.abs(area) * 0.5;
 }
 
-/**
- * Computes polygon perimeter.
- */
 function computePolygonPerimeter(polygon) {
     let peri = 0;
     const n = polygon.length;
@@ -290,9 +191,6 @@ function computePolygonPerimeter(polygon) {
     return peri;
 }
 
-/**
- * Expands a 4-point polygon outward by `expandDist` pixels around its centroid.
- */
 function expandQuadOutward(quad, expandDist) {
     let cx = 0, cy = 0;
     for (const [x, y] of quad) {
@@ -306,30 +204,12 @@ function expandQuadOutward(quad, expandDist) {
         const dx = x - cx;
         const dy = y - cy;
         const len = Math.hypot(dx, dy) || 1;
-        return [
-            x + (dx / len) * expandDist,
-            y + (dy / len) * expandDist
-        ];
+        return [x + (dx / len) * expandDist, y + (dy / len) * expandDist];
     });
 }
 
-/**
- * Post-processes DB detection output into scaled polygon bounding boxes.
- */
-function postProcessDbOutput(
-    probMap,
-    detWidth,
-    detHeight,
-    srcWidth,
-    srcHeight,
-    options = {}
-) {
-    const {
-        thresh = 0.3,
-        boxThresh = 0.5,
-        unclipRatio = 1.6,
-        minArea = 9
-    } = options;
+function postProcessDbOutput(probMap, detWidth, detHeight, srcWidth, srcHeight, options = {}) {
+    const { thresh = 0.3, boxThresh = 0.5, unclipRatio = 1.6, minArea = 9 } = options;
 
     const mask = binarizeProbabilityMap(probMap, detWidth, detHeight, thresh);
     const components = extractComponents(mask, detWidth, detHeight, minArea);
@@ -363,10 +243,7 @@ function postProcessDbOutput(
         const scaledBox = quad.map(([qx, qy]) => {
             const clampedX = Math.max(0, Math.min(detWidth, qx));
             const clampedY = Math.max(0, Math.min(detHeight, qy));
-            return [
-                Math.round(clampedX * scaleX),
-                Math.round(clampedY * scaleY)
-            ];
+            return [Math.round(clampedX * scaleX), Math.round(clampedY * scaleY)];
         });
 
         boxes.push({
@@ -378,19 +255,7 @@ function postProcessDbOutput(
     return boxes;
 }
 
-
-/**
- * Crop a text region from ImageData using a bounding box.
- *
- * Input:
- * - ImageData
- * - Bounding Box returned from postProcessDbOutput()
- *
- * Output:
- * - Cropped ImageData
- */
 function cropTextRegion(imageData, box) {
-
     const sourceWidth = imageData.width;
     const sourceHeight = imageData.height;
     const sourceData = imageData.data;
@@ -398,308 +263,321 @@ function cropTextRegion(imageData, box) {
     const xs = box.points.map(point => point[0]);
     const ys = box.points.map(point => point[1]);
 
-    const minX = Math.max(
-        0,
-        Math.floor(Math.min(...xs))
-    );
-
-    const minY = Math.max(
-        0,
-        Math.floor(Math.min(...ys))
-    );
-
-    const maxX = Math.min(
-        sourceWidth,
-        Math.ceil(Math.max(...xs))
-    );
-
-    const maxY = Math.min(
-        sourceHeight,
-        Math.ceil(Math.max(...ys))
-    );
+    const minX = Math.max(0, Math.floor(Math.min(...xs)));
+    const minY = Math.max(0, Math.floor(Math.min(...ys)));
+    const maxX = Math.min(sourceWidth, Math.ceil(Math.max(...xs)));
+    const maxY = Math.min(sourceHeight, Math.ceil(Math.max(...ys)));
 
     const cropWidth = Math.max(1, maxX - minX);
     const cropHeight = Math.max(1, maxY - minY);
-
-    const croppedData = new Uint8ClampedArray(
-        cropWidth * cropHeight * 4
-    );
+    const croppedData = new Uint8ClampedArray(cropWidth * cropHeight * 4);
 
     for (let y = 0; y < cropHeight; y++) {
-
         for (let x = 0; x < cropWidth; x++) {
-
             const srcX = minX + x;
             const srcY = minY + y;
+            const srcIndex = (srcY * sourceWidth + srcX) * 4;
+            const dstIndex = (y * cropWidth + x) * 4;
 
-            const srcIndex =
-                (srcY * sourceWidth + srcX) * 4;
-
-            const dstIndex =
-                (y * cropWidth + x) * 4;
-
-            croppedData[dstIndex] =
-                sourceData[srcIndex];
-
-            croppedData[dstIndex + 1] =
-                sourceData[srcIndex + 1];
-
-            croppedData[dstIndex + 2] =
-                sourceData[srcIndex + 2];
-
-            croppedData[dstIndex + 3] =
-                sourceData[srcIndex + 3];
+            croppedData[dstIndex] = sourceData[srcIndex];
+            croppedData[dstIndex + 1] = sourceData[srcIndex + 1];
+            croppedData[dstIndex + 2] = sourceData[srcIndex + 2];
+            croppedData[dstIndex + 3] = sourceData[srcIndex + 3];
         }
     }
 
-    return {
-        width: cropWidth,
-        height: cropHeight,
-        data: croppedData
-    };
+    return { width: cropWidth, height: cropHeight, data: croppedData };
 }
 
-/**
- * Convert cropped text image into a PP-OCRv4
- * recognition tensor.
- 
-  Output shape:
- * [1, 3, 48, 320]
- */
 function preprocessForRecognition(croppedImage) {
     const targetWidth = 320;
     const targetHeight = 48;
-    const {
-        width: srcWidth,
-        height: srcHeight,
-        data
-    } = croppedImage;
-    const tensorData =
-        new Float32Array(
-            3 * targetWidth * targetHeight
-        );
+    const { width: srcWidth, height: srcHeight, data } = croppedImage;
+    const tensorData = new Float32Array(3 * targetWidth * targetHeight);
+    const channelSize = targetWidth * targetHeight;
+
     for (let y = 0; y < targetHeight; y++) {
         for (let x = 0; x < targetWidth; x++) {
-            const srcX = Math.min(
-                Math.floor(
-                    (x / targetWidth) * srcWidth
-                ),
-                srcWidth - 1
-            );
-            const srcY = Math.min(
-                Math.floor(
-                    (y / targetHeight) * srcHeight
-                ),
-                srcHeight - 1
-            );
-            const srcIndex =
-                (srcY * srcWidth + srcX) * 4;
-            const r =
-                (data[srcIndex] / 255.0 - 0.5) / 0.5;
-            const g =
-                (data[srcIndex + 1] / 255.0 - 0.5) / 0.5;
-            const b =
-                (data[srcIndex + 2] / 255.0 - 0.5) / 0.5;
-            const pixelIndex =
-                y * targetWidth + x;
-            const channelSize =
-                targetWidth * targetHeight;
+            const srcX = Math.min(Math.floor((x / targetWidth) * srcWidth), srcWidth - 1);
+            const srcY = Math.min(Math.floor((y / targetHeight) * srcHeight), srcHeight - 1);
+            const srcIndex = (srcY * srcWidth + srcX) * 4;
+
+            const r = (data[srcIndex] / 255.0 - 0.5) / 0.5;
+            const g = (data[srcIndex + 1] / 255.0 - 0.5) / 0.5;
+            const b = (data[srcIndex + 2] / 255.0 - 0.5) / 0.5;
+
+            const pixelIndex = y * targetWidth + x;
             tensorData[pixelIndex] = r;
             tensorData[channelSize + pixelIndex] = g;
             tensorData[channelSize * 2 + pixelIndex] = b;
         }
     }
-    return new ort.Tensor(
-        'float32',
-        tensorData,
-        [1, 3, targetHeight, targetWidth]
-    );
+
+    return new ort.Tensor('float32', tensorData, [1, 3, targetHeight, targetWidth]);
 }
 
-
-/**
- * Execute recognition inference and return raw logits.
- 
-  Input:
-   - Recognition tensor
- 
- * Output:
-   - Raw recognition logits
-   - Tensor dimensions
- */
 async function runRecognitionInference(recognitionTensor) {
     if (!recSession) {
-        throw new Error(
-            'Recognition model is not initialized'
-        );
+        throw new Error('Recognition model is not initialized');
     }
-    const feeds = {
-        [recSession.inputNames[0]]:
-            recognitionTensor
-    };
-    const outputs =
-        await recSession.run(feeds);
-    const outputTensor =
-        outputs[
-            recSession.outputNames[0]
-        ];
-    return {
-        logits: outputTensor.data,
-        dims: outputTensor.dims
-    };
+    const feeds = { [recSession.inputNames[0]]: recognitionTensor };
+    const outputs = await recSession.run(feeds);
+    const outputTensor = outputs[recSession.outputNames[0]];
+    return { logits: outputTensor.data, dims: outputTensor.dims };
 }
 
-/**
- * Phase 4
- * Task 4.5
- *
- * CTC Greedy Decoder
- *
- * Input:
- * - Array of class indices
- *
- * Output:
- * - Array of decoded characters
- *
- * IMPORTANT:
- * - No text string generation
- * - No OCR output object
- * - No lead extraction
- */
-function ctcGreedyDecode(classIndices) {
+function logitsToClassIndices(logits, dims) {
+    if (!logits || !Array.isArray(dims) || dims.length < 3) {
+        return [];
+    }
 
+    const timeSteps = dims[dims.length - 2];
+    const numClasses = dims[dims.length - 1];
+    const indices = [];
+
+    for (let t = 0; t < timeSteps; t++) {
+        const offset = t * numClasses;
+        let bestClass = 0;
+        let bestScore = logits[offset];
+
+        for (let c = 1; c < numClasses; c++) {
+            const val = logits[offset + c];
+            if (val > bestScore) {
+                bestScore = val;
+                bestClass = c;
+            }
+        }
+
+        indices.push(bestClass);
+    }
+
+    return indices;
+}
+
+function ctcGreedyDecode(classIndices) {
     if (!Array.isArray(classIndices)) {
         return [];
     }
 
     const decodedCharacters = [];
-
     let previousIndex = null;
 
     for (const currentIndex of classIndices) {
-
-        // Skip blank token
         if (currentIndex === 0) {
             previousIndex = currentIndex;
             continue;
         }
-
-        // Collapse duplicates
         if (currentIndex === previousIndex) {
             continue;
         }
-
-        const character =
-            getCharacterByIndex(currentIndex);
-
+        const character = getCharacterByIndex(currentIndex);
         if (character !== null) {
             decodedCharacters.push(character);
         }
-
         previousIndex = currentIndex;
     }
 
     return decodedCharacters;
 }
 
-/**
- * Phase 4
- * Task 4.6.1
- *
- * Convert decoded character array into text.
- *
- * Input:
- * ['J', 'o', 'h', 'n']
- *
- * Output:
- * "John"
- *
- * Scope:
- * - Character array -> String only
- * - No OCR result object
- * - No lead extraction
- */
 function charactersToText(characters) {
-
     try {
-
-        if (!Array.isArray(characters)) {
+        if (!Array.isArray(characters) || characters.length === 0) {
             return '';
         }
-
-        if (characters.length === 0) {
-            return '';
-        }
-
         return characters.join('');
-
     } catch {
-
         return '';
     }
 }
 
-/**
- * Phase 4
- * Task 4.6.1
- *
- * Convert decoded character array into text.
- */
-function charactersToText(characters) {
-
-    try {
-
-        if (!Array.isArray(characters)) {
-            return '';
-        }
-
-        if (characters.length === 0) {
-            return '';
-        }
-
-        return characters.join('');
-
-    } catch {
-
-        return '';
-    }
-}
-
-/**
- * Phase 4
- * Task 4.6.2
- *
- * Build OCR result object.
- *
- * Input:
- * - boxes
- * - text
- *
- * Output:
- * {
- *   boxes,
- *   text
- * }
- *
- * No COMPLETE response changes yet.
- * No lead extraction.
- */
 function buildOcrResult(boxes, text) {
-
     return {
-        boxes: Array.isArray(boxes)
-            ? boxes
-            : [],
-
-        text: typeof text === 'string'
-            ? text
-            : ''
+        boxes: Array.isArray(boxes) ? boxes : [],
+        text: typeof text === 'string' ? text : ''
     };
 }
 
 /**
- * Handle execution of OCR pipeline
+ * Phase 5: Task 5.1 - Deterministic Lead Entity Extraction
  */
+
+const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+const PHONE_CANDIDATE_REGEX = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?){1,4}\d{2,5}/g;
+const URL_REGEX = /(?:https?:\/\/|www\.)\S+/i;
+
+const GENERIC_EMAIL_DOMAINS = new Set([
+    'gmail.com',
+    'yahoo.com',
+    'yahoo.co.in',
+    'outlook.com',
+    'hotmail.com',
+    'icloud.com',
+    'aol.com',
+    'protonmail.com',
+    'zoho.com',
+    'rediffmail.com',
+    'live.com',
+    'msn.com'
+]);
+
+const COMPANY_SUFFIX_REGEX = /\b(?:pvt\.?\s*ltd\.?|private\s+limited|ltd\.?|limited|llc|l\.l\.c\.|inc\.?|incorporated|corp\.?|corporation|co\.?|company|llp|solutions|technologies|technology|tech|enterprises|enterprise|systems|services|consulting|studio|studios|agency|group|ventures|industries|international|global|labs|software|digital|logistics|traders|associates|builders|infra|infotech)\b/i;
+
+const TITLE_OR_NOISE_REGEX = /\b(?:manager|director|engineer|developer|founder|co-founder|ceo|cto|cfo|coo|vp|president|head|lead|executive|officer|consultant|specialist|analyst|coordinator|admin|sales|marketing|support|hr|human\s+resources|address|street|road|rd|ave|avenue|floor|flr|suite|ste|bldg|building|block|sector|phase|opp|near|nagar|marg|city|state|pin|pincode|zip|tel|mob|mobile|ph|phone|fax|email|mail|web|website)\b/i;
+
+function extractEmail(text) {
+    if (typeof text !== 'string' || !text.trim()) {
+        return '';
+    }
+    const match = text.match(EMAIL_REGEX);
+    return match ? match[0].toLowerCase() : '';
+}
+
+function extractPhone(text) {
+    if (typeof text !== 'string' || !text.trim()) {
+        return '';
+    }
+
+    const matches = text.match(PHONE_CANDIDATE_REGEX);
+    if (!matches) {
+        return '';
+    }
+
+    for (const rawCandidate of matches) {
+        const trimmed = rawCandidate.trim();
+        const digitsOnly = trimmed.replace(/\D/g, '');
+        if (digitsOnly.length >= 7 && digitsOnly.length <= 15) {
+            return trimmed.replace(/\s+/g, ' ');
+        }
+    }
+
+    return '';
+}
+
+function deriveCompanyFromEmail(email) {
+    if (!email || !email.includes('@')) {
+        return '';
+    }
+    const domain = email.split('@')[1]?.toLowerCase().trim();
+    if (!domain || GENERIC_EMAIL_DOMAINS.has(domain)) {
+        return '';
+    }
+
+    const rootLabel = domain.split('.')[0];
+    if (!rootLabel || rootLabel.length < 2) {
+        return '';
+    }
+
+    return rootLabel
+        .split(/[-_]+/)
+        .filter(Boolean)
+        .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ');
+}
+
+function extractNameAndCompany(text, email = '') {
+    if (typeof text !== 'string' || !text.trim()) {
+        return { name: '', company: '' };
+    }
+
+    const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+
+    let company = '';
+    let name = '';
+    const candidateLines = [];
+
+    for (const line of lines) {
+        const labelMatch = line.match(/^(name|contact|person|company|org|organization|firm)\s*[:\-]\s*(.+)$/i);
+        if (labelMatch) {
+            const label = labelMatch[1].toLowerCase();
+            const value = labelMatch[2].trim();
+            if ((label === 'name' || label === 'contact' || label === 'person') && !name) {
+                name = value;
+                continue;
+            }
+            if ((label === 'company' || label === 'org' || label === 'organization' || label === 'firm') && !company) {
+                company = value;
+                continue;
+            }
+        }
+
+        if (/^(?:e-?mail|email|phone|ph|tel|mobile|mob|fax|web|website)\s*[:\-]/i.test(line)) {
+            continue;
+        }
+
+        if (EMAIL_REGEX.test(line) && line.replace(EMAIL_REGEX, '').trim().length < 3) {
+            continue;
+        }
+        if (URL_REGEX.test(line) && line.replace(URL_REGEX, '').trim().length < 3) {
+            continue;
+        }
+
+        const digitsCount = (line.match(/\d/g) || []).length;
+        const lettersCount = (line.match(/[a-zA-Z]/g) || []).length;
+
+        if (digitsCount > 0 && lettersCount < 3) {
+            continue;
+        }
+
+        if (!company && COMPANY_SUFFIX_REGEX.test(line) && digitsCount <= 2) {
+            company = line;
+            continue;
+        }
+
+        candidateLines.push(line);
+    }
+
+    for (const line of candidateLines) {
+        if (name) break;
+
+        const cleaned = line.replace(/^(?:mr|mrs|ms|miss|dr|prof)\.?\s+/i, '').trim();
+
+        if (/\d/.test(cleaned) || cleaned.includes('@') || URL_REGEX.test(cleaned)) {
+            continue;
+        }
+        if (TITLE_OR_NOISE_REGEX.test(cleaned)) {
+            continue;
+        }
+
+        const words = cleaned.split(/\s+/).filter(Boolean);
+        const allAlphabeticWords = words.every(w => /^[A-Za-z][A-Za-z'.-]*$/.test(w));
+
+        if (allAlphabeticWords && words.length >= 2 && words.length <= 4) {
+            name = line;
+        }
+    }
+
+    if (!company && email) {
+        company = deriveCompanyFromEmail(email);
+    }
+
+    return { name, company };
+}
+
+function extractLeadFromText(text) {
+    if (typeof text !== 'string' || !text.trim()) {
+        return {
+            name: '',
+            email: '',
+            phone: '',
+            company: '',
+            rawText: ''
+        };
+    }
+
+    const email = extractEmail(text);
+    const phone = extractPhone(text);
+    const { name, company } = extractNameAndCompany(text, email);
+
+    return {
+        name,
+        email,
+        phone,
+        company,
+        rawText: text
+    };
+}
+
 async function handleRunOcr(payload) {
     try {
         console.log('[OCR Worker] RUN_OCR received — starting inference pipeline');
@@ -714,15 +592,10 @@ async function handleRunOcr(payload) {
         }
 
         const { targetWidth, targetHeight } = calculateTargetDimensions(imageData.width, imageData.height);
-
-        // 1. Preprocess input image into tensor
         const inputTensor = preprocessImage(imageData, targetWidth, targetHeight);
-
-        // 2. Run text detection inference session
         const feeds = { [detSession.inputNames[0]]: inputTensor };
         const detOutputs = await detSession.run(feeds);
 
-        // 3. DB post-processing and bounding box extraction
         const outputTensor = detOutputs[detSession.outputNames[0]];
         const dims = outputTensor.dims;
         const detHeight = dims[dims.length - 2];
@@ -734,31 +607,48 @@ async function handleRunOcr(payload) {
             detHeight,
             imageData.width,
             imageData.height,
-            {
-                thresh: 0.3,
-                boxThresh: 0.5,
-                unclipRatio: 1.6
-            }
+            { thresh: 0.3, boxThresh: 0.5, unclipRatio: 1.6 }
         );
+
+        const lineTexts = [];
+
+        for (const box of boxes) {
+            const crop = cropTextRegion(imageData, box);
+            if (!crop || crop.width < 1 || crop.height < 1) {
+                continue;
+            }
+
+            const recTensor = preprocessForRecognition(crop);
+            const { logits, dims: recDims } = await runRecognitionInference(recTensor);
+            const classIndices = logitsToClassIndices(logits, recDims);
+            const decodedChars = ctcGreedyDecode(classIndices);
+            const lineText = charactersToText(decodedChars);
+
+            if (lineText.length > 0) {
+                lineTexts.push(lineText);
+            }
+        }
+
+        const text = lineTexts.join('\n');
+        const ocrResult = buildOcrResult(boxes, text);
+        const lead = extractLeadFromText(ocrResult.text);
 
         sendStatus(
             'COMPLETE',
-            `OCR detection executed with ${boxes.length} bounding box(es) extracted`,
-            { boxes }
+            `OCR completed with ${boxes.length} bounding box(es) extracted`,
+            {
+                boxes: ocrResult.boxes,
+                text: ocrResult.text,
+                ocrResult,
+                lead
+            }
         );
-
     } catch (error) {
         console.error('[OCR Worker] OCR execution error:', error);
-        sendStatus(
-            'ERROR',
-            error?.message || 'OCR execution failed'
-        );
+        sendStatus('ERROR', error?.message || 'OCR execution failed');
     }
 }
 
-/**
- * Message Router
- */
 self.onmessage = async function (event) {
     try {
         const { type, payload } = event?.data || {};
@@ -767,23 +657,14 @@ self.onmessage = async function (event) {
             case 'INIT':
                 await handleInit();
                 break;
-
             case 'RUN_OCR':
                 await handleRunOcr(payload);
                 break;
-
             default:
-                sendStatus(
-                    'ERROR',
-                    `Unsupported message type: ${type}`
-                );
+                sendStatus('ERROR', `Unsupported message type: ${type}`);
         }
-
     } catch (error) {
         console.error('[OCR Worker] Error:', error);
-        sendStatus(
-            'ERROR',
-            error?.message || 'Unknown worker error'
-        );
+        sendStatus('ERROR', error?.message || 'Unknown worker error');
     }
 };
