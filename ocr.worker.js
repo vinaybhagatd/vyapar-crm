@@ -666,6 +666,38 @@ function charactersToText(characters) {
 }
 
 /**
+ * Phase 4
+ * Task 4.6.2
+ *
+ * Build OCR result object.
+ *
+ * Input:
+ * - boxes
+ * - text
+ *
+ * Output:
+ * {
+ *   boxes,
+ *   text
+ * }
+ *
+ * No COMPLETE response changes yet.
+ * No lead extraction.
+ */
+function buildOcrResult(boxes, text) {
+
+    return {
+        boxes: Array.isArray(boxes)
+            ? boxes
+            : [],
+
+        text: typeof text === 'string'
+            ? text
+            : ''
+    };
+}
+
+/**
  * Handle execution of OCR pipeline
  */
 async function handleRunOcr(payload) {
