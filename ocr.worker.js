@@ -21,6 +21,64 @@ let detSession = null;
 let recSession = null;
 
 /**
+ * PP-OCRv4 Character Dictionary
+ *
+ * Task 4.4.1
+ *
+ * Decoder not implemented yet.
+ */
+const CHARACTER_DICT = [
+    'blank',
+
+    '0','1','2','3','4','5','6','7','8','9',
+
+    'a','b','c','d','e','f','g','h','i','j',
+    'k','l','m','n','o','p','q','r','s','t',
+    'u','v','w','x','y','z',
+
+    'A','B','C','D','E','F','G','H','I','J',
+    'K','L','M','N','O','P','Q','R','S','T',
+    'U','V','W','X','Y','Z'
+];
+
+/**
+ * Return character from PP-OCR dictionary.
+ *
+ * Task 4.4.1
+ */
+function getCharacterByIndex(index) {
+
+    try {
+
+        if (
+            typeof index !== 'number' ||
+            index < 0 ||
+            index >= CHARACTER_DICT.length
+        ) {
+            return null;
+        }
+
+        return CHARACTER_DICT[index];
+
+    } catch {
+
+        return null;
+    }
+}
+
+function getCharacterByIndex(index) {
+    if (
+        typeof index !== 'number' ||
+        index < 0 ||
+        index >= CHARACTER_DICT.length
+    ) {
+        return null;
+    }
+    return CHARACTER_DICT[index];
+}
+
+
+/**
  * Send status messages to main thread
  */
 function sendStatus(status, message = '', extra = {}) {
