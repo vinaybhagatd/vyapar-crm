@@ -549,6 +549,58 @@ async function runRecognitionInference(recognitionTensor) {
     };
 }
 
+/**
+ * Phase 4
+ * Task 4.5
+ *
+ * CTC Greedy Decoder
+ *
+ * Input:
+ * - Array of class indices
+ *
+ * Output:
+ * - Array of decoded characters
+ *
+ * IMPORTANT:
+ * - No text string generation
+ * - No OCR output object
+ * - No lead extraction
+ */
+function ctcGreedyDecode(classIndices) {
+
+    if (!Array.isArray(classIndices)) {
+        return [];
+    }
+
+    const decodedCharacters = [];
+
+    let previousIndex = null;
+
+    for (const currentIndex of classIndices) {
+
+        // Skip blank token
+        if (currentIndex === 0) {
+            previousIndex = currentIndex;
+            continue;
+        }
+
+        // Collapse duplicates
+        if (currentIndex === previousIndex) {
+            continue;
+        }
+
+        const character =
+            getCharacterByIndex(currentIndex);
+
+        if (character !== null) {
+            decodedCharacters.push(character);
+        }
+
+        previousIndex = currentIndex;
+    }
+
+    return decodedCharacters;
+}
 
 
 /**
