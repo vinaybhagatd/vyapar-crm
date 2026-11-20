@@ -639,6 +639,31 @@ function charactersToText(characters) {
     }
 }
 
+/**
+ * Phase 4
+ * Task 4.6.1
+ *
+ * Convert decoded character array into text.
+ */
+function charactersToText(characters) {
+
+    try {
+
+        if (!Array.isArray(characters)) {
+            return '';
+        }
+
+        if (characters.length === 0) {
+            return '';
+        }
+
+        return characters.join('');
+
+    } catch {
+
+        return '';
+    }
+}
 
 /**
  * Handle execution of OCR pipeline
