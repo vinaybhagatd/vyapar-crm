@@ -649,6 +649,67 @@ function validatePhone(phone) {
 }
 
 
+/**
+ * Phase 5
+ * Task 5.2.3
+ 
+  Validate candidate contact names.
+ 
+  Examples:
+ * John Smith  => true
+ * Rahul       => true
+ * 123456      => false
+ * Name        => false
+ * Company     => false
+ */
+function validateName(name) {
+    try {
+        if (typeof name !== 'string') {
+            return false;
+        }
+        const normalized =
+            name.trim();
+        if (normalized.length < 2) {
+            return false;
+        }
+        const genericLabels = [
+            'name',
+            'customer',
+            'company',
+            'contact',
+            'phone',
+            'email'
+        ];
+        if (
+            genericLabels.includes(
+                normalized.toLowerCase()
+            )
+        ) {
+            return false;
+        }
+        const alphabeticOnly =
+            /^[a-zA-Z\s.'-]+$/;
+        if (
+            !alphabeticOnly.test(
+                normalized
+            )
+        ) {
+            return false;
+        }
+        const containsLetter =
+            /[a-zA-Z]/.test(
+                normalized
+            );
+        if (!containsLetter) {
+            return false;
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+
 async function handleRunOcr(payload) {
     try {
         console.log('[OCR Worker] RUN_OCR received — starting inference pipeline');
