@@ -906,6 +906,38 @@ function buildLeadValidationResult(lead) {
     }
 }
 
+function normalizeLead(lead) {
+    const emptyLead = {
+        name: '',
+        email: '',
+        phone: '',
+        company: '',
+        rawText: ''
+    };
+
+    try {
+        if (!lead || typeof lead !== 'object' || Array.isArray(lead)) {
+            return emptyLead;
+        }
+
+        const cleanSpace = (value) =>
+            typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+
+        return {
+            name: cleanSpace(lead.name),
+            email: typeof lead.email === 'string' ? lead.email.trim().toLowerCase() : '',
+            phone: cleanSpace(lead.phone),
+            company: cleanSpace(lead.company),
+            rawText: typeof lead.rawText === 'string' ? lead.rawText : ''
+        };
+    } catch {
+        return emptyLead;
+    }
+}
+
+/**
+ * Handle execution of OCR pipeline
+ */
 async function handleRunOcr(payload) {
     try {
         console.log('[OCR Worker] RUN_OCR received — starting inference pipeline');
@@ -920,10 +952,15 @@ async function handleRunOcr(payload) {
         }
 
         const { targetWidth, targetHeight } = calculateTargetDimensions(imageData.width, imageData.height);
+
+        // 1. Preprocess input image into tensor
         const inputTensor = preprocessImage(imageData, targetWidth, targetHeight);
+
+        // 2. Run text detection inference session
         const feeds = { [detSession.inputNames[0]]: inputTensor };
         const detOutputs = await detSession.run(feeds);
 
+        // 3. DB post-processing and bounding box extraction
         const outputTensor = detOutputs[detSession.outputNames[0]];
         const dims = outputTensor.dims;
         const detHeight = dims[dims.length - 2];
@@ -935,9 +972,14 @@ async function handleRunOcr(payload) {
             detHeight,
             imageData.width,
             imageData.height,
-            { thresh: 0.3, boxThresh: 0.5, unclipRatio: 1.6 }
+            {
+                thresh: 0.3,
+                boxThresh: 0.5,
+                unclipRatio: 1.6
+            }
         );
 
+        // 4. Text recognition across detected regions
         const lineTexts = [];
 
         for (const box of boxes) {
@@ -959,7 +1001,10 @@ async function handleRunOcr(payload) {
 
         const text = lineTexts.join('\n');
         const ocrResult = buildOcrResult(boxes, text);
-        const lead = extractLeadFromText(ocrResult.text);
+
+        // 5. Deterministic lead entity extraction, normalization, and validation
+        const lead = normalizeLead(extractLeadFromText(ocrResult.text));
+        const validation = buildLeadValidationResult(lead);
 
         sendStatus(
             'COMPLETE',
@@ -968,12 +1013,17 @@ async function handleRunOcr(payload) {
                 boxes: ocrResult.boxes,
                 text: ocrResult.text,
                 ocrResult,
-                lead
+                lead,
+                validation
             }
         );
+
     } catch (error) {
         console.error('[OCR Worker] OCR execution error:', error);
-        sendStatus('ERROR', error?.message || 'OCR execution failed');
+        sendStatus(
+            'ERROR',
+            error?.message || 'OCR execution failed'
+        );
     }
 }
 
