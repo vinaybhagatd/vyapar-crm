@@ -710,6 +710,66 @@ function validateName(name) {
 }
 
 
+/**
+ * Phase 5
+ * Task 5.2.4
+ 
+  Validate company/business names.
+ 
+  Examples:
+ * Acme Global Innovations      => true
+ * Sharma Retail & Logistics    => true
+ * Company                      => false
+ * Business                     => false
+ * 123456                       => false
+ */
+function validateCompany(company) {
+    try {
+        if (typeof company !== 'string') {
+            return false;
+        }
+        const normalized =
+            company.trim();
+        if (normalized.length < 2) {
+            return false;
+        }
+        const genericLabels = [
+            'company',
+            'business',
+            'organization',
+            'office',
+            'firm'
+        ];
+        if (
+            genericLabels.includes(
+                normalized.toLowerCase()
+            )
+        ) {
+            return false;
+        }
+        const hasAlphabeticCharacters =
+            /[a-zA-Z]/.test(
+                normalized
+            );
+        if (!hasAlphabeticCharacters) {
+            return false;
+        }
+        const companyPattern =
+            /^[a-zA-Z0-9\s&.'-]+$/;
+        if (
+            !companyPattern.test(
+                normalized
+            )
+        ) {
+            return false;
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+
 async function handleRunOcr(payload) {
     try {
         console.log('[OCR Worker] RUN_OCR received — starting inference pipeline');
