@@ -609,6 +609,45 @@ function validateEmail(email) {
     }
 }
 
+/**
+ * Phase 5
+ * Task 5.2.2
+ 
+  Validate phone numbers.
+ 
+  Rules:
+ * - Accept 10 to 15 digits
+ * - Ignore formatting characters
+ * - Never throw
+ 
+  Examples:
+ * +91 98765 43210  => true
+ * (555) 123-4567890   => true
+ * 1234567890          => true
+ * 12345            => false
+ */
+function validatePhone(phone) {
+    try {
+        if (typeof phone !== 'string') {
+            return false;
+        }
+        const normalized = phone.trim();
+        if (normalized.length === 0) {
+            return false;
+        }
+        const digitsOnly =
+            normalized.replace(/\D/g, '');
+        const digitCount =
+            digitsOnly.length;
+        return (
+            digitCount >= 10 &&
+            digitCount <= 15
+        );
+    } catch {
+        return false;
+    }
+}
+
 
 async function handleRunOcr(payload) {
     try {
