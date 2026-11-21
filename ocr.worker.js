@@ -770,6 +770,142 @@ function validateCompany(company) {
 }
 
 
+/**
+ * Phase 5
+ * Task 5.2.5
+ *
+ * Calculate deterministic lead confidence score.
+ *
+ * Scoring:
+ * Name      = 25
+ * Email     = 25
+ * Phone     = 25
+ * Company   = 25
+ *
+ * Total:
+ * 0 - 100
+ */
+function calculateLeadConfidence(lead) {
+
+    try {
+
+        if (
+            !lead ||
+            typeof lead !== 'object'
+        ) {
+            return 0;
+        }
+
+        let score = 0;
+
+        if (
+            validateName(
+                lead.name
+            )
+        ) {
+            score += 25;
+        }
+
+        if (
+            validateEmail(
+                lead.email
+            )
+        ) {
+            score += 25;
+        }
+
+        if (
+            validatePhone(
+                lead.phone
+            )
+        ) {
+            score += 25;
+        }
+
+        if (
+            validateCompany(
+                lead.company
+            )
+        ) {
+            score += 25;
+        }
+
+        return Math.max(
+            0,
+            Math.min(
+                100,
+                score
+            )
+        );
+
+    } catch {
+
+        return 0;
+    }
+}
+
+/**
+ * Phase 5
+ * Task 5.2.6
+ *
+ * Build deterministic lead validation result object.
+ *
+ * Returns:
+ * {
+ *   isValid: boolean,
+ *   confidence: number, // 0 - 100
+ *   fields: {
+ *     name: boolean,
+ *     email: boolean,
+ *     phone: boolean,
+ *     company: boolean
+ *   }
+ * }
+ */
+function buildLeadValidationResult(lead) {
+    const emptyResult = {
+        isValid: false,
+        confidence: 0,
+        fields: {
+            name: false,
+            email: false,
+            phone: false,
+            company: false
+        }
+    };
+
+    try {
+        if (!lead || typeof lead !== 'object' || Array.isArray(lead)) {
+            return emptyResult;
+        }
+
+        const fields = {
+            name: Boolean(validateName(lead.name)),
+            email: Boolean(validateEmail(lead.email)),
+            phone: Boolean(validatePhone(lead.phone)),
+            company: Boolean(validateCompany(lead.company))
+        };
+
+        const rawConfidence = calculateLeadConfidence(lead);
+        const confidence =
+            typeof rawConfidence === 'number' && Number.isFinite(rawConfidence)
+                ? Math.max(0, Math.min(100, rawConfidence))
+                : 0;
+
+        const isValid =
+            confidence > 0 &&
+            (fields.email || fields.phone || fields.name || fields.company);
+
+        return {
+            isValid,
+            confidence,
+            fields
+        };
+    } catch {
+        return emptyResult;
+    }
+}
+
 async function handleRunOcr(payload) {
     try {
         console.log('[OCR Worker] RUN_OCR received — starting inference pipeline');
