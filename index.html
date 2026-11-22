@@ -312,6 +312,7 @@
     <script src="/crm-lead-schema.js"></script>
     <script src="/crm-lead-store.js"></script>
     <script src="/crm-lead-dedup.js"></script>
+    <script src="/crm-lead-export.js"></script>
     <script>
         function applyWorkerCompletePayload(state, messageData) {
             const data = messageData && typeof messageData === 'object' ? messageData : {};
@@ -502,6 +503,45 @@
                             FollowUpDate: this.crmFields.FollowUpDate,
                             Notes: this.crmFields.Notes
                         };
+
+<!-- Inside Saved CRM Leads header row -->
+<div class="flex items-center gap-3">
+    <button
+        id="export-csv-btn"
+        type="button"
+        @click="exportLeads('csv')"
+        class="text-xs font-semibold px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-50"
+    >
+        Export CSV
+    </button>
+    <button
+        id="export-json-btn"
+        type="button"
+        @click="exportLeads('json')"
+        class="text-xs font-semibold px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-50"
+    >
+        Export JSON
+    </button>
+    <button
+        id="refresh-leads-btn"
+        type="button"
+        @click="refreshSavedLeads()"
+        class="text-xs font-semibold text-slate-600 hover:text-slate-900"
+    >
+        Refresh List
+    </button>
+</div>
+exportLeads(format) {
+    if (!window.ClientHubLeadExport || typeof window.ClientHubLeadExport.downloadLeadsExport !== 'function') {
+        this.errorMessage = 'Lead export helper is unavailable.';
+        return null;
+    }
+    const result = window.ClientHubLeadExport.downloadLeadsExport(this.savedLeads, format);
+    if (result && result.filename) {
+        this.saveNotice = `Exported ${this.savedLeads.length} lead(s) to ${result.filename}`;
+    }
+    return result;
+},
 
                     const existingList = await this.refreshSavedLeads();
                     let recordToSave = candidate;
