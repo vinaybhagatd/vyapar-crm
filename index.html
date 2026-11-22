@@ -313,6 +313,7 @@
     <script src="/crm-lead-store.js"></script>
     <script src="/crm-lead-dedup.js"></script>
     <script src="/crm-lead-export.js"></script>
+    <script src="/crm-lead-import.js"></script>
     <script>
         function applyWorkerCompletePayload(state, messageData) {
             const data = messageData && typeof messageData === 'object' ? messageData : {};
@@ -503,6 +504,49 @@
                             FollowUpDate: this.crmFields.FollowUpDate,
                             Notes: this.crmFields.Notes
                         };
+
+async handleJsonImportFile(event) {
+    this.errorMessage = '';
+    this.saveNotice = '';
+    this.dedupFeedback = '';
+
+    const file = event && event.target && event.target.files ? event.target.files[0] : null;
+    if (!file) return;
+
+    if (!window.ClientHubLeadImport || typeof window.ClientHubLeadImport.importLeadsFromJson !== 'function') {
+        this.errorMessage = 'JSON import helper is unavailable.';
+        return;
+    }
+
+    try {
+        const text = await file.text();
+        const summary = await window.ClientHubLeadImport.importLeadsFromJson(text);
+        await this.refreshSavedLeads();
+        this.saveNotice = `Imported ${summary.importedCount} lead(s) (${summary.createdCount} new, ${summary.mergedCount} merged)`;
+        if (event.target) {
+            event.target.value = '';
+        }
+        return summary;
+    } catch (err) {
+        this.errorMessage = err && err.message ? err.message : 'Failed to import JSON leads.';
+        return null;
+    }
+},
+
+
+<!-- Inside Saved CRM Leads section in #clienthub-lead-panel -->
+<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+    <label for="import-json-input" class="text-xs font-medium text-slate-700">
+        Import JSON Backup (Deduplicated)
+    </label>
+    <input
+        id="import-json-input"
+        type="file"
+        accept=".json,application/json"
+        @change="handleJsonImportFile($event)"
+        class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white hover:file:bg-slate-700 cursor-pointer"
+    />
+</div>
 
 <!-- Inside Saved CRM Leads header row -->
 <div class="flex items-center gap-3">
