@@ -51,24 +51,27 @@
                 </div>
             </div>
 
-<!-- Inside #clienthub-lead-panel right below Status & Confidence Bar -->
-    <div id="review-workflow-summary" class="rounded-lg border p-3 text-xs space-y-1.5"
-         :class="reviewState.requiresManualReview ? 'bg-amber-50/70 border-amber-200 text-amber-950' : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-semibold" x-text="reviewState.summaryText"></span>
-            <span
-                id="manual-review-flag"
-                class="px-2 py-0.5 rounded-full font-semibold"
-                :class="reviewState.requiresManualReview ? 'bg-amber-200 text-amber-900' : 'bg-emerald-200 text-emerald-900'"
-                x-text="reviewState.requiresManualReview ? 'Manual Review Flagged' : 'Auto-Ready'"
-            ></span>
-        </div>
-        <ul x-show="reviewState.reasons.length > 0" class="list-disc list-inside space-y-0.5 text-[11px] opacity-90">
-            <template x-for="reason in reviewState.reasons" :key="reason">
-                <li x-text="reason"></li>
-            </template>
-        </ul>
-    </div>
+            <!-- Review Workflow Summary & Manual Review Flag -->
+            <div
+                id="review-workflow-summary"
+                class="rounded-lg border p-3 text-xs space-y-1.5"
+                :class="reviewState.requiresManualReview ? 'bg-amber-50/70 border-amber-200 text-amber-950' : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-semibold" x-text="reviewState.summaryText"></span>
+                    <span
+                        id="manual-review-flag"
+                        class="px-2 py-0.5 rounded-full font-semibold"
+                        :class="reviewState.requiresManualReview ? 'bg-amber-200 text-amber-900' : 'bg-emerald-200 text-emerald-900'"
+                        x-text="reviewState.requiresManualReview ? 'Manual Review Flagged' : 'Auto-Ready'"
+                    ></span>
+                </div>
+                <ul x-show="reviewState.reasons.length > 0" class="list-disc list-inside space-y-0.5 text-[11px] opacity-90">
+                    <template x-for="reason in reviewState.reasons" :key="reason">
+                        <li x-text="reason"></li>
+                    </template>
+                </ul>
+            </div>
 
             <!-- Image Acquisition (Upload / Camera) -->
             <div class="space-y-2">
@@ -86,7 +89,13 @@
                     />
                 </div>
                 <p x-show="errorMessage" x-text="errorMessage" class="text-xs text-rose-600"></p>
-                <p x-show="saveNotice" x-text="saveNotice" class="text-xs text-emerald-700 font-medium"></p>
+                <p id="save-notice" x-show="saveNotice" x-text="saveNotice" class="text-xs text-emerald-700 font-medium"></p>
+                <p
+                    id="dedup-match-feedback"
+                    x-show="dedupFeedback"
+                    x-text="dedupFeedback"
+                    class="text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded px-2.5 py-1"
+                ></p>
             </div>
 
             <!-- Extracted & CRM Lead Fields -->
@@ -302,6 +311,7 @@
     <script src="/ocr-review-workflow.js"></script>
     <script src="/crm-lead-schema.js"></script>
     <script src="/crm-lead-store.js"></script>
+    <script src="/crm-lead-dedup.js"></script>
     <script>
         function applyWorkerCompletePayload(state, messageData) {
             const data = messageData && typeof messageData === 'object' ? messageData : {};
@@ -344,6 +354,7 @@
                 ocrStatus: 'IDLE',
                 errorMessage: '',
                 saveNotice: '',
+                dedupFeedback: '',
                 ocrText: '',
                 boxes: [],
                 activeLeadId: '',
@@ -378,6 +389,21 @@
                     phone: false,
                     company: false
                 },
+                get reviewState() {
+                    if (window.ClientHubReviewWorkflow && typeof window.ClientHubReviewWorkflow.evaluateReviewWorkflow === 'function') {
+                        return window.ClientHubReviewWorkflow.evaluateReviewWorkflow(this.validation, this.lead);
+                    }
+                    return {
+                        reviewTier: this.validation.isValid ? 'AUTO_READY' : 'MANUAL_REQUIRED',
+                        requiresManualReview: !this.validation.isValid,
+                        confidence: this.validation.confidence || 0,
+                        passedFields: [],
+                        failedFields: [],
+                        missingFields: [],
+                        reasons: [],
+                        summaryText: this.validation.isValid ? 'AUTO_READY' : 'MANUAL_REQUIRED'
+                    };
+                },
                 async initApp(modelConfig) {
                     this.initWorker(modelConfig);
                     await this.refreshSavedLeads();
@@ -399,21 +425,6 @@
                         this.errorMessage = err && err.message ? err.message : 'Unable to start OCR worker.';
                     }
                 },
-get reviewState() {
-        if (window.ClientHubReviewWorkflow && typeof window.ClientHubReviewWorkflow.evaluateReviewWorkflow === 'function') {
-            return window.ClientHubReviewWorkflow.evaluateReviewWorkflow(this.validation, this.lead);
-        }
-        return {
-            reviewTier: this.validation.isValid ? 'AUTO_READY' : 'MANUAL_REQUIRED',
-            requiresManualReview: !this.validation.isValid,
-            confidence: this.validation.confidence || 0,
-            passedFields: [],
-            failedFields: [],
-            missingFields: [],
-            reasons: [],
-            summaryText: this.validation.isValid ? 'AUTO_READY' : 'MANUAL_REQUIRED'
-        };
-    },
                 runOcr(imageData) {
                     if (!this.worker || !imageData) return;
                     this.ocrStatus = 'RUNNING';
@@ -455,13 +466,14 @@ get reviewState() {
                 async saveCurrentLead() {
                     this.errorMessage = '';
                     this.saveNotice = '';
+                    this.dedupFeedback = '';
 
                     if (!window.ClientHubLeadStore || typeof window.ClientHubLeadStore.saveLead !== 'function') {
                         this.errorMessage = 'CRM lead store is unavailable.';
                         return null;
                     }
 
-                    const payload = window.ClientHubLeadSchema && typeof window.ClientHubLeadSchema.mapOcrLeadToCrmRecord === 'function'
+                    const candidate = window.ClientHubLeadSchema && typeof window.ClientHubLeadSchema.mapOcrLeadToCrmRecord === 'function'
                         ? window.ClientHubLeadSchema.mapOcrLeadToCrmRecord(
                             this.lead,
                             {
@@ -491,7 +503,20 @@ get reviewState() {
                             Notes: this.crmFields.Notes
                         };
 
-                    const saved = await window.ClientHubLeadStore.saveLead(payload);
+                    const existingList = await this.refreshSavedLeads();
+                    let recordToSave = candidate;
+
+                    if (window.ClientHubLeadDedup && typeof window.ClientHubLeadDedup.prepareLeadForSave === 'function') {
+                        const prepared = window.ClientHubLeadDedup.prepareLeadForSave(candidate, existingList);
+                        recordToSave = prepared.record;
+                        if (prepared.isDuplicate) {
+                            this.dedupFeedback = `Matched existing lead by ${prepared.matchReason} (${prepared.matchedLeadId}) — merged cleanly.`;
+                        } else {
+                            this.dedupFeedback = 'New unique lead record created.';
+                        }
+                    }
+
+                    const saved = await window.ClientHubLeadStore.saveLead(recordToSave);
                     this.activeLeadId = saved.ID;
                     this.saveNotice = `Saved lead "${saved.Name || saved.ID}"`;
                     await this.refreshSavedLeads();
@@ -524,6 +549,7 @@ get reviewState() {
                     };
                     this.dirtyFields = { name: true, email: true, phone: true, company: true };
                     this.saveNotice = `Loaded "${item.Name || item.ID}" for editing`;
+                    this.dedupFeedback = '';
                 },
                 async removeSavedLead(id) {
                     if (!id || !window.ClientHubLeadStore || typeof window.ClientHubLeadStore.deleteLead !== 'function') {
@@ -534,6 +560,7 @@ get reviewState() {
                         this.activeLeadId = '';
                     }
                     this.saveNotice = 'Removed saved lead';
+                    this.dedupFeedback = '';
                     await this.refreshSavedLeads();
                     return deleted;
                 },
@@ -543,6 +570,7 @@ get reviewState() {
                     this.boxes = [];
                     this.errorMessage = '';
                     this.saveNotice = '';
+                    this.dedupFeedback = '';
                     this.lead = { name: '', email: '', phone: '', company: '', rawText: '' };
                     this.crmFields = { City: '', Niche: '', Status: 'NEW', FollowUpDate: '', Notes: '' };
                     this.dirtyFields = { name: false, email: false, phone: false, company: false };
