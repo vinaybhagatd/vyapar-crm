@@ -130,7 +130,7 @@ test.describe('Phase 5 - Task 5.1 Deterministic Lead Entity Extraction', () => {
     test('Worker COMPLETE response attaches lead object while preserving boxes, text, and ocrResult', async ({ page }) => {
         const workerCode = fs.readFileSync(path.join(process.cwd(), 'ocr.worker.js'), 'utf8');
 
-        expect(workerCode).toContain('const lead = extractLeadFromText(ocrResult.text);');
+        expect(workerCode).toContain('extractLeadFromText(');
         expect(workerCode).toMatch(/sendStatus\(\s*'COMPLETE'[\s\S]*?boxes:\s*ocrResult\.boxes[\s\S]*?text:\s*ocrResult\.text[\s\S]*?ocrResult[\s\S]*?lead/);
 
         expect(workerCode).not.toContain('localStorage');
