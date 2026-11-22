@@ -1,173 +1,332 @@
-<div id="clienthub-lead-panel" x-data="leadBindingApp()" x-init="initWorker()">
-    <div class="flex items-center justify-between gap-2 mb-3">
-        <span class="text-xs font-semibold uppercase tracking-wide" x-text="'Status: ' + ocrStatus"></span>
-        <span class="text-xs" x-text="'Confidence: ' + validation.confidence + '%'"></span>
-        <span class="text-xs" x-text="validation.isValid ? 'Lead Ready' : 'Needs Review'"></span>
-    </div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>ClientHub — Offline OCR &amp; Lead Capture</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" href="/Icon-ClientHub-v1.1.png" />
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+    <main class="max-w-2xl mx-auto p-4 sm:p-6">
+        <header class="flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
+            <div class="flex items-center gap-3">
+                <img src="/Icon-ClientHub-v1.1.png" alt="ClientHub" class="w-9 h-9 rounded-lg object-cover" />
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-slate-900">ClientHub</h1>
+                    <p class="text-xs text-slate-500">Offline-First Business Card &amp; Lead OCR</p>
+                </div>
+            </div>
+            <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
+                Offline Ready
+            </span>
+        </header>
 
-    <div class="grid grid-cols-1 gap-3">
-        <div>
-            <label for="lead-name" class="block text-xs font-medium">Name</label>
-            <input
-                id="lead-name"
-                type="text"
-                x-model="lead.name"
-                @input="markDirty('name')"
-                class="w-full border rounded px-2 py-1"
-            />
-            <small x-show="lead.name && !validation.fields.name" class="text-amber-600">Check name format</small>
-        </div>
+        <section
+            id="clienthub-lead-panel"
+            x-data="leadBindingApp()"
+            x-init="initWorker()"
+            class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-5"
+        >
+            <!-- Status & Confidence Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <span
+                    id="ocr-status"
+                    class="text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded bg-slate-100 text-slate-700"
+                    x-text="'Status: ' + ocrStatus"
+                >Status: IDLE</span>
 
-        <div>
-            <label for="lead-email" class="block text-xs font-medium">Email</label>
-            <input
-                id="lead-email"
-                type="email"
-                x-model="lead.email"
-                @input="markDirty('email')"
-                class="w-full border rounded px-2 py-1"
-            />
-            <small x-show="lead.email && !validation.fields.email" class="text-amber-600">Check email format</small>
-        </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-medium text-slate-600">
+                        Confidence: <strong id="confidence" x-text="validation.confidence">0</strong>%
+                    </span>
+                    <span
+                        id="is-valid"
+                        class="text-xs font-semibold px-2.5 py-0.5 rounded-full"
+                        :class="validation.isValid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                        x-text="validation.isValid ? 'Lead Ready' : 'Needs Review'"
+                    >Needs Review</span>
+                </div>
+            </div>
 
-        <div>
-            <label for="lead-phone" class="block text-xs font-medium">Phone</label>
-            <input
-                id="lead-phone"
-                type="text"
-                x-model="lead.phone"
-                @input="markDirty('phone')"
-                class="w-full border rounded px-2 py-1"
-            />
-            <small x-show="lead.phone && !validation.fields.phone" class="text-amber-600">Check phone digits</small>
-        </div>
+            <!-- Image Acquisition (Upload / Camera) -->
+            <div class="space-y-2">
+                <label for="ocr-image-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    Scan Business Card or Lead Image
+                </label>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input
+                        id="ocr-image-input"
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        @change="handleImageFile($event)"
+                        class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
+                    />
+                </div>
+                <p x-show="errorMessage" x-text="errorMessage" class="text-xs text-rose-600"></p>
+            </div>
 
-        <div>
-            <label for="lead-company" class="block text-xs font-medium">Company</label>
-            <input
-                id="lead-company"
-                type="text"
-                x-model="lead.company"
-                @input="markDirty('company')"
-                class="w-full border rounded px-2 py-1"
-            />
-            <small x-show="lead.company && !validation.fields.company" class="text-amber-600">Check company name</small>
-        </div>
-    </div>
+            <!-- Extracted Lead Fields -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="lead-name" class="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+                    <input
+                        id="lead-name"
+                        type="text"
+                        x-model="lead.name"
+                        @input="markDirty('name')"
+                        placeholder="e.g. Meera Nair"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    />
+                    <small x-show="lead.name && !validation.fields.name" class="text-xs text-amber-600 mt-1 block">
+                        Verify contact name format
+                    </small>
+                </div>
 
-    <div class="mt-3 flex items-center gap-2">
-        <button type="button" @click="resetLeadForm()" class="px-3 py-1 border rounded text-xs">
-            Reset Lead
-        </button>
-    </div>
+                <div>
+                    <label for="lead-email" class="block text-xs font-medium text-slate-700 mb-1">Email Address</label>
+                    <input
+                        id="lead-email"
+                        type="email"
+                        x-model="lead.email"
+                        @input="markDirty('email')"
+                        placeholder="e.g. meera@company.in"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    />
+                    <small x-show="lead.email && !validation.fields.email" class="text-xs text-amber-600 mt-1 block">
+                        Verify email address format
+                    </small>
+                </div>
 
-    <pre class="mt-3 p-2 bg-gray-100 text-xs overflow-auto" x-text="ocrText"></pre>
-</div>
+                <div>
+                    <label for="lead-phone" class="block text-xs font-medium text-slate-700 mb-1">Phone Number</label>
+                    <input
+                        id="lead-phone"
+                        type="text"
+                        x-model="lead.phone"
+                        @input="markDirty('phone')"
+                        placeholder="e.g. +91 98204 77889"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    />
+                    <small x-show="lead.phone && !validation.fields.phone" class="text-xs text-amber-600 mt-1 block">
+                        Verify phone digits
+                    </small>
+                </div>
 
-<script>
-function applyWorkerCompletePayload(state, messageData) {
-    const data = messageData && typeof messageData === 'object' ? messageData : {};
-    const incomingLead = data.lead && typeof data.lead === 'object' ? data.lead : {};
-    const incomingValidation = data.validation && typeof data.validation === 'object' ? data.validation : {};
-    const incomingFields = incomingValidation.fields && typeof incomingValidation.fields === 'object'
-        ? incomingValidation.fields
-        : {};
+                <div>
+                    <label for="lead-company" class="block text-xs font-medium text-slate-700 mb-1">Company / Business</label>
+                    <input
+                        id="lead-company"
+                        type="text"
+                        x-model="lead.company"
+                        @input="markDirty('company')"
+                        placeholder="e.g. Nair Logistics"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    />
+                    <small x-show="lead.company && !validation.fields.company" class="text-xs text-amber-600 mt-1 block">
+                        Verify company name
+                    </small>
+                </div>
+            </div>
 
-    state.ocrStatus = 'COMPLETE';
-    state.ocrText = typeof data.text === 'string' ? data.text : '';
-    state.boxes = Array.isArray(data.boxes) ? data.boxes : [];
+            <!-- Form Actions -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <button
+                    id="reset-lead-btn"
+                    type="button"
+                    @click="resetLeadForm()"
+                    class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                    Reset Lead
+                </button>
+                <span class="text-xs text-slate-400" x-text="boxes.length + ' text regions detected'"></span>
+            </div>
 
-    for (const key of ['name', 'email', 'phone', 'company']) {
-        const nextVal = typeof incomingLead[key] === 'string'
-            ? incomingLead[key].trim().replace(/\s+/g, ' ')
-            : '';
-        if (!state.dirtyFields[key] || !state.lead[key]) {
-            state.lead[key] = nextVal;
-        }
-    }
+            <!-- Raw OCR Text Preview -->
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                    Recognized OCR Text
+                </label>
+                <pre
+                    id="ocr-text"
+                    class="p-3 rounded-lg bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap min-h-[4rem] overflow-auto"
+                    x-text="ocrText || 'No OCR text recognized yet.'"
+                ></pre>
+            </div>
+        </section>
+    </main>
 
-    state.lead.rawText = typeof incomingLead.rawText === 'string' ? incomingLead.rawText : state.ocrText;
+    <script>
+        function applyWorkerCompletePayload(state, messageData) {
+            const data = messageData && typeof messageData === 'object' ? messageData : {};
+            const incomingLead = data.lead && typeof data.lead === 'object' ? data.lead : {};
+            const incomingValidation = data.validation && typeof data.validation === 'object' ? data.validation : {};
+            const incomingFields = incomingValidation.fields && typeof incomingValidation.fields === 'object'
+                ? incomingValidation.fields
+                : {};
 
-    state.validation = {
-        isValid: Boolean(incomingValidation.isValid),
-        confidence: typeof incomingValidation.confidence === 'number' ? incomingValidation.confidence : 0,
-        fields: {
-            name: Boolean(incomingFields.name),
-            email: Boolean(incomingFields.email),
-            phone: Boolean(incomingFields.phone),
-            company: Boolean(incomingFields.company)
-        }
-    };
-}
+            state.ocrStatus = 'COMPLETE';
+            state.ocrText = typeof data.text === 'string' ? data.text : '';
+            state.boxes = Array.isArray(data.boxes) ? data.boxes : [];
 
-function leadBindingApp() {
-    return {
-        worker: null,
-        ocrStatus: 'IDLE',
-        ocrText: '',
-        boxes: [],
-        lead: {
-            name: '',
-            email: '',
-            phone: '',
-            company: '',
-            rawText: ''
-        },
-        validation: {
-            isValid: false,
-            confidence: 0,
-            fields: {
-                name: false,
-                email: false,
-                phone: false,
-                company: false
+            for (const key of ['name', 'email', 'phone', 'company']) {
+                const nextVal = typeof incomingLead[key] === 'string'
+                    ? incomingLead[key].trim().replace(/\s+/g, ' ')
+                    : '';
+                if (!state.dirtyFields[key] || !state.lead[key]) {
+                    state.lead[key] = nextVal;
+                }
             }
-        },
-        dirtyFields: {
-            name: false,
-            email: false,
-            phone: false,
-            company: false
-        },
-        initWorker(modelConfig) {
-            if (this.worker) return;
-            this.ocrStatus = 'LOADING';
-            this.worker = new Worker('./ocr.worker.js');
-            this.worker.onmessage = (event) => this.handleWorkerMessage(event);
-            this.worker.onerror = () => {
-                this.ocrStatus = 'ERROR';
+
+            state.lead.rawText = typeof incomingLead.rawText === 'string' ? incomingLead.rawText : state.ocrText;
+
+            state.validation = {
+                isValid: Boolean(incomingValidation.isValid),
+                confidence: typeof incomingValidation.confidence === 'number' ? incomingValidation.confidence : 0,
+                fields: {
+                    name: Boolean(incomingFields.name),
+                    email: Boolean(incomingFields.email),
+                    phone: Boolean(incomingFields.phone),
+                    company: Boolean(incomingFields.company)
+                }
             };
-            this.worker.postMessage({ type: 'INIT', payload: modelConfig || {} });
-        },
-        runOcr(imageData) {
-            if (!this.worker || !imageData) return;
-            this.ocrStatus = 'RUNNING';
-            this.worker.postMessage({ type: 'RUN_OCR', payload: { imageData } });
-        },
-        markDirty(field) {
-            if (Object.prototype.hasOwnProperty.call(this.dirtyFields, field)) {
-                this.dirtyFields[field] = true;
-            }
-        },
-        resetLeadForm() {
-            this.lead = { name: '', email: '', phone: '', company: '', rawText: '' };
-            this.dirtyFields = { name: false, email: false, phone: false, company: false };
-            this.validation = {
-                isValid: false,
-                confidence: 0,
-                fields: { name: false, email: false, phone: false, company: false }
-            };
-        },
-        handleWorkerMessage(event) {
-            const msg = event && event.data ? event.data : {};
-            if (msg.type === 'COMPLETE') {
-                applyWorkerCompletePayload(this, msg.payload || msg);
-            } else if (msg.type === 'ERROR') {
-                this.ocrStatus = 'ERROR';
-            } else if (msg.type) {
-                this.ocrStatus = msg.type;
-            }
         }
-    };
-}
-</script>
+
+        function leadBindingApp() {
+            return {
+                worker: null,
+                ocrStatus: 'IDLE',
+                errorMessage: '',
+                ocrText: '',
+                boxes: [],
+                lead: {
+                    name: '',
+                    email: '',
+                    phone: '',
+                    company: '',
+                    rawText: ''
+                },
+                validation: {
+                    isValid: false,
+                    confidence: 0,
+                    fields: {
+                        name: false,
+                        email: false,
+                        phone: false,
+                        company: false
+                    }
+                },
+                dirtyFields: {
+                    name: false,
+                    email: false,
+                    phone: false,
+                    company: false
+                },
+                initWorker(modelConfig) {
+                    if (this.worker || typeof Worker === 'undefined') return;
+                    this.ocrStatus = 'LOADING';
+                    this.errorMessage = '';
+                    try {
+                        this.worker = new Worker('./ocr.worker.js');
+                        this.worker.onmessage = (event) => this.handleWorkerMessage(event);
+                        this.worker.onerror = (err) => {
+                            this.ocrStatus = 'ERROR';
+                            this.errorMessage = err && err.message ? err.message : 'OCR worker failed to initialize.';
+                        };
+                        this.worker.postMessage({ type: 'INIT', payload: modelConfig || {} });
+                    } catch (err) {
+                        this.ocrStatus = 'ERROR';
+                        this.errorMessage = err && err.message ? err.message : 'Unable to start OCR worker.';
+                    }
+                },
+                runOcr(imageData) {
+                    if (!this.worker || !imageData) return;
+                    this.ocrStatus = 'RUNNING';
+                    this.errorMessage = '';
+                    this.worker.postMessage({ type: 'RUN_OCR', payload: { imageData } });
+                },
+                async handleImageFile(event) {
+                    const file = event && event.target && event.target.files ? event.target.files[0] : null;
+                    if (!file) return;
+
+                    try {
+                        const bitmap = await createImageBitmap(file);
+                        const maxSide = 1280;
+                        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+                        const width = Math.max(1, Math.round(bitmap.width * scale));
+                        const height = Math.max(1, Math.round(bitmap.height * scale));
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(bitmap, 0, 0, width, height);
+                        if (typeof bitmap.close === 'function') {
+                            bitmap.close();
+                        }
+
+                        const imageData = ctx.getImageData(0, 0, width, height);
+                        this.runOcr(imageData);
+                    } catch (err) {
+                        this.ocrStatus = 'ERROR';
+                        this.errorMessage = err && err.message ? err.message : 'Failed to decode selected image.';
+                    }
+                },
+                markDirty(field) {
+                    if (Object.prototype.hasOwnProperty.call(this.dirtyFields, field)) {
+                        this.dirtyFields[field] = true;
+                    }
+                },
+                resetLeadForm() {
+                    this.ocrText = '';
+                    this.boxes = [];
+                    this.errorMessage = '';
+                    this.lead = { name: '', email: '', phone: '', company: '', rawText: '' };
+                    this.dirtyFields = { name: false, email: false, phone: false, company: false };
+                    this.validation = {
+                        isValid: false,
+                        confidence: 0,
+                        fields: { name: false, email: false, phone: false, company: false }
+                    };
+                    const inputEl = document.getElementById('ocr-image-input');
+                    if (inputEl) {
+                        inputEl.value = '';
+                    }
+                },
+                handleWorkerMessage(event) {
+                    const msg = event && event.data ? event.data : {};
+                    if (msg.type === 'COMPLETE') {
+                        applyWorkerCompletePayload(this, msg.payload || msg);
+                    } else if (msg.type === 'READY' || msg.type === 'INIT_COMPLETE') {
+                        this.ocrStatus = 'READY';
+                    } else if (msg.type === 'ERROR') {
+                        this.ocrStatus = 'ERROR';
+                        this.errorMessage = (msg.payload && msg.payload.message) || msg.message || 'OCR processing error.';
+                    } else if (msg.type) {
+                        this.ocrStatus = msg.type;
+                    }
+                }
+            };
+        }
+
+        window.applyWorkerCompletePayload = applyWorkerCompletePayload;
+        window.leadBindingApp = leadBindingApp;
+
+        document.addEventListener('alpine:init', () => {
+            if (window.Alpine && typeof window.Alpine.data === 'function') {
+                window.Alpine.data('leadBindingApp', leadBindingApp);
+            }
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+</body>
+</html>
