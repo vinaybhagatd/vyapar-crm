@@ -51,6 +51,12 @@ test.describe('Phase 6.4 - CRM Lead Save, List & Delete Wiring', () => {
 
         try {
             await page.goto(`${url}/index.html`, { waitUntil: 'load' });
+page.on('pageerror', (err) => console.error('PAGEERROR:', err.message));
+page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+        console.error('CONSOLE ERROR:', msg.text());
+    }
+});
             await page.waitForFunction(() => {
                 const el = document.querySelector('#clienthub-lead-panel');
                 return Boolean(window.Alpine && window.Alpine.$data && el && window.Alpine.$data(el));
