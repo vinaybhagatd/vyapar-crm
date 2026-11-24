@@ -1,4 +1,5 @@
 node_modules/
 archive/
 *.bak
-*.orig
+*.origtest-logs/
+test-results/
