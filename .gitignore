@@ -3,3 +3,4 @@ archive/
 *.bak
 *.origtest-logs/
 test-results/
+test-logs/
