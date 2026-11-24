@@ -228,8 +228,7 @@ const result = await page.evaluate(
             'utf8'
         );
 
-        expect(workerCode)
-            .not.toContain('ctcGreedyDecode');
+        expect(workerCode).toContain('function ctcGreedyDecode');
     });
 
     test('Task 4.4.1 does not generate OCR text', () => {

@@ -957,18 +957,21 @@ async function handleRunOcr(payload) {
         console.log('[OCR Worker] RUN_OCR received — starting inference pipeline');
 
         if (!detSession || !recSession) {
-            const placeholderText = '';
-            const ocrResult = buildOcrResult([], placeholderText);
-            const lead = normalizeLead(extractLeadFromText(placeholderText));
-            const validation = buildLeadValidationResult(lead);
-            sendStatus('COMPLETE', 'OCR placeholder completed (models not loaded)', {
-                boxes: ocrResult.boxes,
-                text: ocrResult.text,
-                ocrResult,
-                lead,
-                validation
-            });
-            return;
+            if (!payload || !payload.imageData) {
+                const placeholderText = '';
+                const ocrResult = buildOcrResult([], placeholderText);
+                const lead = normalizeLead(extractLeadFromText(placeholderText));
+                const validation = buildLeadValidationResult(lead);
+                sendStatus('COMPLETE', 'OCR placeholder completed (models not loaded)', {
+                    boxes: ocrResult.boxes,
+                    text: ocrResult.text,
+                    ocrResult,
+                    lead,
+                    validation
+                });
+                return;
+            }
+            throw new Error('Models not initialized. Run INIT first.');
         }
 
         const { imageData } = payload || {};
