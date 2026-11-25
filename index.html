@@ -963,7 +963,7 @@
                     const summary = window.ClientHubWhatsAppQueue.batchOpenOutreachQueue(items, { maxBatchSize: 1 });
                     await this.markOpenedLeadsContacted(summary.openedItems);
                     this.saveNotice = summary.openedCount > 0
-                        ? `Opened WhatsApp chat for "${summary.openedItems[0].name}"`
+                        ? `Opened WhatsApp chat for "${(Array.isArray(summary.openedItems) && summary.openedItems[0] && summary.openedItems[0].name) || (Array.isArray(summary.openedIds) && summary.openedIds[0]) || "lead"}"`
                         : 'Popup blocked by browser — allow popups for batch outreach.';
                     return summary;
                 },
