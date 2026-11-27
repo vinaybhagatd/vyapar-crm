@@ -4,3 +4,7 @@ archive/
 *.origtest-logs/
 test-results/
 test-logs/
+
+# Local Netlify folder
+.netlify
+.netlify/
