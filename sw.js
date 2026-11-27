@@ -1,16 +1,50 @@
-// sw.js - Production-Ready Service Worker Fetch Handler
-const CACHE_NAME = 'clienthub-v5-cache';
-const ASSETS_TO_CACHE = [
-    './',
-    './index.html',
-    './manifest.json',
-    './Icon-ClientHub-v1.1.png'
+// sw.js - Resilient Offline-First Service Worker
+const CACHE_NAME = 'clienthub-v7-cache';
+const CORE_ASSETS = [
+    "./",
+    "./index.html",
+    "./manifest.json",
+    "./Icon-ClientHub-v1.1.png",
+    "./vendor/tailwind.css",
+    "./vendor/alpine.min.js",
+    "./vendor/ort/ort-wasm-simd-threaded.asyncify.mjs",
+    "./vendor/ort/ort-wasm-simd-threaded.jsep.mjs",
+    "./vendor/ort/ort-wasm-simd-threaded.jspi.mjs",
+    "./vendor/ort/ort-wasm-simd-threaded.mjs",
+    "./vendor/ort/ort.min.js",
+    "./ocr-review-workflow.js",
+    "./ocr.worker.js",
+    "./crm-lead-schema.js",
+    "./crm-lead-store.js",
+    "./crm-lead-dedup.js",
+    "./crm-lead-export.js",
+    "./crm-lead-import.js",
+    "./crm-whatsapp-link.js",
+    "./crm-whatsapp-queue.js"
+];
+const HEAVY_ASSETS = [
+    "./vendor/ort/ort-wasm-simd-threaded.asyncify.wasm",
+    "./vendor/ort/ort-wasm-simd-threaded.jsep.wasm",
+    "./vendor/ort/ort-wasm-simd-threaded.jspi.wasm",
+    "./vendor/ort/ort-wasm-simd-threaded.wasm",
+    "./models/det_ppocr_v4.onnx",
+    "./models/rec_ppocr_v4.onnx"
 ];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(ASSETS_TO_CACHE);
+        caches.open(CACHE_NAME).then(async (cache) => {
+            // Core UI, CRM, and JS assets must cache cleanly for guaranteed offline boot
+            await cache.addAll(CORE_ASSETS);
+
+            // Large WASM/ONNX binaries cache best-effort so a slow connection never aborts SW install
+            await Promise.allSettled(
+                HEAVY_ASSETS.map((asset) =>
+                    cache.add(asset).catch((err) => {
+                        console.warn('[SW] Deferred heavy asset cache:', asset, err);
+                    })
+                )
+            );
         })
     );
     self.skipWaiting();
@@ -18,42 +52,31 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then((keys) => {
-            return Promise.all(
-                keys.map((key) => {
-                    if (key !== CACHE_NAME) {
-                        return caches.delete(key);
-                    }
-                })
-            );
-        })
+        caches.keys().then((keys) =>
+            Promise.all(keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null)))
+        )
     );
     self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
-
-    // 1. Bypass non-GET requests or cross-origin CDNs (Tesseract, Tailwind, FontAwesome, etc.)
-    if (event.request.method !== 'GET' || url.origin !== location.origin) {
-        // Let the browser handle external CDN requests normally without service worker intervention
-        return; 
+    if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/sw.js')) {
+        return;
     }
 
-    // 2. Stale-while-revalidate strategy for local app assets
     event.respondWith(
         caches.match(event.request).then((cachedResponse) => {
-            const fetchPromise = fetch(event.request).then((networkResponse) => {
-                if (networkResponse && networkResponse.status === 200) {
-                    caches.open(CACHE_NAME).then((cache) => {
-                        cache.put(event.request, networkResponse.clone());
-                    });
-                }
-                return networkResponse;
-            }).catch(() => {
-                // Fallback if offline and asset isn't cached
-                return cachedResponse;
-            });
+            const fetchPromise = fetch(event.request)
+                .then((networkResponse) => {
+                    if (networkResponse && networkResponse.status === 200) {
+                        caches.open(CACHE_NAME).then((cache) => {
+                            cache.put(event.request, networkResponse.clone());
+                        });
+                    }
+                    return networkResponse;
+                })
+                .catch(() => cachedResponse);
 
             return cachedResponse || fetchPromise;
         })

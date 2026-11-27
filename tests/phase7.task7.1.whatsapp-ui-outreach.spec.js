@@ -178,3 +178,64 @@ test.describe('Phase 7.1 - WhatsApp Outreach UI & Queue Controls', () => {
         }
     });
 });
+
+
+test.describe('Backup Reminder Banner & WhatsApp Outreach Progress', () => {
+    test('shows non-blocking backup reminder when saved leads exist and clears on export or dismiss', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+        try {
+            await page.goto(url + '/index.html', { waitUntil: 'load' });
+            await page.waitForFunction(() => Boolean(window.ClientHubLeadStore));
+            await page.evaluate(() => {
+                localStorage.removeItem('clienthub_last_backup_at');
+            });
+
+            await page.fill('#lead-name', 'Priya Nair');
+            await page.fill('#lead-phone', '+919820112233');
+            await page.click('#save-lead-btn');
+
+            const banner = page.locator('#backup-reminder-banner');
+            await expect(banner).toBeVisible();
+            await expect(page.locator('#backup-reminder-text')).toContainText('1');
+
+            await page.click('#dismiss-backup-reminder-btn');
+            await expect(banner).toBeHidden();
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
+    test('updates WhatsApp session progress counter during one-by-one manual outreach', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+        try {
+            await page.goto(url + '/index.html', { waitUntil: 'load' });
+            await page.waitForFunction(() => Boolean(window.ClientHubWhatsAppQueue && window.ClientHubLeadStore));
+            await page.evaluate(() => {
+                window.__openedWhatsAppUrls = [];
+                window.open = (urlStr) => {
+                    window.__openedWhatsAppUrls.push(String(urlStr));
+                    return { closed: false };
+                };
+            });
+
+            await page.fill('#lead-name', 'Rohan Deshmukh');
+            await page.fill('#lead-phone', '+919820445566');
+            await page.click('#save-lead-btn');
+
+            const progress = page.locator('#queue-session-progress');
+            await expect(progress).toContainText('opened this session');
+
+            const nextBtn = page.locator('#open-next-queue-btn');
+            if (await nextBtn.isEnabled()) {
+                const beforeText = await progress.textContent();
+                const beforeMatch = beforeText && beforeText.match(/(d+)s+opened this session/);
+                const beforeCount = beforeMatch ? Number(beforeMatch[1]) : 0;
+
+                await nextBtn.click();
+                await expect(progress).toContainText((beforeCount + 1) + ' opened this session');
+            }
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+});

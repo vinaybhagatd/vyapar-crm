@@ -8,7 +8,7 @@
     <title>ClientHub — Offline OCR &amp; Lead Capture</title>
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/png" href="/Icon-ClientHub-v1.1.png" />
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/vendor/tailwind.css" />
 </head>
 
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
@@ -62,16 +62,77 @@
                 </ul>
             </div>
 
-            <!-- Image Acquisition (Upload / Camera) -->
-            <div class="space-y-2">
-                <label for="ocr-image-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    Scan Business Card or Lead Image
-                </label>
+            <!-- Non-Blocking Backup Reminder Banner -->
+            <div id="backup-reminder-banner" x-show="shouldShowBackupReminder()" x-cloak
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                <div class="space-y-0.5">
+                    <p id="backup-reminder-text" class="font-semibold">
+                        Offline Backup Reminder: You have <span x-text="savedLeads.length"></span> saved lead(s) in browser storage.
+                    </p>
+                    <p class="text-[11px] text-amber-800">
+                        <span x-text="lastBackupAt ? ('Last backup: ' + new Date(lastBackupAt).toLocaleString()) : 'No local JSON/CSV backup recorded yet.'"></span>
+                        Export a copy so your data stays safe if browser site data is cleared.
+                    </p>
+                </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <input id="ocr-image-input" type="file" accept="image/*" capture="environment"
+                    <button id="reminder-export-json-btn" type="button" @click="exportLeads('json')"
+                        class="inline-flex items-center px-2.5 py-1 rounded bg-amber-900 text-white font-semibold hover:bg-amber-800 cursor-pointer">
+                        Export JSON
+                    </button>
+                    <button id="reminder-export-csv-btn" type="button" @click="exportLeads('csv')"
+                        class="inline-flex items-center px-2.5 py-1 rounded bg-white text-amber-900 border border-amber-300 font-semibold hover:bg-amber-100 cursor-pointer">
+                        Export CSV
+                    </button>
+                    <button id="dismiss-backup-reminder-btn" type="button" @click="dismissBackupReminder()"
+                        class="inline-flex items-center px-2.5 py-1 rounded text-amber-800 hover:bg-amber-100 font-medium cursor-pointer">
+                        Dismiss
+                    </button>
+                </div>
+            </div>
+
+            <!-- Image Acquisition (Upload / Live Camera / Screenshot Paste) -->
+            <div class="space-y-2.5" @paste="handlePasteImage($event)" tabindex="0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="ocr-image-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Scan Business Card, Camera Photo, or Screenshot
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="camera-file-btn" type="button" @click="triggerFilePicker()"
+                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">
+                            Camera / Choose Image
+                        </button>
+                        <button id="live-camera-btn" type="button" @click="toggleLiveCamera()"
+                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 cursor-pointer">
+                            <span x-text="cameraActive ? 'Close Live Camera' : 'Live Camera Viewfinder'"></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input id="ocr-image-input" x-ref="ocrImageInput" type="file" accept="image/*" capture="environment"
                         @change="handleImageFile($event)"
                         class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer" />
                 </div>
+                <p class="text-[11px] text-slate-500">
+                    Tip: Select a photo/screenshot, use Live Camera, or click here and press Ctrl+V / Cmd+V to paste a screen capture.
+                </p>
+
+                <!-- Optional Live Camera Viewfinder -->
+                <div x-show="cameraActive" x-cloak
+                    class="rounded-lg border border-slate-200 bg-slate-900 p-3 space-y-2.5">
+                    <video x-ref="cameraVideo" autoplay playsinline muted
+                        class="w-full max-h-64 rounded bg-black object-contain"></video>
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button id="capture-camera-btn" type="button" @click="captureCameraFrame()"
+                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer">
+                            Capture Card Photo
+                        </button>
+                        <button id="stop-camera-btn" type="button" @click="stopLiveCamera()"
+                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-700 text-slate-100 hover:bg-slate-600 cursor-pointer">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+
                 <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="text-xs text-rose-600"></p>
                 <p id="save-notice" x-show="saveNotice" x-text="saveNotice"
                     class="text-xs text-emerald-700 font-medium"></p>
@@ -314,29 +375,46 @@
                     class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-800">
-                                WhatsApp Outreach Queue
-                            </h3>
-                            <p class="text-[11px] text-slate-500">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-xs font-bold uppercase tracking-wide text-slate-800">
+                                    WhatsApp Outreach Queue
+                                </h3>
+                                <span id="queue-session-progress"
+                                    class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900"
+                                    x-text="queuedContactedIds.length + ' opened this session · ' + outreachQueueState.eligibleCount + ' left'">
+                                    0 opened this session · 0 left
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-0.5">
                                 Ready to message: <strong id="queue-eligible-count"
                                     x-text="outreachQueueState.eligibleCount">0</strong>
                                 <span x-show="outreachQueueState.ineligibleCount > 0"
                                     x-text="' (' + outreachQueueState.ineligibleCount + ' missing valid phone)'"></span>
+                                <span x-show="outreachQueueState.items && outreachQueueState.items.length > 0"
+                                    x-text="(outreachQueueState.items && outreachQueueState.items[0]) ? (' · Next: ' + (outreachQueueState.items[0].Name || outreachQueueState.items[0].Business || outreachQueueState.items[0].ID || '')) : ''"></span>
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button id="open-next-queue-btn" type="button" @click="openNextQueuedLead()"
                                 :disabled="outreachQueueState.eligibleCount === 0"
-                                class="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-40">
+                                title="Open the next queued lead in WhatsApp one by one"
+                                class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-600 disabled:opacity-40 cursor-pointer">
                                 Open Next (1)
                             </button>
                             <button id="batch-open-queue-btn" type="button" @click="batchOpenQueuedLeads()"
                                 :disabled="outreachQueueState.eligibleCount === 0"
-                                class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-600 disabled:opacity-40"
+                                title="Manually open up to batch limit WhatsApp chats"
+                                class="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer"
                                 x-text="'Batch Open (' + Math.min(queueBatchSize, outreachQueueState.eligibleCount) + ')'">
                                 Batch Open (0)
                             </button>
                         </div>
+                    </div>
+
+                    <!-- Outreach Progress Bar -->
+                    <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true">
+                        <div class="h-full bg-emerald-600 transition-all duration-200"
+                            :style="'width: ' + getOutreachProgressPercent() + '%'"></div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -497,6 +575,8 @@
             return {
                 worker: null,
                 ocrStatus: 'IDLE',
+                cameraActive: false,
+                _cameraStream: null,
                 errorMessage: '',
                 saveNotice: '',
                 dedupFeedback: '',
@@ -514,6 +594,8 @@
                 queueBatchSize: 5,
                 queueAutoMarkContacted: true,
                 queuedContactedIds: [],
+                lastBackupAt: (function () { try { return Number(localStorage.getItem('clienthub_last_backup_at') || 0) || 0; } catch (e) { return 0; } })(),
+                backupReminderDismissed: false,
                 lead: {
                     name: '',
                     email: '',
@@ -733,12 +815,18 @@
                     this.errorMessage = '';
                     this.worker.postMessage({ type: 'RUN_OCR', payload: { imageData } });
                 },
-                async handleImageFile(event) {
-                    const file = event && event.target && event.target.files ? event.target.files[0] : null;
-                    if (!file) return;
-
+                triggerFilePicker() {
+                    this.errorMessage = '';
+                    const inputEl = this.$refs && this.$refs.ocrImageInput
+                        ? this.$refs.ocrImageInput
+                        : document.getElementById('ocr-image-input');
+                    if (inputEl && typeof inputEl.click === 'function') {
+                        inputEl.click();
+                    }
+                },
+                async decodeSourceToOcr(source, fallbackErrorMessage) {
                     try {
-                        const bitmap = await createImageBitmap(file);
+                        const bitmap = await createImageBitmap(source);
                         const maxSide = 1280;
                         const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
                         const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -757,8 +845,92 @@
                         this.runOcr(imageData);
                     } catch (err) {
                         this.ocrStatus = 'ERROR';
-                        this.errorMessage = err && err.message ? err.message : 'Failed to decode selected image.';
+                        this.errorMessage = err && err.message ? err.message : fallbackErrorMessage;
                     }
+                },
+                async handleImageFile(event) {
+                    const file = event && event.target && event.target.files ? event.target.files[0] : null;
+                    if (!file) return;
+                    await this.decodeSourceToOcr(file, 'Failed to decode selected image.');
+                },
+                async handlePasteImage(event) {
+                    const items = event && event.clipboardData && event.clipboardData.items
+                        ? Array.from(event.clipboardData.items)
+                        : [];
+                    const imageItem = items.find((item) => item.type && item.type.startsWith('image/'));
+                    if (!imageItem) return;
+                    const file = imageItem.getAsFile();
+                    if (!file) return;
+                    event.preventDefault();
+                    await this.decodeSourceToOcr(file, 'Failed to decode pasted screenshot.');
+                },
+                async toggleLiveCamera() {
+                    if (this.cameraActive) {
+                        this.stopLiveCamera();
+                        return;
+                    }
+                    this.errorMessage = '';
+                    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                        this.errorMessage = 'Live camera is not supported in this browser/context. Use Camera / Choose Image or paste a screenshot.';
+                        return;
+                    }
+                    try {
+                        const stream = await navigator.mediaDevices.getUserMedia({
+                            video: { facingMode: { ideal: 'environment' } },
+                            audio: false
+                        });
+                        this._cameraStream = stream;
+                        this.cameraActive = true;
+                        this.$nextTick(() => {
+                            const videoEl = this.$refs && this.$refs.cameraVideo;
+                            if (videoEl) {
+                                videoEl.srcObject = stream;
+                            }
+                        });
+                        window.addEventListener('pagehide', this._boundStopCamera || (this._boundStopCamera = () => this.stopLiveCamera()), { once: true });
+                    } catch (err) {
+                        this.stopLiveCamera();
+                        this.errorMessage = (err && err.message)
+                            ? 'Unable to access live camera: ' + err.message + '. Use Camera / Choose Image or paste a screenshot.'
+                            : 'Unable to access live camera. Use Camera / Choose Image or paste a screenshot.';
+                    }
+                },
+                async captureCameraFrame() {
+                    const videoEl = this.$refs && this.$refs.cameraVideo;
+                    if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) {
+                        this.errorMessage = 'Camera frame is not ready yet. Try again or choose an image.';
+                        return;
+                    }
+                    try {
+                        const maxSide = 1280;
+                        const scale = Math.min(1, maxSide / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+                        const width = Math.max(1, Math.round(videoEl.videoWidth * scale));
+                        const height = Math.max(1, Math.round(videoEl.videoHeight * scale));
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(videoEl, 0, 0, width, height);
+
+                        const imageData = ctx.getImageData(0, 0, width, height);
+                        this.stopLiveCamera();
+                        this.runOcr(imageData);
+                    } catch (err) {
+                        this.ocrStatus = 'ERROR';
+                        this.errorMessage = err && err.message ? err.message : 'Failed to capture camera frame.';
+                    }
+                },
+                stopLiveCamera() {
+                    if (this._cameraStream && typeof this._cameraStream.getTracks === 'function') {
+                        this._cameraStream.getTracks().forEach((track) => track.stop());
+                    }
+                    this._cameraStream = null;
+                    const videoEl = this.$refs && this.$refs.cameraVideo;
+                    if (videoEl) {
+                        videoEl.srcObject = null;
+                    }
+                    this.cameraActive = false;
                 },
                 markDirty(field) {
                     if (Object.prototype.hasOwnProperty.call(this.dirtyFields, field)) {
@@ -905,6 +1077,12 @@
                     const result = window.ClientHubLeadExport.downloadLeadsExport(this.savedLeads, format);
                     if (result && result.filename) {
                         this.saveNotice = `Exported ${this.savedLeads.length} lead(s) to ${result.filename}`;
+                        const now = Date.now();
+                        this.lastBackupAt = now;
+                        this.backupReminderDismissed = false;
+                        try {
+                            localStorage.setItem('clienthub_last_backup_at', String(now));
+                        } catch (e) {}
                     }
                     return result;
                 },
@@ -938,8 +1116,9 @@
                 async markOpenedLeadsContacted(openedItems) {
                     if (!Array.isArray(openedItems) || openedItems.length === 0) return;
                     for (const entry of openedItems) {
-                        if (entry.leadId && !this.queuedContactedIds.includes(entry.leadId)) {
-                            this.queuedContactedIds.push(entry.leadId);
+                        const targetId = (entry && (entry.id || entry.leadId)) || '';
+                        if (targetId && !this.queuedContactedIds.includes(targetId)) {
+                            this.queuedContactedIds.push(targetId);
                         }
                         if (
                             this.queueAutoMarkContacted &&
@@ -957,13 +1136,18 @@
                         await this.refreshSavedLeads();
                     }
                 },
+                resolveOpenedQueueEntries(items, summary) {
+                    const openedIds = Array.isArray(summary && summary.openedIds) ? summary.openedIds : [];
+                    return (Array.isArray(items) ? items : []).filter((entry) => entry && entry.id && openedIds.includes(entry.id));
+                },
                 async openNextQueuedLead() {
                     const items = this.outreachQueueState.items || [];
                     if (items.length === 0 || !window.ClientHubWhatsAppQueue) return null;
                     const summary = window.ClientHubWhatsAppQueue.batchOpenOutreachQueue(items, { maxBatchSize: 1 });
-                    await this.markOpenedLeadsContacted(summary.openedItems);
+                    const openedEntries = this.resolveOpenedQueueEntries(items, summary);
+                    await this.markOpenedLeadsContacted(openedEntries);
                     this.saveNotice = summary.openedCount > 0
-                        ? `Opened WhatsApp chat for "${(Array.isArray(summary.openedItems) && summary.openedItems[0] && summary.openedItems[0].name) || (Array.isArray(summary.openedIds) && summary.openedIds[0]) || "lead"}"`
+                        ? `Opened WhatsApp chat for "${(openedEntries[0] && openedEntries[0].name) || (Array.isArray(summary.openedIds) && summary.openedIds[0]) || "lead"}"`
                         : 'Popup blocked by browser — allow popups for batch outreach.';
                     return summary;
                 },
@@ -973,15 +1157,64 @@
                     const summary = window.ClientHubWhatsAppQueue.batchOpenOutreachQueue(items, {
                         maxBatchSize: this.queueBatchSize
                     });
-                    await this.markOpenedLeadsContacted(summary.openedItems);
-                    this.saveNotice = `Opened ${summary.openedCount} of ${summary.attemptedCount} queued WhatsApp chat(s)` +
+                    const openedEntries = this.resolveOpenedQueueEntries(items, summary);
+                    await this.markOpenedLeadsContacted(openedEntries);
+                    this.saveNotice = `Opened ${summary.openedCount} of ${summary.attempted || summary.openedCount} queued WhatsApp chat(s)` +
                         (summary.blockedCount > 0 ? ` (${summary.blockedCount} blocked by popup blocker)` : '');
                     return summary;
                 },
+                getOutreachProgressPercent() {
+                    const opened = Array.isArray(this.queuedContactedIds) ? this.queuedContactedIds.length : 0;
+                    const remaining = this.outreachQueueState && typeof this.outreachQueueState.eligibleCount === 'number'
+                        ? this.outreachQueueState.eligibleCount
+                        : 0;
+                    const total = opened + remaining;
+                    if (total <= 0) return 0;
+                    return Math.min(100, Math.max(0, Math.round((opened / total) * 100)));
+                },
                 resetOutreachSession() {
                     this.queuedContactedIds = [];
-                    this.saveNotice = 'Outreach queue session reset.';
+                    this.saveNotice = 'Outreach queue session reset — ready to open leads one by one.';
                 },
+                dismissBackupReminder() {
+
+                    this.backupReminderDismissed = true;
+                },
+
+                shouldShowBackupReminder() {
+
+                    if (
+                        this.backupReminderDismissed
+                    ) {
+                        return false;
+                    }
+
+                    if (
+                        !Array.isArray(
+                            this.savedLeads
+                        )
+                    ) {
+                        return false;
+                    }
+
+                    if (
+                        this.savedLeads.length === 0
+                    ) {
+                        return false;
+                    }
+
+                    if (
+                        !this.lastBackupAt
+                    ) {
+                        return true;
+                    }
+
+                    return (
+                        Date.now() -
+                        Number(this.lastBackupAt)
+                    ) >= 24 * 60 * 60 * 1000;
+                },
+
                 resetLeadForm() {
                     this.activeLeadId = '';
                     this.ocrText = '';
@@ -1033,7 +1266,7 @@
             });
         }
     </script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+    <script defer src="/vendor/alpine.min.js"></script>
 </body>
 
 </html>
