@@ -238,4 +238,45 @@ test.describe('Backup Reminder Banner & WhatsApp Outreach Progress', () => {
             await new Promise((resolve) => server.close(resolve));
         }
     });
+
+    test('clears backup reminder and sets clienthub_last_backup_at on Export JSON or Export CSV', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+        try {
+            await page.goto(url + '/index.html', { waitUntil: 'load' });
+            await page.waitForFunction(() => Boolean(window.ClientHubLeadStore));
+
+            await page.evaluate(() => {
+                localStorage.removeItem('clienthub_last_backup_at');
+            });
+
+            await page.fill('#lead-name', 'Ananya Kulkarni');
+            await page.fill('#lead-phone', '+919820778899');
+            await page.click('#save-lead-btn');
+
+            const banner = page.locator('#backup-reminder-banner');
+            await expect(banner).toBeVisible();
+
+            await page.click('#reminder-export-json-btn');
+            await expect(banner).toBeHidden();
+
+            const jsonBackupTs = await page.evaluate(() => Number(localStorage.getItem('clienthub_last_backup_at') || 0));
+            expect(jsonBackupTs).toBeGreaterThan(0);
+
+            // Reset timestamp and verify Export CSV also sets clienthub_last_backup_at and hides the banner
+            await page.evaluate(() => {
+                localStorage.removeItem('clienthub_last_backup_at');
+            });
+            await page.reload({ waitUntil: 'load' });
+            await page.waitForFunction(() => Boolean(window.ClientHubLeadStore));
+
+            await expect(banner).toBeVisible();
+            await page.click('#reminder-export-csv-btn');
+            await expect(banner).toBeHidden();
+
+            const csvBackupTs = await page.evaluate(() => Number(localStorage.getItem('clienthub_last_backup_at') || 0));
+            expect(csvBackupTs).toBeGreaterThan(0);
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
 });
