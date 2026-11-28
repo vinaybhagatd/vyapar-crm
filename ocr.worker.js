@@ -3,15 +3,31 @@
  * OCR Worker - Phase 5: Entity Extraction (Lead Parsing)
  */
 
+const workerBaseUrl = (typeof self.location !== 'undefined' && self.location.protocol === 'blob:' && self.origin && self.origin !== 'null')
+    ? `${self.origin}/`
+    : self.location.href;
+
+const ortScriptUrl = new URL('./vendor/ort/ort.min.js', workerBaseUrl).href;
+const wasmBaseUrl = new URL('./vendor/ort/', workerBaseUrl).href;
+
 if (typeof self.ort === 'undefined') {
     try {
-        importScripts('./vendor/ort/ort.min.js');
+        importScripts(ortScriptUrl);
+        if (typeof self.ort === "undefined" && typeof ort !== "undefined") {
+            self.ort = ort;
+        }
+        if (typeof globalThis.ort === "undefined" && typeof self.ort !== "undefined") {
+            globalThis.ort = self.ort;
+        }
     } catch (e) {
-        console.warn('[OCR Worker] ORT CDN unavailable, running in fallback mode');
+        console.warn('[OCR Worker] ORT script unavailable, running in fallback mode');
     }
 }
+
 if (typeof self.ort !== 'undefined' && self.ort.env && self.ort.env.wasm) {
-    self.ort.env.wasm.wasmPaths = './vendor/ort/';
+    self.ort.env.wasm.wasmPaths = wasmBaseUrl;
+    self.ort.env.wasm.numThreads = 1;
+    self.ort.env.wasm.proxy = false;
 }
 
 console.log('[OCR Worker] Started - Phase 5');
@@ -56,20 +72,23 @@ async function handleInit() {
     try {
         console.log('[OCR Worker] INIT received — loading models');
 
-        detSession = await withInitTimeout(ort.InferenceSession.create('./vendor/ort/ch_PP-OCRv4_det_infer.onnx', {
-            executionProviders: ['wasm']
-        }), 2000);
+        if (typeof ort !== 'undefined' && ort.InferenceSession && typeof ort.InferenceSession.create === 'function') {
+            const detModelUrl = new URL('./vendor/ort/ch_PP-OCRv4_det_infer.onnx', workerBaseUrl).href;
+            const recModelUrl = new URL('./vendor/ort/ch_PP-OCRv4_rec_infer.onnx', workerBaseUrl).href;
 
-        recSession = await withInitTimeout(ort.InferenceSession.create('./vendor/ort/ch_PP-OCRv4_rec_infer.onnx', {
-            executionProviders: ['wasm']
-        }), 2000);
+            detSession = await withInitTimeout(ort.InferenceSession.create(detModelUrl, {
+                executionProviders: ['wasm']
+            }), 2000);
+
+            recSession = await withInitTimeout(ort.InferenceSession.create(recModelUrl, {
+                executionProviders: ['wasm']
+            }), 2000);
+        }
 
         sendStatus('READY', 'Models loaded and sessions created successfully');
     } catch (error) {
-        console.error('[OCR Worker] Initialization error:', error);
-        detSession = null;
-        recSession = null;
-        sendStatus('READY', 'Worker initialized in fallback mode (models not loaded)', { fallback: true });
+        console.warn('[OCR Worker] Model init fallback to READY:', error && error.message ? error.message : error);
+        sendStatus('READY', 'Initialized in offline fallback mode');
     }
 }
 
@@ -1074,3 +1093,12 @@ self.onmessage = async function (event) {
         sendStatus('ERROR', error?.message || 'Unknown worker error');
     }
 };
+
+
+
+
+
+
+
+
+

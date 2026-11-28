@@ -1,5 +1,5 @@
 // sw.js - Resilient Offline-First Service Worker
-const CACHE_NAME = 'clienthub-v7-cache';
+const CACHE_NAME = 'clienthub-v8-cache';
 const CORE_ASSETS = [
     "./",
     "./index.html",
@@ -20,7 +20,8 @@ const CORE_ASSETS = [
     "./crm-lead-export.js",
     "./crm-lead-import.js",
     "./crm-whatsapp-link.js",
-    "./crm-whatsapp-queue.js"
+    "./crm-whatsapp-queue.js",
+    "./voice-capture.js"
 ];
 const HEAVY_ASSETS = [
     "./vendor/ort/ort-wasm-simd-threaded.asyncify.wasm",
@@ -82,4 +83,5 @@ self.addEventListener('fetch', (event) => {
         })
     );
 });
+
 

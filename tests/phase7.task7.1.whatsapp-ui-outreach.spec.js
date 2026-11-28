@@ -12,6 +12,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript',
     '.json': 'application/json; charset=utf-8',
     '.png': 'image/png',
     '.svg': 'image/svg+xml',
@@ -228,7 +229,7 @@ test.describe('Backup Reminder Banner & WhatsApp Outreach Progress', () => {
             const nextBtn = page.locator('#open-next-queue-btn');
             if (await nextBtn.isEnabled()) {
                 const beforeText = await progress.textContent();
-                const beforeMatch = beforeText && beforeText.match(/(d+)s+opened this session/);
+                const beforeMatch = beforeText && beforeText.match(/(\d+)\s+opened this session/);
                 const beforeCount = beforeMatch ? Number(beforeMatch[1]) : 0;
 
                 await nextBtn.click();
@@ -280,3 +281,4 @@ test.describe('Backup Reminder Banner & WhatsApp Outreach Progress', () => {
         }
     });
 });
+

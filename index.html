@@ -227,7 +227,13 @@
             <!-- Form Actions -->
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <div class="flex items-center gap-2">
-                    <button id="save-lead-btn" type="button" @click="saveCurrentLead()"
+                    <button id="voice-capture-btn" type="button" @click="toggleVoiceCapture()"
+    class="px-3 py-2 text-xs font-medium rounded border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+    x-text="voiceListening ? 'Stop Voice' : 'Voice Capture'">
+    Voice Capture
+</button>
+<span id="voice-capture-status" class="text-xs text-slate-600 ml-2" x-show="voiceStatusText" x-text="voiceStatusText"></span>
+<button id="save-lead-btn" type="button" @click="saveCurrentLead()"
                         class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
                         Save Lead
                     </button>
@@ -1265,10 +1271,123 @@
                 navigator.serviceWorker.register('/sw.js').catch(() => { });
             });
         }
-    </script>
-    <script defer src="/vendor/alpine.min.js"></script>
+    
+(function attachVoiceDefaultsToLeadBindingApp() {
+    if (typeof window.leadBindingApp !== 'function') return;
+    const originalLeadBindingApp = window.leadBindingApp;
+    window.leadBindingApp = function (...args) {
+        const state = originalLeadBindingApp.apply(this, args) || {};
+        if (typeof state.voiceListening === 'undefined') state.voiceListening = false;
+        if (typeof state.voiceStatusText === 'undefined') state.voiceStatusText = '';
+        if (typeof state._voiceSession === 'undefined') state._voiceSession = null;
+        if (typeof state.toggleVoiceCapture !== 'function') {
+            state.toggleVoiceCapture = function () {
+                const voiceApi = window.ClientHubVoice;
+                if (!voiceApi || typeof voiceApi.isSupported !== 'function' || !voiceApi.isSupported()) {
+                    this.voiceStatusText = 'Voice recognition unsupported in this browser; enter Name and WhatsApp manually.';
+                    return;
+                }
+                if (this.voiceListening && this._voiceSession) {
+                    this._voiceSession.stop();
+                    this._voiceSession = null;
+                    this.voiceListening = false;
+                    this.voiceStatusText = 'Voice capture stopped.';
+                    return;
+                }
+                this.voiceStatusText = 'Listening for Name and WhatsApp number...';
+                this._voiceSession = voiceApi.start({
+                    lang: 'en-IN',
+                    onStateChange: (s) => { this.voiceListening = s === 'listening'; },
+                    onInterim: (txt) => { this.voiceStatusText = 'Heard: "' + txt + '"'; },
+                    onResult: (parsed) => {
+                        if (parsed && parsed.name) {
+                            this.lead.name = parsed.name;
+                            if (typeof this.markDirty === 'function') this.markDirty('name');
+                        }
+                        if (parsed && parsed.whatsapp) {
+                            this.lead.phone = parsed.whatsapp;
+                            if (typeof this.markDirty === 'function') this.markDirty('phone');
+                        }
+                        const n = (parsed && parsed.name) ? parsed.name : 'no name';
+                        const p = (parsed && parsed.whatsapp) ? parsed.whatsapp : 'no WhatsApp number';
+                        this.voiceStatusText = 'Captured: ' + n + ' | ' + p;
+                    },
+                    onError: (err) => {
+                        this.voiceListening = false;
+                        this.voiceStatusText = (err && err.message) ? err.message : 'Voice capture failed.';
+                    }
+                });
+            };
+        }
+        return state;
+    };
+})();
+</script>
+    <script type="module">
+    import { isVoiceCaptureSupported, startVoiceCapture, parseVoiceLeadTranscript } from './voice-capture.js';
+    window.ClientHubVoice = {
+        isSupported: isVoiceCaptureSupported,
+        start: startVoiceCapture,
+        parse: parseVoiceLeadTranscript
+    };
+    window.dispatchEvent(new CustomEvent('clienthub:voice-ready'));
+
+(function attachVoiceDefaultsToLeadBindingApp() {
+    if (typeof window.leadBindingApp !== 'function') return;
+    const originalLeadBindingApp = window.leadBindingApp;
+    window.leadBindingApp = function (...args) {
+        const state = originalLeadBindingApp.apply(this, args) || {};
+        if (typeof state.voiceListening === 'undefined') state.voiceListening = false;
+        if (typeof state.voiceStatusText === 'undefined') state.voiceStatusText = '';
+        if (typeof state._voiceSession === 'undefined') state._voiceSession = null;
+        if (typeof state.toggleVoiceCapture !== 'function') {
+            state.toggleVoiceCapture = function () {
+                const voiceApi = window.ClientHubVoice;
+                if (!voiceApi || typeof voiceApi.isSupported !== 'function' || !voiceApi.isSupported()) {
+                    this.voiceStatusText = 'Voice recognition unsupported in this browser; enter Name and WhatsApp manually.';
+                    return;
+                }
+                if (this.voiceListening && this._voiceSession) {
+                    this._voiceSession.stop();
+                    this._voiceSession = null;
+                    this.voiceListening = false;
+                    this.voiceStatusText = 'Voice capture stopped.';
+                    return;
+                }
+                this.voiceStatusText = 'Listening for Name and WhatsApp number...';
+                this._voiceSession = voiceApi.start({
+                    lang: 'en-IN',
+                    onStateChange: (s) => { this.voiceListening = s === 'listening'; },
+                    onInterim: (txt) => { this.voiceStatusText = 'Heard: "' + txt + '"'; },
+                    onResult: (parsed) => {
+                        if (parsed && parsed.name) {
+                            this.lead.name = parsed.name;
+                            if (typeof this.markDirty === 'function') this.markDirty('name');
+                        }
+                        if (parsed && parsed.whatsapp) {
+                            this.lead.phone = parsed.whatsapp;
+                            if (typeof this.markDirty === 'function') this.markDirty('phone');
+                        }
+                        const n = (parsed && parsed.name) ? parsed.name : 'no name';
+                        const p = (parsed && parsed.whatsapp) ? parsed.whatsapp : 'no WhatsApp number';
+                        this.voiceStatusText = 'Captured: ' + n + ' | ' + p;
+                    },
+                    onError: (err) => {
+                        this.voiceListening = false;
+                        this.voiceStatusText = (err && err.message) ? err.message : 'Voice capture failed.';
+                    }
+                });
+            };
+        }
+        return state;
+    };
+})();
+</script>
+<script defer src="/vendor/alpine.min.js"></script>
 </body>
 
 </html>
+
+
 
 
