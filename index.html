@@ -90,48 +90,7 @@
                 </div>
             </div>
 
-            <!-- Image Acquisition (Upload / Live Camera / Screenshot Paste) -->
-            <div class="space-y-2.5" @paste="handlePasteImage($event)" tabindex="0">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label for="ocr-image-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                        Scan Business Card, Camera Photo, or Screenshot
-                    </label>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button id="camera-file-btn" type="button" @click="triggerFilePicker()"
-                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">
-                            Camera / Choose Image
-                        </button>
-                        <button id="live-camera-btn" type="button" @click="toggleLiveCamera()"
-                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 cursor-pointer">
-                            <span x-text="cameraActive ? 'Close Live Camera' : 'Live Camera Viewfinder'"></span>
-                        </button>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <input id="ocr-image-input" x-ref="ocrImageInput" type="file" accept="image/*" capture="environment"
-                        @change="handleImageFile($event)"
-                        class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer" />
-                </div>
-                <p class="text-[11px] text-slate-500">
-                    Tip: Select a photo/screenshot, use Live Camera, or click here and press Ctrl+V / Cmd+V to paste a screen capture.
-                </p>
 
-                <!-- Optional Live Camera Viewfinder -->
-                <div x-show="cameraActive" x-cloak
-                    class="rounded-lg border border-slate-200 bg-slate-900 p-3 space-y-2.5">
-                    <video x-ref="cameraVideo" autoplay playsinline muted
-                        class="w-full max-h-64 rounded bg-black object-contain"></video>
-                    <div class="flex flex-wrap items-center justify-end gap-2">
-                        <button id="capture-camera-btn" type="button" @click="captureCameraFrame()"
-                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer">
-                            Capture Card Photo
-                        </button>
-                        <button id="stop-camera-btn" type="button" @click="stopLiveCamera()"
-                            class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-700 text-slate-100 hover:bg-slate-600 cursor-pointer">
-                            Cancel
-                        </button>
-                    </div>
-                </div>
 
                 <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="text-xs text-rose-600"></p>
                 <p id="save-notice" x-show="saveNotice" x-text="saveNotice"
