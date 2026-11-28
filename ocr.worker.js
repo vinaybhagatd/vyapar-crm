@@ -5,13 +5,13 @@
 
 if (typeof self.ort === 'undefined') {
     try {
-        importScripts('https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js');
+        importScripts('./vendor/ort/ort.min.js');
     } catch (e) {
         console.warn('[OCR Worker] ORT CDN unavailable, running in fallback mode');
     }
 }
 if (typeof self.ort !== 'undefined' && self.ort.env && self.ort.env.wasm) {
-    self.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/';
+    self.ort.env.wasm.wasmPaths = './vendor/ort/';
 }
 
 console.log('[OCR Worker] Started - Phase 5');
@@ -56,11 +56,11 @@ async function handleInit() {
     try {
         console.log('[OCR Worker] INIT received — loading models');
 
-        detSession = await withInitTimeout(ort.InferenceSession.create('ch_PP-OCRv4_det_infer.onnx', {
+        detSession = await withInitTimeout(ort.InferenceSession.create('./vendor/ort/ch_PP-OCRv4_det_infer.onnx', {
             executionProviders: ['wasm']
         }), 2000);
 
-        recSession = await withInitTimeout(ort.InferenceSession.create('ch_PP-OCRv4_rec_infer.onnx', {
+        recSession = await withInitTimeout(ort.InferenceSession.create('./vendor/ort/ch_PP-OCRv4_rec_infer.onnx', {
             executionProviders: ['wasm']
         }), 2000);
 
