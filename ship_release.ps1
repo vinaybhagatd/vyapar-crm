@@ -1,0 +1,1 @@
+$ErrorActionPreference="Stop"; npx playwright test --reporter=line; if($LASTEXITCODE -ne 0){ throw "Playwright suite failed; aborting Git push and Netlify deploy." }; git add -A; git commit -m "chore(clienthub): refine ledger layout and verify outreach tests"; git push origin main; npx netlify deploy --dir=. --prod

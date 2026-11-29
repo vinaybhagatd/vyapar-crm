@@ -1,13 +1,22 @@
 {
-  "name": "ClientHub - Multi-Channel CRM & Automation Suite",
+  "name": "ClientHub — Voice CRM & WhatsApp Outreach",
   "short_name": "ClientHub",
-  "start_url": "./index.html",
+  "description": "Offline-first voice lead capture CRM and WhatsApp outreach suite.",
+  "start_url": "/index.html",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#16a34a",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
   "icons": [
     {
-      "src": "Icon-ClientHub-v1.1.png",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

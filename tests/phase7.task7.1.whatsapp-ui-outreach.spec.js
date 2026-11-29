@@ -227,6 +227,7 @@ test.describe('Backup Reminder Banner & WhatsApp Outreach Progress', () => {
             await expect(progress).toContainText('opened this session');
 
             const nextBtn = page.locator('#open-next-queue-btn');
+            await expect(nextBtn).toBeEnabled({ timeout: 10000 });
             if (await nextBtn.isEnabled()) {
                 const beforeText = await progress.textContent();
                 const beforeMatch = beforeText && beforeText.match(/(\d+)\s+opened this session/);
@@ -281,4 +282,5 @@ test.describe('Backup Reminder Banner & WhatsApp Outreach Progress', () => {
         }
     });
 });
+
 

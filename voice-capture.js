@@ -95,7 +95,7 @@ export function startVoiceCapture({ lang = 'en-IN', onInterim, onResult, onError
     recognition.lang = lang;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
-    recognition.continuous = false;
+    recognition.continuous = true;
 
     if (onStateChange) onStateChange('listening');
 
@@ -141,3 +141,144 @@ export function startVoiceCapture({ lang = 'en-IN', onInterim, onResult, onError
         }
     };
 }
+
+
+// Keep voice capture open across pauses so users can speak both name and mobile number
+const VOICE_SILENCE_HOLD_MS = 3500;
+if (typeof window !== "undefined") {
+  window.CLIENTHUB_VOICE_SILENCE_HOLD_MS = VOICE_SILENCE_HOLD_MS;
+}
+
+
+// CLIENTHUB_VOICE_HOLD_PATCH: Wrap SpeechRecognition so short pauses between name and phone do not prematurely stop capture
+(function () {
+  if (typeof window === "undefined") return;
+  const SILENCE_HOLD_MS = 4500;
+  window.CLIENTHUB_VOICE_SILENCE_HOLD_MS = SILENCE_HOLD_MS;
+
+  const NativeSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!NativeSR || NativeSR.__clienthubHoldWrapped) return;
+
+  function HoldSpeechRecognition() {
+    const rec = new NativeSR();
+    rec.continuous = true;
+    rec.interimResults = true;
+
+    let userStopped = false;
+    let accumulatedFinal = "";
+    let silenceTimer = null;
+    let userOnResult = null;
+    let userOnEnd = null;
+    let userOnError = null;
+
+    const clearSilenceTimer = () => {
+      if (silenceTimer) {
+        clearTimeout(silenceTimer);
+        silenceTimer = null;
+      }
+    };
+
+    const scheduleSilenceStop = () => {
+      clearSilenceTimer();
+      silenceTimer = setTimeout(() => {
+        userStopped = true;
+        try { rec.stop(); } catch (_) {}
+      }, SILENCE_HOLD_MS);
+    };
+
+    const origStart = rec.start.bind(rec);
+    const origStop = rec.stop.bind(rec);
+    const origAbort = rec.abort.bind(rec);
+
+    rec.start = function () {
+      userStopped = false;
+      accumulatedFinal = "";
+      scheduleSilenceStop();
+      return origStart();
+    };
+
+    rec.stop = function () {
+      userStopped = true;
+      clearSilenceTimer();
+      return origStop();
+    };
+
+    rec.abort = function () {
+      userStopped = true;
+      clearSilenceTimer();
+      return origAbort();
+    };
+
+    Object.defineProperty(rec, "onresult", {
+      get() { return userOnResult; },
+      set(fn) { userOnResult = fn; }
+    });
+    Object.defineProperty(rec, "onend", {
+      get() { return userOnEnd; },
+      set(fn) { userOnEnd = fn; }
+    });
+    Object.defineProperty(rec, "onerror", {
+      get() { return userOnError; },
+      set(fn) { userOnError = fn; }
+    });
+
+    rec.addEventListener("result", (event) => {
+      scheduleSilenceStop();
+      let latestInterim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const chunk = (event.results[i][0]?.transcript || "").trim();
+        if (!chunk) continue;
+        if (event.results[i].isFinal) {
+          accumulatedFinal = (accumulatedFinal + " " + chunk).trim();
+        } else {
+          latestInterim = (latestInterim + " " + chunk).trim();
+        }
+      }
+      const mergedTranscript = (accumulatedFinal + " " + latestInterim).trim();
+      const syntheticEvent = {
+        resultIndex: 0,
+        results: [
+          Object.assign([{ transcript: mergedTranscript, confidence: 0.95 }], { isFinal: true })
+        ]
+      };
+      if (typeof userOnResult === "function") {
+        userOnResult.call(rec, syntheticEvent);
+      }
+    });
+
+    rec.addEventListener("error", (event) => {
+      if (!userStopped && (event.error === "no-speech" || event.error === "aborted")) {
+        return;
+      }
+      clearSilenceTimer();
+      if (typeof userOnError === "function") {
+        userOnError.call(rec, event);
+      }
+    });
+
+    rec.addEventListener("end", (event) => {
+      if (!userStopped) {
+        try {
+          origStart();
+          return;
+        } catch (_) {}
+      }
+      clearSilenceTimer();
+      if (typeof userOnEnd === "function") {
+        userOnEnd.call(rec, event);
+      }
+    });
+
+    return rec;
+  }
+
+  HoldSpeechRecognition.__clienthubHoldWrapped = true;
+  if (window.SpeechRecognition) window.SpeechRecognition = HoldSpeechRecognition;
+  if (window.webkitSpeechRecognition) window.webkitSpeechRecognition = HoldSpeechRecognition;
+  window.__clienthubStopActiveVoice = function () {
+    const btn = document.getElementById("voice-capture-btn");
+    if (btn && btn.getAttribute("aria-pressed") === "true") {
+      btn.click();
+    }
+  };
+})();

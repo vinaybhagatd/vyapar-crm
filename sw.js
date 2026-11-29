@@ -1,5 +1,5 @@
 // sw.js - Resilient Offline-First Service Worker
-const CACHE_NAME = 'clienthub-v8-cache';
+const CACHE_NAME = 'clienthub-v9-cache';
 const CORE_ASSETS = [
     "./",
     "./index.html",
@@ -83,5 +83,6 @@ self.addEventListener('fetch', (event) => {
         })
     );
 });
+
 
 
