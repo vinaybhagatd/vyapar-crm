@@ -1,12 +1,37 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-02
-**Repository HEAD:** `6c1c7cc` — `docs(memory): track agent charter and reconstruct project memory`
-**Working tree at last audit:** clean
+**Last updated:** 2026-12-02 (session close)
+**Repository HEAD:** `d7da562` — `docs(memory): record Task 10.1 OCR wiring fixes and remaining issues`
+**Working tree at last audit:** clean (44/44 Playwright green)
+**Resume point:** Task 10.1 shipped; start at **Task 10.2 — Documentation reality refresh** (§Current Task).
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
 > "Current Task", "Playwright Status" and "Known Issues" sections whenever they change.
 > Facts here are verified against the repository, not assumed from DESIGN.md.
+
+---
+
+## Resume Brief (read this first)
+
+State at session close, 2026-12-02:
+
+- **Shipped:** `72bde6c fix(ocr): load shipped ONNX models and restore live inference` +
+  `d7da562 docs(memory): record Task 10.1 OCR wiring fixes and remaining issues`. Both on `main`.
+- **Gate:** `npx playwright test` → 44 passed / 0 failed, ~1.1 min. Tree clean.
+- **Real inference is live.** `INIT` reports `READY — Models loaded and sessions created
+  successfully` in ~5 s (was `READY — Initialized in offline fallback mode` in ~2 s). The 111 MB
+  recognition model loads over `npx serve .`; a synthetic business card returns
+  `Rahul Sharma / Sharma Retail & Logistics / +9198765 43210 / rahul@sharmatraders.in`
+  at 100 confidence with zero page errors.
+- **Do not regress:** the 30 s / 120 s init budgets, model-derived recognition height (32 px),
+  the 6,625-class dictionary, and `padRecognitionBox` are all load-bearing. Each was required to
+  get correct text; removing any one returns garbled output.
+- **Verification harness is a spec, not a script.** Re-run
+  `npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js` for the end-to-end
+  scan → lead path. It starts its own server on an ephemeral port and needs no manual setup.
+  Scratch probes from this session lived in `%TEMP%\opencode\` and are disposable.
+- **Next action:** open `DESIGN.md`, `README.md` and `docs/PHASE-*.md` and reconcile them with the
+  verified facts in this file. No code changes are expected in Task 10.2.
 
 ---
 
@@ -117,12 +142,24 @@ outreach queue with batch-open, bottom mobile nav, and `window.clienthubResetLea
 
 ## Current Phase
 
-**Phase 5 — Deterministic Lead Entity Extraction & Validation: CLOSED.**
+**Phase 10 — Release hardening: IN PROGRESS (Task 10.1 complete, Task 10.2 next).**
+
+Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-12-01).
 
 | Task | Scope | State |
 | :--- | :--- | :--- |
-| 5.1 | Deterministic lead entity extraction | Implemented (`ocr.worker.js:434-612`) |
-| 5.2.1–5.2.4 | Email / phone / name / company validators | Implemented (`ocr.worker.js:614-803`) |
+| 10.1 | OCR model wiring, dictionary, geometry, capture UI, live dispatch | **Complete — `72bde6c`, guarded by `tests/phase10.task10.1.ocr-model-wiring.spec.js`** |
+| 10.2 | Documentation reality refresh (`DESIGN.md`, `README.md`, 0-byte phase docs) | **Next — not started** |
+| 10.3 | Repository hygiene (superseded workers, `.bak`, stray text files) | Not started |
+| 10.4 | Recognition model size / offline-cache strategy (111 MB) | Blocked on a product decision |
+| 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | Not started |
+
+Phase 5 detail, for reference:
+
+| Task | Scope | State |
+| :--- | :--- | :--- |
+| 5.1 | Deterministic lead entity extraction | Implemented (`ocr.worker.js`) |
+| 5.2.1–5.2.4 | Email / phone / name / company validators | Implemented (`ocr.worker.js`) |
 | 5.2.5 | Confidence scoring (25 × 4 fields) | Verified — `1d71971` |
 | 5.2.6 | Validation result object | Verified — `ddf221f` |
 | 5.2.7 | Lead normalization | Verified — `37039b3` |
@@ -146,15 +183,27 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 10.1 (OCR model wiring) was completed on 2026-12-02; Phase 5 was closed on
-2026-12-01 by verifying Task 5.3.
+**None open.** Task 10.1 (OCR model wiring) shipped on 2026-12-02; Phase 5 closed 2026-12-01.
 
-Candidate next tasks, in recommended order:
+**Next task to start — Task 10.2: Documentation reality refresh.** Scope, in order:
 
-1. **Shrink or split the 111 MB recognition model** (Known Issue #1) — the dominant offline cost.
-2. **Refresh stale documentation** — 0-byte phase docs, `README.md` v3.16 text, `DESIGN.md` drift.
-3. **Repository hygiene** — remove superseded worker copies and `.bak` files.
-4. **Broaden OCR accuracy coverage** — real photographed cards, rotated/skewed text, non-Latin scripts.
+1. `DESIGN.md` — replace the CDN `importScripts`, the 1,000 px canvas cap and cache `clienthub-v1`
+   with the verified values: local `vendor/ort`, 1,280 px `maxSide`, `clienthub-v10-cache`, models
+   under `./models/`, 32 px recognition height, 6,625-class dictionary.
+2. `README.md` — drop "Vyapar Partner … v3.16", Tesseract.js and GitHub Pages; describe the actual
+   PP-OCRv4 pipeline, `npx serve .`, and the offline-first constraints.
+3. `docs/PHASE-*.md` — fill or delete the eight 0-byte files and fix
+   `PHASE-04-TEXT-RECOGNITION.md.md` (doubled extension). Do not invent history; summarise what the
+   code and git log actually show.
+4. No JS/HTML changes, no new dependencies, no test changes. Gate must stay 44/44.
+
+Remaining candidates after 10.2, in recommended order:
+
+1. **Repository hygiene** — remove `ocr.worker-v1.js`, `ocr.worker-original.js`,
+   `index.html.bak.phase7`, `verify-task-02.js`, and the `New Text Document.txt` files.
+2. **Recognition model size** — the 111 MB ONNX dominates offline cost; needs a decision between a
+   quantised replacement and on-demand caching before any code is written.
+3. **OCR accuracy breadth** — real photographed cards, rotated/skewed text, non-Latin scripts.
 
 Do not start a later item while an earlier one is unfinished.
 
@@ -162,7 +211,7 @@ Do not start a later item while an earlier one is unfinished.
 
 ## Playwright Status
 
-**GREEN — 44 passed / 0 failed (1.2 min, 2 workers), 2026-12-02.**
+**GREEN — 44 passed / 0 failed (1.1 min, 2 workers), 2026-12-02, on HEAD `d7da562`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -174,8 +223,13 @@ npm run test:worker                                  # 5.2.5 + 5.2.6 + 5.2.7
 Config (`playwright.config.js`): `webServer: npx serve .` on port 3000,
 `reuseExistingServer: true`, no `projects` block → default Chromium.
 
-Suite runtime rose from 49 s to ~72 s because the model-wiring spec now loads the real
+Suite runtime rose from 49 s to ~70 s because the model-wiring spec now loads the real
 ONNX sessions; every other spec still exercises the fallback path.
+
+> If a hand-rolled spec server is added, it **must** map `.mjs → text/javascript` and
+> `.onnx → application/octet-stream` and send `Content-Length`. Without the `.mjs` type, ORT
+> cannot import its WASM glue and silently falls back; without `Content-Length`, the 111 MB
+> model fetch stalls. Both failure modes were hit and fixed while writing the 10.1 spec.
 
 | Spec | Coverage |
 | :--- | :--- |
@@ -243,6 +297,50 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 7. **[Infra] Service-worker caching.** `clienthub-v10-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
+
+---
+
+## Session Log
+
+### 2026-12-02 — Task 10.1: OCR model wiring
+
+Commits (both on `main`):
+
+| Commit | Contents |
+| :--- | :--- |
+| `72bde6c` | `ocr.worker.js`, `ocr-character-dict.js` (new), `sw.js`, `index.html`, `voice-capture.js`, `tests/phase10.task10.1.ocr-model-wiring.spec.js` (new) — 6 files, +400/−84 |
+| `d7da562` | `docs/CLIENTHUB-PROJECT-CONTEXT.md`, `docs/LESSONS-LEARNED.md` — 2 files, +138/−76 |
+
+`ocr.worker.js` changes, in pipeline order:
+
+1. `DET_MODEL_PATH = './models/det_ppocr_v4.onnx'`, `REC_MODEL_PATH = './models/rec_ppocr_v4.onnx'`.
+2. `withInitTimeout` default raised to `DET_INIT_TIMEOUT_MS = 30_000`; rec uses
+   `REC_INIT_TIMEOUT_MS = 120_000`. The catch → `READY (fallback)` path is unchanged.
+3. `CHARACTER_DICT` = `self.PPOCR_CHARACTER_DICT` when it has > 100 entries, else `ASCII_FALLBACK_DICT`
+   (so specs that source-eval the worker in page context still work, because `importScripts` fails there).
+4. `resolveRecognitionInputHeight` / `calculateRecognitionWidth` derive geometry from
+   `recSession.inputMetadata`; height 32, width aspect-preserving, multiple of 8, clamped 32–640.
+5. `preprocessForRecognition` uses area averaging (box filter) instead of nearest-neighbour.
+6. `padRecognitionBox` added and applied in `postProcessDbOutput` (+50 % height, +4 % width,
+   clamped to source bounds).
+
+Measured on this machine (Chromium, `npx serve .`):
+
+| Step | Before | After |
+| :--- | :--- | :--- |
+| `INIT` → `READY` | ~2.0 s, fallback mode | ~5.0–5.5 s, models loaded |
+| `RUN_OCR`, 900 × 320 card | ORT error (`Got: 48 Expected: 32`) | ~7–10 s, 4 boxes |
+| Recognised text | none | `Rahul Sharma / Sharma Retail & Logistics / +9198765 43210 / rahul@sharmatraders.in` |
+| Lead confidence | 0 | 100 (`Lead Ready`) |
+
+Known cosmetic gap: the phone line renders as `+9198765 43210` (space lost after the country code).
+The validator strips non-digits, so autofill and confidence are unaffected; fixing it would mean
+touching recognition spacing heuristics and was deliberately left out of scope.
+
+Discarded experiments (do not redo blindly): lowering the DB `thresh` from 0.3 to 0.15 changed
+nothing; the real defect was the shrunk box, not the binarisation threshold. Detection output is
+`896 × 320` for a `900 × 320` source, i.e. the map is near source resolution, so `scaleX/scaleY`
+are close to 1.
 
 ---
 

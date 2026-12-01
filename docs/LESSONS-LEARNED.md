@@ -46,6 +46,9 @@ something that actually happened in this repository. Do not record speculation.
   `ort-wasm-simd-threaded.jsep.mjs`; serving `.mjs` as `application/octet-stream` yields
   `no available backend found ... Failed to fetch dynamically imported module` and the worker falls
   back. Include `.mjs → text/javascript` (and `.onnx → application/octet-stream`) in spec servers.
+- **Send `Content-Length` for large model responses.** A bare `fs.createReadStream(...).pipe(res)`
+  makes the 111 MB ONNX fetch hang until the init budget expires, which again surfaces as fallback
+  mode. `res.writeHead(200, { 'Content-Length': stat.size })` fixes it.
 - **Model-loading tests need long timeouts.** A 111 MB ONNX session takes ~5 s locally; use
   `test.setTimeout(180000)` and `waitForFunction` timeouts in the same range rather than the
   default 30 s.
@@ -74,6 +77,12 @@ something that actually happened in this repository. Do not record speculation.
   full input resolution whose text regions are roughly half the glyph height. Without padding, the
   crop cuts ascenders/descenders and drops inter-word spaces ("Rahul Sharma" → "RandySharma").
   `padRecognitionBox` adds 50 % height and 4 % width before cropping.
+- **Measure boxes before tuning thresholds.** Garbled text looks like a threshold problem but usually
+  is not. Print the detected box heights and compare with the drawn font size: 17 px boxes for 35 px
+  glyphs means the crop is the bug. Lowering DB `thresh` from 0.3 to 0.15 changed nothing here.
+- **Space emission is the weakest link.** The phone line decodes as `+9198765 43210` — the space
+  after the country code is lost. Digit-only validators absorb this, so it is cosmetic, but do not
+  claim "exact transcription" for arbitrary cards without checking spaces explicitly.
 - **Downscale with area averaging.** Nearest-neighbour resampling to a 32 px recognition height
   loses strokes; averaging over the source box recovers them. This alone changed
   "SharmaReiall&Lodistics" into "Sharma Retail & Logistics".
