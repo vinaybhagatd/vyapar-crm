@@ -143,13 +143,7 @@ export function startVoiceCapture({ lang = 'en-IN', onInterim, onResult, onError
 }
 
 
-// Keep voice capture open across pauses so users can speak both name and mobile number
-const VOICE_SILENCE_HOLD_MS = 3500;
-if (typeof window !== "undefined") {
-  window.CLIENTHUB_VOICE_SILENCE_HOLD_MS = VOICE_SILENCE_HOLD_MS;
-}
-
-
+// Keep voice capture open across pauses so users can speak both name and mobile number.
 // CLIENTHUB_VOICE_HOLD_PATCH: Wrap SpeechRecognition so short pauses between name and phone do not prematurely stop capture
 (function () {
   if (typeof window === "undefined") return;

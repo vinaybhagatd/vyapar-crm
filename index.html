@@ -28,6 +28,7 @@
         </header>
 
         <section id="clienthub-lead-panel" x-data="leadBindingApp()" x-init="initApp()"
+            @paste="handlePasteImage($event)"
             class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-5">
             <!-- Status & Confidence Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -97,6 +98,16 @@
                     class="text-xs text-emerald-700 font-medium"></p>
                 <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback"
                     class="text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded px-2.5 py-1"></p>
+
+            <!-- Image Capture Controls -->
+            <div id="ocr-capture-controls" class="flex flex-wrap items-center gap-2">
+                <button id="ocr-pick-image-btn" type="button" @click="triggerFilePicker()"
+                    class="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 min-h-[44px] touch-manipulation cursor-pointer">
+                    Camera / Choose Image
+                </button>
+                <input id="ocr-image-input" type="file" accept="image/*" class="sr-only"
+                    @change="handleImageFile($event)" />
+                <span class="text-[11px] text-slate-500">or paste a screenshot (Ctrl+V)</span>
             </div>
 
             <!-- Extracted & CRM Lead Fields -->
@@ -1200,15 +1211,20 @@
                 },
                 handleWorkerMessage(event) {
                     const msg = event && event.data ? event.data : {};
-                    if (msg.type === 'COMPLETE') {
-                        applyWorkerCompletePayload(this, msg.payload || msg);
-                    } else if (msg.type === 'READY' || msg.type === 'INIT_COMPLETE') {
+                    // The worker emits { status, message, ...extra }; accept a wrapped
+                    // { type, payload } shape too so either contract keeps working.
+                    const status = msg.status || msg.type;
+                    const payload = msg.payload && typeof msg.payload === 'object' ? msg.payload : msg;
+
+                    if (status === 'COMPLETE') {
+                        applyWorkerCompletePayload(this, payload);
+                    } else if (status === 'READY' || status === 'INIT_COMPLETE') {
                         this.ocrStatus = 'READY';
-                    } else if (msg.type === 'ERROR') {
+                    } else if (status === 'ERROR') {
                         this.ocrStatus = 'ERROR';
-                        this.errorMessage = (msg.payload && msg.payload.message) || msg.message || 'OCR processing error.';
-                    } else if (msg.type) {
-                        this.ocrStatus = msg.type;
+                        this.errorMessage = payload.message || msg.message || 'OCR processing error.';
+                    } else if (status) {
+                        this.ocrStatus = status;
                     }
                 }
             };
@@ -1228,57 +1244,6 @@
                 navigator.serviceWorker.register('/sw.js').catch(() => { });
             });
         }
-    
-(function attachVoiceDefaultsToLeadBindingApp() {
-    if (typeof window.leadBindingApp !== 'function') return;
-    const originalLeadBindingApp = window.leadBindingApp;
-    window.leadBindingApp = function (...args) {
-        const state = originalLeadBindingApp.apply(this, args) || {};
-        if (typeof state.voiceListening === 'undefined') state.voiceListening = false;
-        if (typeof state.voiceStatusText === 'undefined') state.voiceStatusText = '';
-        if (typeof state._voiceSession === 'undefined') state._voiceSession = null;
-        if (typeof state.toggleVoiceCapture !== 'function') {
-            state.toggleVoiceCapture = function () {
-                const voiceApi = window.ClientHubVoice;
-                if (!voiceApi || typeof voiceApi.isSupported !== 'function' || !voiceApi.isSupported()) {
-                    this.voiceStatusText = 'Voice recognition unsupported in this browser; enter Name and WhatsApp manually.';
-                    return;
-                }
-                if (this.voiceListening && this._voiceSession) {
-                    this._voiceSession.stop();
-                    this._voiceSession = null;
-                    this.voiceListening = false;
-                    this.voiceStatusText = 'Voice capture stopped.';
-                    return;
-                }
-                this.voiceStatusText = 'Listening for Name and WhatsApp number...';
-                this._voiceSession = voiceApi.start({
-                    lang: 'en-IN',
-                    onStateChange: (s) => { this.voiceListening = s === 'listening'; },
-                    onInterim: (txt) => { this.voiceStatusText = 'Heard: "' + txt + '"'; },
-                    onResult: (parsed) => {
-                        if (parsed && parsed.name) {
-                            this.lead.name = parsed.name;
-                            if (typeof this.markDirty === 'function') this.markDirty('name');
-                        }
-                        if (parsed && parsed.whatsapp) {
-                            this.lead.phone = parsed.whatsapp;
-                            if (typeof this.markDirty === 'function') this.markDirty('phone');
-                        }
-                        const n = (parsed && parsed.name) ? parsed.name : 'no name';
-                        const p = (parsed && parsed.whatsapp) ? parsed.whatsapp : 'no WhatsApp number';
-                        this.voiceStatusText = 'Captured: ' + n + ' | ' + p;
-                    },
-                    onError: (err) => {
-                        this.voiceListening = false;
-                        this.voiceStatusText = (err && err.message) ? err.message : 'Voice capture failed.';
-                    }
-                });
-            };
-        }
-        return state;
-    };
-})();
 </script>
     <script type="module">
     import { isVoiceCaptureSupported, startVoiceCapture, parseVoiceLeadTranscript } from './voice-capture.js';

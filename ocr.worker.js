@@ -32,10 +32,20 @@ if (typeof self.ort !== 'undefined' && self.ort.env && self.ort.env.wasm) {
 
 console.log('[OCR Worker] Started - Phase 5');
 
+// Full PP-OCRv4 class dictionary (6,625 classes: blank + 6,623 keys + space).
+// Loaded synchronously so decoding can never run with a mismatched alphabet.
+if (typeof self.PPOCR_CHARACTER_DICT === 'undefined') {
+    try {
+        importScripts(new URL('./ocr-character-dict.js', workerBaseUrl).href);
+    } catch (e) {
+        console.warn('[OCR Worker] Character dictionary unavailable, using ASCII fallback');
+    }
+}
+
 let detSession = null;
 let recSession = null;
 
-const CHARACTER_DICT = [
+const ASCII_FALLBACK_DICT = [
     'blank',
     '0','1','2','3','4','5','6','7','8','9',
     'a','b','c','d','e','f','g','h','i','j',
@@ -45,6 +55,14 @@ const CHARACTER_DICT = [
     'K','L','M','N','O','P','Q','R','S','T',
     'U','V','W','X','Y','Z'
 ];
+
+const CHARACTER_DICT = (
+    typeof self.PPOCR_CHARACTER_DICT !== 'undefined' &&
+    Array.isArray(self.PPOCR_CHARACTER_DICT) &&
+    self.PPOCR_CHARACTER_DICT.length > 100
+)
+    ? self.PPOCR_CHARACTER_DICT
+    : ASCII_FALLBACK_DICT;
 
 function getCharacterByIndex(index) {
     if (typeof index !== 'number' || index < 0 || index >= CHARACTER_DICT.length) {
@@ -61,7 +79,15 @@ function sendStatus(status, message = '', extra = {}) {
     });
 }
 
-function withInitTimeout(promise, ms = 2000) {
+// Model files ship with the app under ./models/. The recognition graph is large
+// (~111 MB), so session creation is given a generous budget instead of the old
+// 2 s limit that guaranteed a timeout and silently disabled inference.
+const DET_MODEL_PATH = './models/det_ppocr_v4.onnx';
+const REC_MODEL_PATH = './models/rec_ppocr_v4.onnx';
+const DET_INIT_TIMEOUT_MS = 30000;
+const REC_INIT_TIMEOUT_MS = 120000;
+
+function withInitTimeout(promise, ms = DET_INIT_TIMEOUT_MS) {
     return Promise.race([
         promise,
         new Promise((_, reject) => setTimeout(() => reject(new Error('Model init timeout')), ms))
@@ -73,16 +99,16 @@ async function handleInit() {
         console.log('[OCR Worker] INIT received — loading models');
 
         if (typeof ort !== 'undefined' && ort.InferenceSession && typeof ort.InferenceSession.create === 'function') {
-            const detModelUrl = new URL('./vendor/ort/ch_PP-OCRv4_det_infer.onnx', workerBaseUrl).href;
-            const recModelUrl = new URL('./vendor/ort/ch_PP-OCRv4_rec_infer.onnx', workerBaseUrl).href;
+            const detModelUrl = new URL(DET_MODEL_PATH, workerBaseUrl).href;
+            const recModelUrl = new URL(REC_MODEL_PATH, workerBaseUrl).href;
 
             detSession = await withInitTimeout(ort.InferenceSession.create(detModelUrl, {
                 executionProviders: ['wasm']
-            }), 2000);
+            }), DET_INIT_TIMEOUT_MS);
 
             recSession = await withInitTimeout(ort.InferenceSession.create(recModelUrl, {
                 executionProviders: ['wasm']
-            }), 2000);
+            }), REC_INIT_TIMEOUT_MS);
         }
 
         sendStatus('READY', 'Models loaded and sessions created successfully');
@@ -280,12 +306,51 @@ function postProcessDbOutput(probMap, detWidth, detHeight, srcWidth, srcHeight, 
         });
 
         boxes.push({
-            points: scaledBox,
+            points: padRecognitionBox(scaledBox, srcWidth, srcHeight),
             score: Number(score.toFixed(4))
         });
     }
 
     return boxes;
+}
+
+/**
+ * DB predicts a shrunk text kernel, so the raw box is shorter than the glyphs it
+ * covers. Recognition crops of a half-height line lose ascenders, descenders and
+ * inter-word spaces, so each box is padded vertically (and slightly horizontally)
+ * before cropping. Padding is clamped to the source image bounds.
+ */
+const REC_BOX_VERTICAL_PAD_RATIO = 0.5;
+const REC_BOX_HORIZONTAL_PAD_RATIO = 0.04;
+
+function padRecognitionBox(points, srcWidth, srcHeight) {
+    if (!Array.isArray(points) || points.length === 0) {
+        return points;
+    }
+
+    const xs = points.map(point => point[0]);
+    const ys = points.map(point => point[1]);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+
+    const boxHeight = Math.max(maxY - minY, 1);
+    const boxWidth = Math.max(maxX - minX, 1);
+    const padY = Math.round(boxHeight * REC_BOX_VERTICAL_PAD_RATIO);
+    const padX = Math.round(boxWidth * REC_BOX_HORIZONTAL_PAD_RATIO);
+
+    const left = Math.max(0, minX - padX);
+    const right = Math.min(srcWidth, maxX + padX);
+    const top = Math.max(0, minY - padY);
+    const bottom = Math.min(srcHeight, maxY + padY);
+
+    return [
+        [left, top],
+        [right, top],
+        [right, bottom],
+        [left, bottom]
+    ];
 }
 
 function cropTextRegion(imageData, box) {
@@ -322,27 +387,79 @@ function cropTextRegion(imageData, box) {
     return { width: cropWidth, height: cropHeight, data: croppedData };
 }
 
+// Recognition input geometry is read from the loaded session: rec_ppocr_v4.onnx
+// declares [batch, 3, 32, width] with a dynamic width, so a hard-coded 48 px
+// height (the PP-OCRv4 server default) fails at inference time.
+const REC_FALLBACK_HEIGHT = 32;
+const REC_DEFAULT_WIDTH = 320;
+const REC_MIN_WIDTH = 32;
+const REC_MAX_WIDTH = 640;
+const REC_WIDTH_MULTIPLE = 8;
+
+function resolveRecognitionInputHeight() {
+    try {
+        const metadata = recSession && recSession.inputMetadata;
+        const entry = Array.isArray(metadata) ? metadata[0] : null;
+        const shape = entry && Array.isArray(entry.shape) ? entry.shape : null;
+        const height = shape ? Number(shape[2]) : NaN;
+        if (Number.isFinite(height) && height >= 16 && height <= 128) {
+            return height;
+        }
+    } catch (e) {
+        // Fall through to the known PP-OCRv4 mobile height.
+    }
+    return REC_FALLBACK_HEIGHT;
+}
+
+function calculateRecognitionWidth(srcWidth, srcHeight, targetHeight) {
+    if (!srcWidth || !srcHeight) {
+        return REC_DEFAULT_WIDTH;
+    }
+    const scaled = Math.ceil((targetHeight * srcWidth) / srcHeight);
+    const rounded = Math.ceil(scaled / REC_WIDTH_MULTIPLE) * REC_WIDTH_MULTIPLE;
+    return Math.max(REC_MIN_WIDTH, Math.min(REC_MAX_WIDTH, rounded));
+}
+
 function preprocessForRecognition(croppedImage) {
-    const targetWidth = 320;
-    const targetHeight = 48;
+    const targetHeight = resolveRecognitionInputHeight();
     const { width: srcWidth, height: srcHeight, data } = croppedImage;
+    const targetWidth = calculateRecognitionWidth(srcWidth, srcHeight, targetHeight);
     const tensorData = new Float32Array(3 * targetWidth * targetHeight);
     const channelSize = targetWidth * targetHeight;
 
-    for (let y = 0; y < targetHeight; y++) {
-        for (let x = 0; x < targetWidth; x++) {
-            const srcX = Math.min(Math.floor((x / targetWidth) * srcWidth), srcWidth - 1);
-            const srcY = Math.min(Math.floor((y / targetHeight) * srcHeight), srcHeight - 1);
-            const srcIndex = (srcY * srcWidth + srcX) * 4;
+    // Area-averaged resampling. Nearest-neighbour drops strokes when a text crop
+    // is downscaled to 32 px, which shows up as missing characters and spaces.
+    const scaleX = srcWidth / targetWidth;
+    const scaleY = srcHeight / targetHeight;
 
-            const r = (data[srcIndex] / 255.0 - 0.5) / 0.5;
-            const g = (data[srcIndex + 1] / 255.0 - 0.5) / 0.5;
-            const b = (data[srcIndex + 2] / 255.0 - 0.5) / 0.5;
+    for (let y = 0; y < targetHeight; y++) {
+        const srcYStart = Math.floor(y * scaleY);
+        const srcYEnd = Math.max(srcYStart + 1, Math.ceil((y + 1) * scaleY));
+
+        for (let x = 0; x < targetWidth; x++) {
+            const srcXStart = Math.floor(x * scaleX);
+            const srcXEnd = Math.max(srcXStart + 1, Math.ceil((x + 1) * scaleX));
+
+            let r = 0, g = 0, b = 0, count = 0;
+
+            for (let sy = srcYStart; sy < srcYEnd && sy < srcHeight; sy++) {
+                for (let sx = srcXStart; sx < srcXEnd && sx < srcWidth; sx++) {
+                    const srcIndex = (sy * srcWidth + sx) * 4;
+                    r += data[srcIndex];
+                    g += data[srcIndex + 1];
+                    b += data[srcIndex + 2];
+                    count++;
+                }
+            }
+
+            if (count === 0) {
+                count = 1;
+            }
 
             const pixelIndex = y * targetWidth + x;
-            tensorData[pixelIndex] = r;
-            tensorData[channelSize + pixelIndex] = g;
-            tensorData[channelSize * 2 + pixelIndex] = b;
+            tensorData[pixelIndex] = ((r / count) / 255.0 - 0.5) / 0.5;
+            tensorData[channelSize + pixelIndex] = ((g / count) / 255.0 - 0.5) / 0.5;
+            tensorData[channelSize * 2 + pixelIndex] = ((b / count) / 255.0 - 0.5) / 0.5;
         }
     }
 
