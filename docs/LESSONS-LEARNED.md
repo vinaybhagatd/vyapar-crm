@@ -41,7 +41,14 @@ something that actually happened in this repository. Do not record speculation.
   `#whatsapp-*`, `#backup-reminder-*`. Renaming an id silently breaks a spec.
 - **Alpine state is reached through the panel.** `window.Alpine.$data(document.getElementById('clienthub-lead-panel'))`.
 - **Fallback mode is a tested behaviour, not a failure.** Tests accept `READY` without models.
-  Do not "fix" the 2,000 ms timeout fallback without updating the specs that rely on it.
+  Do not remove the graceful fallback; the model-wiring spec asserts the *success* path separately.
+- **Hand-rolled static servers need a real MIME map.** ORT dynamically imports
+  `ort-wasm-simd-threaded.jsep.mjs`; serving `.mjs` as `application/octet-stream` yields
+  `no available backend found ... Failed to fetch dynamically imported module` and the worker falls
+  back. Include `.mjs → text/javascript` (and `.onnx → application/octet-stream`) in spec servers.
+- **Model-loading tests need long timeouts.** A 111 MB ONNX session takes ~5 s locally; use
+  `test.setTimeout(180000)` and `waitForFunction` timeouts in the same range rather than the
+  default 30 s.
 - **Evidence discipline.** `test-results/.last-run.json` is current; `test-logs/*.log` may be stale.
 
 ---
@@ -52,26 +59,42 @@ something that actually happened in this repository. Do not record speculation.
   `self.origin`; every model and WASM path is built with `new URL(relative, workerBaseUrl)`.
   A wrong base silently turns into a 404, which is caught and downgraded to fallback mode — the UI
   still says "READY", so **verify model URLs explicitly** rather than trusting the status.
-- **Silent fallback hides real failures.** `handleInit` catches everything and posts
-  `READY — Initialized in offline fallback mode`. That is intentional graceful degradation, but it
-  means a missing 111 MB model looks identical to a working install. Log the distinction.
+- **The READY message is the only honest signal.** `READY — Models loaded and sessions created
+  successfully` means inference is live; `READY — Initialized in offline fallback mode` means it is
+  not. When diagnosing OCR problems, read that string first — do not trust the status alone.
+- **Read geometry from the session, not from the design doc.** `rec_ppocr_v4.onnx` declares
+  `[batch, 3, 32, dynamic width]` and 6,625 output classes, not the `[1,3,48,320]` the spec assumed.
+  `session.inputMetadata` is an array of `{ name, isTensor, type, shape }`; dynamic dimensions show
+  up as `4294967295` or `p2o.DynamicDimension.N`. Hard-coding 48 made every `RUN_OCR` fail with
+  `Got: 48 Expected: 32`.
+- **Dictionary size must equal the model's class count.** `rec_ppocr_v4.onnx` emits 6,625 classes:
+  `blank` at 0, the 6,623 `ppocr_keys_v1` entries, then a space. A shorter dictionary makes argmax
+  indices out of range, so `getCharacterByIndex` returns `null` and characters vanish silently.
+- **DB boxes are shrunk kernels, not glyph bounds.** `det_ppocr_v4.onnx` emits a probability map at
+  full input resolution whose text regions are roughly half the glyph height. Without padding, the
+  crop cuts ascenders/descenders and drops inter-word spaces ("Rahul Sharma" → "RandySharma").
+  `padRecognitionBox` adds 50 % height and 4 % width before cropping.
+- **Downscale with area averaging.** Nearest-neighbour resampling to a 32 px recognition height
+  loses strokes; averaging over the source box recovers them. This alone changed
+  "SharmaReiall&Lodistics" into "Sharma Retail & Logistics".
+- **Verify with a synthetic card before touching thresholds.** Draw text on a canvas at known
+  coordinates, push the `ImageData` through the worker, and read back `text`/`lead`/`validation`.
+  Detection threshold, unclip ratio and box padding are then measured, not guessed.
 - **Threads must stay at 1.** `ort.env.wasm.numThreads = 1` avoids requiring cross-origin isolation
   and `SharedArrayBuffer`. Raising it needs COOP/COEP headers and will break `npx serve` and Netlify.
 - **Detection preprocessing:** dimensions rounded to multiples of 32, longest side ≤ 960,
   ImageNet normalization (mean `[0.485,0.456,0.406]`, std `[0.229,0.224,0.225]`), NCHW.
-- **Recognition preprocessing:** fixed 48 × 320, `(pixel/255 - 0.5) / 0.5`, CHW with
-  `destIdx = y * targetW + x`. Getting HWC/CHW wrong produces plausible-looking garbage, not a crash.
 - **CTC order matters:** drop index 0 (blank) **before** collapsing consecutive duplicates; map the
   survivor through the dictionary. Reversing the order merges distinct characters.
-- **Dictionary size must match the model.** `CHARACTER_DICT` currently holds 63 ASCII entries, so
-  every non-Latin glyph is discarded. Extending it requires the full `ppocr_keys_v1` list **and** a
-  matching recognition model class count; a mismatch decodes to nonsense.
 - **Confidence is deterministic and field-based**, 25 points each for name/email/phone/company.
   It is not a model probability — never present it as one.
 - **Normalization precedes validation.** `normalizeLead` collapses whitespace and lowercases email
   before `buildLeadValidationResult` runs, so validators see stable input.
 - **Model weight dominates offline cost.** 111 MB recognition ONNX versus 4.7 MB detection. Any
   offline-cache strategy must be judged against the recognition file, not the detection file.
+- **Model load costs ~5 s on localhost.** INIT is intentionally blocking; the UI shows `LOADING`
+  during that window. Do not shorten the timeout back to seconds — session creation for a 111 MB
+  graph legitimately takes longer.
 
 ---
 
@@ -97,26 +120,42 @@ something that actually happened in this repository. Do not record speculation.
 
 ## Known regressions
 
+> Entries marked **FIXED** were repaired by Task 10.1 (2026-12-02) and are kept so the same
+> failure mode is recognised quickly if it reappears. The guard is
+> `tests/phase10.task10.1.ocr-model-wiring.spec.js`.
+
 - **`44a5d98` removed the card-scan and live-camera HTML but left dangling markup and references.**
   Result: orphan `</div>` at `index.html:100`, plus `$refs.ocrImageInput` / `#ocr-image-input`
   pointing at elements that no longer exist. Symptom: `triggerFilePicker()` is a no-op.
+  **FIXED** — stray close tag removed, `#ocr-pick-image-btn` + hidden `#ocr-image-input` restored,
+  panel-level paste wired.
 - **`31c759c` deleted the phase 1–4 worker specs** (`ocr.worker.skeleton.spec.js`,
   `ocr.worker.phase2/3/4*.spec.js`, …). `test-logs/regression-145-passed.log` still lists them and
   reports "145 passed". That log is historical only — never cite it as current evidence.
 - **Model path drift.** The worker was pointed at `./vendor/ort/ch_PP-OCRv4_*_infer.onnx` while the
   actual files stayed in `./models/` under different names. Nothing failed loudly; the app simply
   fell back. Symptom: OCR status reaches `READY` but no text is ever produced.
+  **FIXED** — paths now `./models/det_ppocr_v4.onnx` and `./models/rec_ppocr_v4.onnx`, with
+  30 s / 120 s init budgets.
 - **Worker/UI contract drift.** Worker emits `{ status }`; the UI switches on `{ type }`. Symptom:
   status badge stays at `LOADING`/`RUNNING` and results never render live, while the
   `applyWorkerCompletePayload` unit path still passes.
-- **Duplicated voice wiring.** The `attachVoiceDefaultsToLeadBindingApp` IIFE exists twice
-  (`index.html:1232-1281`, `1292-1341`), so `toggleVoiceCapture` is wrapped twice. Adding a third
-  copy is never the fix — edit in place.
-- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v9-cache'` and
+  **FIXED** — `handleWorkerMessage` dispatches on `status || type`.
+- **Silent geometry drift.** Recognition height was pinned to 48 px while the shipped model requires
+  32 px, so `RUN_OCR` threw `Got invalid dimensions for input: x ... Got: 48 Expected: 32` and only
+  the `ERROR` path was reachable. **FIXED** — height now read from `session.inputMetadata`.
+- **Duplicated voice wiring.** The `attachVoiceDefaultsToLeadBindingApp` IIFE existed twice
+  (`index.html:1232-1281`, `1292-1341`), so `toggleVoiceCapture` was wrapped twice. Adding a third
+  copy is never the fix — edit in place. **FIXED** — single wrapper in the module script, single
+  4,500 ms silence constant.
+- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v10-cache'` and
   `skipWaiting` + `clients.claim`. Any change to a precached asset without a `CACHE_NAME` bump
   leaves returning users on stale files, which looks like "my fix didn't apply".
 - **`HEAVY_ASSETS` caching is best-effort** (`Promise.allSettled`). A failed 111 MB model download
   does not abort install — by design, but it also does not retry until the next `fetch`.
+- **Deployment MIME drift.** A host that serves `.mjs` as `application/octet-stream` disables the
+  ORT WASM backend. Symptom is identical to a missing model: `READY` plus fallback message, and the
+  only clue is the worker console line `Failed to fetch dynamically imported module: ...jsep.mjs`.
 
 ---
 
