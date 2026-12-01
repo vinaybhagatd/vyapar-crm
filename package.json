@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test:worker": "playwright test tests/phase5.task5.2.5.lead-confidence.spec.js tests/phase5.task5.2.6.lead-validation.spec.js"
+    "test:worker": "playwright test tests/phase5.task5.2.5.lead-confidence.spec.js tests/phase5.task5.2.6.lead-validation.spec.js tests/phase5.task5.2.7.lead-normalization.spec.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
