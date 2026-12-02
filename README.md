@@ -1,15 +1,80 @@
-# 🚀 Vyapar Partner WhatsApp & Email Automation Suite v3.16
+# ClientHub
 
-We are excited to release **v3.16** of the Vyapar Partner WhatsApp Automation Suite! This release introduces robust client-side data portability and automated niche marketing capabilities designed specifically for mobile-first iOS workflows.
+**Offline-first CRM and WhatsApp outreach for business cards.** Scan a card, get a validated lead,
+save it locally, and start a WhatsApp conversation — no backend, no account, no cloud.
 
-## ✨ What's New in v3.16
+Formerly published as *Vyapar Partner*; the code, docs and UI now use the ClientHub name.
 
-* **📥 1-Click CSV Lead Export Engine:** Instantly export your entire lead CRM database (including names, businesses, phone numbers, email addresses, niches, status, and follow-up notes) into a clean, spreadsheet-ready `.csv` file saved directly to your local device.
-* **📧 Automated Niche Welcome Blog Dispatcher:** Automatically generate and dispatch tailored welcome pitch blogs with your active affiliate referral link (`?referrer_code=ZNNQ2XK`) based on each lead's SME industry (Retail & Kirana, Pharmacies, Wholesalers, or Services & CAs).
-* **📸 Enhanced Tesseract.js OCR Parser:** Upgraded visiting card and brochure scanning to automatically extract and sanitize owner names, business titles, phone numbers, and email addresses directly from iPhone camera photos.
-* **🎙️ Field-by-Field Voice Wizard:** Capture new leads hands-free while on-site with intelligent speech-to-text parsing.
-* **📱 Secure GitHub Pages Deployment:** Fully optimized for iOS Safari with strict HTTPS secure context enforcement for seamless camera and microphone hardware permissions.
+---
 
-## 🔗 Live Access
-* **Web App:** [https://vinaybhagatd.github.io/vyapar-crm/](https://vinaybhagatd.github.io/vyapar-crm/)
-* **Repository:** [github.com/vinaybhagatd/vyapar-crm](https://github.com/vinaybhagatd/vyapar-crm)
+## What it does
+
+1. **Capture** — camera / file picker / pasted screenshot of a business card.
+2. **OCR** — PP-OCRv4 detection + recognition running locally in a Web Worker through ONNX Runtime
+   Web (WASM). The image never leaves the device.
+3. **Extract** — deterministic parsing of name, company, phone and email, with per-field validation
+   and a 0–100 confidence score (25 points per valid field).
+4. **Review** — `AUTO_READY`, `REVIEW_RECOMMENDED` or `MANUAL_REQUIRED` with a reason summary.
+5. **Save** — IndexedDB CRM with deduplication by email/phone, status, notes, follow-up date.
+6. **Outreach** — WhatsApp templates with token substitution, single or batched `wa.me` links, and a
+   backup reminder.
+7. **Voice** — optional speech capture for name and phone number.
+
+Everything works after the first load, offline, from the service-worker cache.
+
+## Requirements
+
+- A Chromium-based desktop browser (or Chrome on Android) with WebAssembly.
+- No Node.js runtime is needed to *use* the app — only to serve it and to run the tests.
+
+## Run locally
+
+```bash
+npx serve .          # http://localhost:3000
+```
+
+Any static host works, but it must:
+
+- serve `.mjs` as JavaScript and `.wasm` as `application/wasm` (otherwise ONNX Runtime silently
+  falls back and OCR produces no text);
+- serve `/sw.js` with `no-store` (see `netlify.toml`) so service-worker updates are picked up.
+
+## Tests
+
+```bash
+npx playwright test                                  # full gate
+npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
+```
+
+The suite covers OCR autofill, validation, review tiers, CRM store/dedup/export/import, WhatsApp
+links and queue, voice capture, mobile layout, and the model-wiring/end-to-end scan path.
+
+## Layout
+
+| Path | Purpose |
+| :--- | :--- |
+| `index.html` | Alpine.js UI: capture, review summary, CRM, outreach |
+| `ocr.worker.js` | Detection → post-processing → recognition → CTC decode → extraction |
+| `ocr-character-dict.js` | 6,625-class PP-OCRv4 character dictionary |
+| `ocr-review-workflow.js` | Confidence thresholds and review tiers |
+| `crm-lead-*.js` | Schema, IndexedDB store, dedup, export, import |
+| `crm-whatsapp-*.js` | `wa.me` links, templates, outreach queue |
+| `voice-capture.js` | Speech-to-text lead capture (ES module) |
+| `models/` | `det_ppocr_v4.onnx` (≈4.7 MB), `rec_ppocr_v4.onnx` (≈111 MB) |
+| `vendor/ort/` | ONNX Runtime Web + WASM binaries |
+| `sw.js` | Offline cache (`clienthub-v10-cache`) |
+
+Design details: [`DESIGN.md`](DESIGN.md). Current state and known issues:
+[`docs/CLIENTHUB-PROJECT-CONTEXT.md`](docs/CLIENTHUB-PROJECT-CONTEXT.md).
+
+## Privacy
+
+There is no server component. Card images, OCR output and CRM records stay in the browser
+(`IndexedDB`); the only network calls are WhatsApp links the user chooses to open.
+
+## Known limitations
+
+- The 111 MB recognition model dominates the first load and offline cache; it is cached best-effort.
+- Recognition is tuned for Latin-script business cards; heavily rotated, low-light or dense
+  multi-column layouts may need manual correction.
+- Confidence is deterministic (25 points per valid field), not a model probability.

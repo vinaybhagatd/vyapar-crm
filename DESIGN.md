@@ -1,17 +1,28 @@
 # ClientHub PWA — Software Design Specification (SDS)
 
-**Version:** 1.0 (MVP)  
-**Architecture:** Local-First Offline PWA with Client-Side Neural Inference (PP-OCRv4 + ONNX Runtime Web)  
-**Target Agent Context:** Hermes Agent (`DESIGN.md` Blueprint)
+**Version:** 1.1 (implemented MVP — reconciled with the code on 2026-12-02)
+**Architecture:** Local-First Offline PWA with Client-Side Neural Inference (PP-OCRv4 + ONNX Runtime Web)
+**Target Agent Context:** ClientHubDevAgent (`docs/ClientHubDevAgent.md`)
+
+> v1.0 described the intended blueprint. This revision documents what actually runs. Where the two
+> differed (ORT loading, canvas cap, recognition geometry, dictionary size, cache name, CRM schema),
+> the code was treated as authoritative and the spec was corrected. Facts here are verifiable in the
+> repository and in `tests/phase10.task10.1.ocr-model-wiring.spec.js`.
 
 ---
 
 ## 1. Executive Summary & System Goals
-**ClientHub** is an offline-first Progressive Web App (PWA) designed for field sales representatives, shopkeepers, and small business owners to digitize physical business cards and manage customer leads without requiring cloud connectivity or paid OCR APIs.
 
-* **Zero-Server Inference:** All optical character recognition executes locally inside the user's browser using WebAssembly (WASM) via ONNX Runtime Web.
-* **Data Privacy & Zero Cost:** Sensitive contact imagery never leaves the user's device, eliminating API latency, recurring server costs, and privacy compliance risks.
-* **Human-in-the-Loop (HITL) Accuracy:** Combines neural text recognition with regex heuristic parsing and an interactive verification modal to guarantee 100% clean CRM data.
+**ClientHub** is an offline-first Progressive Web App (PWA) that digitizes physical business cards
+and manages customer leads without cloud connectivity or paid OCR APIs.
+
+- **Zero-Server Inference:** all OCR runs locally in the user's browser via WebAssembly (WASM)
+  using ONNX Runtime Web.
+- **Data Privacy & Zero Cost:** contact imagery never leaves the device; no API latency, no recurring
+  server cost, no third-party data processor.
+- **Human-in-the-Loop (HITL) Accuracy:** neural recognition is combined with deterministic regex
+  parsing, field validation, confidence scoring and a review tier, so the CRM only auto-accepts
+  records that meet a verified bar.
 
 ---
 
@@ -19,13 +30,14 @@
 
 | Layer | Technology / Library | Purpose & Rationale |
 | :--- | :--- | :--- |
-| **Frontend UI & Reactivity** | **Alpine.js** + Tailwind CSS | Lightweight, zero-build-step reactive state management and responsive mobile-first UI. |
-| **OCR Models** | **PaddleOCR (PP-OCRv4)** | Exported to ONNX (`det_ppocr_v4.onnx` & `rec_ppocr_v4.onnx`) for mobile-grade accuracy and compact footprint. |
-| **Inference Engine** | **ONNX Runtime Web (`ort.min.js`)** | Executes neural network graphs in-browser via WebAssembly (WASM). |
-| **Concurrency** | **HTML5 Web Workers (`ocr.worker.js`)** | Offloads heavy tensor math and model execution from the main UI thread to prevent interface freezing. |
-| **Local Storage** | **IndexedDB / LocalStorage** | Persists structured lead records offline on the device. |
-| **Offline Caching** | **Service Worker (`sw.js`) & Web Manifest** | Precaches HTML, JS, WASM binaries, and `.onnx` models for 100% offline execution. |
-| **Hosting** | **GitHub Pages / Local Static Server** | Static asset hosting under a relative subpath (`./`) and local testing via `npx serve`. |
+| **Frontend UI & Reactivity** | **Alpine.js 3** (`./vendor/alpine.min.js`) + prebuilt Tailwind (`./vendor/tailwind.css`) | Zero-build-step reactive state and mobile-first UI. Both are vendored locally — no CDN at runtime. |
+| **OCR Models** | **PaddleOCR (PP-OCRv4)** exported to ONNX | `./models/det_ppocr_v4.onnx` (≈4.7 MB) and `./models/rec_ppocr_v4.onnx` (≈111 MB). |
+| **Inference Engine** | **ONNX Runtime Web** (`./vendor/ort/ort.min.js`) | Executes the graphs in-browser via WASM. `numThreads = 1`, `executionProviders: ['wasm']`. |
+| **Concurrency** | **Classic Web Worker** (`ocr.worker.js`) | Keeps tensor math and session execution off the main thread. |
+| **Character Set** | `ocr-character-dict.js` | 6,625 classes: `blank` (0) + 6,623 `ppocr_keys_v1` entries + space (last). |
+| **Local Storage** | **IndexedDB** `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | Persists CRM records offline. `localStorage` holds only `clienthub_last_backup_at`. |
+| **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v10-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
+| **Hosting** | Static files at the origin root; `npx serve .` locally; `netlify.toml` sends `no-store` for `/sw.js` | UI assets are referenced root-absolute (`/vendor/…`, `/sw.js`), while the worker resolves its own assets relative to its URL. Serve from the origin root (or configure rewrites). |
 
 ---
 
@@ -33,113 +45,233 @@
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│                         MAIN UI THREAD (Alpine.js)                   │
-│  [1. Camera / File Input] ──► [2. HTML5 Canvas Resize & RGBA Extract] │
+│                       MAIN UI THREAD (Alpine.js)                     │
+│  [1. File input / paste / live camera]                               │
+│  [2. createImageBitmap → canvas downscale (max side 1280) → RGBA]    │
 └─────────────────────────────────────────┬────────────────────────────┘
-                                          │ Zero-Copy Transferable Buffer
-                                          ▼ (postMessage: imageBuffer.buffer)
-┌──────────────────────────────────────────────────────────────────────┐
-│                       WEB WORKER THREAD (ocr.worker.js)              │
-│  [3. Tensor Preprocessing] ──► Resize, Normalize, HWC-to-CHW Layout  │
-│             │                                                        │
-│             ▼                                                        │
-│  [4. ONNX Runtime (WASM)]  ──► det_ppocr_v4.onnx & rec_ppocr_v4.onnx │
-│             │                                                        │
-│             ▼                                                        │
-│  [5. CTC Greedy Decoder]   ──► Logits argmax + Dictionary Mapping    │
-└─────────────────────────────────────────┬────────────────────────────┘
-                                          │ postMessage: { status: 'COMPLETE', text }
+                                          │ postMessage({ type: 'RUN_OCR', payload: { imageData } })
                                           ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│                   MAIN UI THREAD (Heuristic & HITL)                  │
-│  [6. Regex Field Mapper]   ──► Auto-extract Name, Phone, Email, Org  │
+│                     WEB WORKER THREAD (ocr.worker.js)                │
+│  [3. Det preprocessing] → 32-multiples, ≤960 long side, ImageNet     │
 │             │                                                        │
 │             ▼                                                        │
-│  [7. Review Modal (UI)]    ──► Side-by-side Image + Editable Form    │
+│  [4. det_ppocr_v4.onnx] → probability map                            │
 │             │                                                        │
 │             ▼                                                        │
-│  [8. Offline CRM Storage]  ──► Commit validated record to IndexedDB  │
+│  [5. DB post-process] → binarize → components → unclip → pad boxes   │
+│             │                                                        │
+│             ▼                                                        │
+│  [6. Crop + rec preprocessing] → height from metadata (32), NHWC→CHW │
+│             │                                                        │
+│             ▼                                                        │
+│  [7. rec_ppocr_v4.onnx] → [1, T, 6625] logits                        │
+│             │                                                        │
+│             ▼                                                        │
+│  [8. CTC greedy decode] → argmax → drop blank → collapse → dictionary│
+└─────────────────────────────────────────┬────────────────────────────┘
+                                          │ { status: 'COMPLETE', text, boxes, lead, validation }
+                                          ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                  MAIN UI THREAD (Heuristics & Review)                │
+│  [9. Lead extraction]  → name / company / phone / email              │
+│  [10. Validation + confidence] → 25 points per valid field           │
+│  [11. Review tier] → AUTO_READY / REVIEW_RECOMMENDED / MANUAL_REQUIRED│
+│  [12. CRM save] → IndexedDB, dedup by email/phone, CSV/JSON export   │
 └──────────────────────────────────────────────────────────────────────┘
 ```
+
+Message contract (worker → UI): `{ status, message, ...extra }`, where `status` is one of
+`READY`, `COMPLETE`, `ERROR`. The UI dispatches on `status` and unwraps an optional `payload`, so
+both the flat and wrapped shapes are accepted.
 
 ---
 
 ## 4. Component Specifications
 
 ### 4.1 Frontend Image Capture & Preprocessing (`index.html`)
-* **Input Handling:** Accepts image uploads via `<input type="file" accept="image/*" capture="environment">` to invoke native mobile cameras or gallery selection.
-* **Downscaling:** Draws the image onto an offscreen HTML5 `<canvas>` capped at a maximum width of `1000px` (preserving aspect ratio) to balance text legibility against WASM memory and inference latency.
-* **Zero-Copy Transfer:** Extracts raw `ImageData` (`Uint8ClampedArray`) and transfers ownership of the underlying `ArrayBuffer` to the Web Worker using `worker.postMessage(payload, [imgData.data.buffer])`, avoiding memory cloning overhead.
+
+- **Input Handling:** a hidden `<input id="ocr-image-input" type="file" accept="image/*">` triggered
+  by the visible `#ocr-pick-image-btn`; the OS/browser decides whether to offer the camera or the
+  gallery (no `capture` attribute is forced). Screenshots can also be pasted — `@paste` on
+  `#clienthub-lead-panel` routes clipboard images through `handlePasteImage`. A live-camera path
+  exists behind `getUserMedia` when the context is secure.
+- **Downscaling:** `decodeSourceToOcr` uses `createImageBitmap`, then draws to an offscreen canvas
+  capped at a **maximum side of 1,280 px** (aspect preserved, never upscaled) to bound WASM memory
+  and latency.
+- **Transfer:** the resulting `ImageData` is posted as
+  `postMessage({ type: 'RUN_OCR', payload: { imageData } })`. `ImageData` is **not** a transferable
+  object, so there is no zero-copy `ArrayBuffer` hand-off; the clone cost is accepted because the
+  payload is already capped at 1,280 px.
 
 ### 4.2 OCR Web Worker (`ocr.worker.js`)
-* **Logging & Environment:** Use standard `console.log` / `console.error` only. Never use non-standard `Log` calls.
-* **Initialization (`INIT`):**
-  * Loads `ort.min.js` via `importScripts('https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js')` and configures `ort.env.wasm.wasmPaths`.
-  * Instantiates `detSession` (`./models/det_ppocr_v4.onnx`) and `recSession` (`./models/rec_ppocr_v4.onnx`) using `{ executionProviders: ['wasm'] }`.
-* **Tensor Preprocessing (`RUN_OCR`):**
-  * **Detection Input:** Resizes image dimensions to multiples of 32 and applies ImageNet normalization ($\text{mean} = [0.485, 0.456, 0.406]$, $\text{std} = [0.229, 0.224, 0.225]$) in `NCHW` format (`[1, 3, H, W]`).
-  * **Recognition Input:** Resizes text crops to `[1, 3, 48, 320]`, normalizes pixel values to $[-1, 1]$ via `(pixel / 255.0 - 0.5) / 0.5`, and transposes pixel layout from interleaved `HWC` to planar `CHW` `Float32Array` (`const destIdx = y * targetW + x;`).
-* **CTC Greedy Decoding:**
-  * Iterates across output tensor timesteps `[1, TimeSteps, NumClasses]`, selecting the class index with the highest logit value at each step.
-  * Collapses consecutive duplicate indices and strips CTC blank tokens (index `0`), mapping valid indices against the embedded `CHARACTER_DICT` (`ppocr_keys_v1` character dictionary).
 
-### 4.3 Regex Entity Extraction & Human-in-the-Loop Modal
-* **Heuristic Parsing:** Splits decoded text into lines and applies regular expressions to populate structured lead fields:
-  * **Phone:** `/(\+?\d{10,13}|(?:\d{3}[-.\s]??\d{3}[-.\s]??\d{4}))/`
-  * **Email:** `/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/`
-  * **Name & Company:** Mapped heuristically from top-ranked non-contact text lines.
-* **Review Modal:** Displays the scanned business card image thumbnail directly above pre-filled inputs (`Full Name`, `Phone`, `Email`, `Company`), allowing instant user correction prior to committing the record.
+- **Logging:** standard `console.log` / `console.error` / `console.warn` only.
+- **Initialization (`INIT`):**
+  - `importScripts(new URL('./vendor/ort/ort.min.js', workerBaseUrl).href)` — the runtime is vendored,
+    never fetched from a CDN. `ort.env.wasm.wasmPaths` points at the same local directory and
+    `ort.env.wasm.numThreads = 1`.
+  - Loads `./ocr-character-dict.js` when present and exposes `self.PPOCR_CHARACTER_DICT`; the worker
+    keeps a 63-entry ASCII dictionary as a last-resort fallback so unit specs that source-eval the
+    worker still run.
+  - Creates both sessions with `{ executionProviders: ['wasm'] }`:
+    `./models/det_ppocr_v4.onnx` under a **30 s** budget and `./models/rec_ppocr_v4.onnx` under a
+    **120 s** budget.
+  - Any failure is caught and reported as `READY` with
+    `Initialized in offline fallback mode`, so the UI stays usable; the success message is
+    `Models loaded and sessions created successfully`. **Only the latter proves inference is live.**
+- **Detection preprocessing:** dimensions rounded up to multiples of 32 with the longest side capped
+  at 960; ImageNet normalization (mean `[0.485, 0.456, 0.406]`, std `[0.229, 0.224, 0.225]`) in
+  `NCHW` `[1, 3, H, W]`.
+- **Detection post-processing:** binarize the probability map at `thresh = 0.3`, extract connected
+  components (`minArea = 9`), keep components scoring ≥ `0.5`, unclip by `1.6`, then scale to source
+  coordinates.
+- **Box padding:** DB predicts a *shrunk* text kernel, so raw boxes are roughly half the glyph
+  height. `padRecognitionBox` expands each box by **+50 % vertically and +4 % horizontally**
+  (clamped to the image) before cropping. Without this, ascenders/descenders and inter-word spaces
+  are lost.
+- **Recognition preprocessing:** the input height is read from `recSession.inputMetadata` (32 px for
+  the shipped model, not the 48 px of the v1.0 spec); width is aspect-preserving, rounded to a
+  multiple of 8, clamped to 32–640. Crops are resampled with **area averaging**, normalized as
+  `(pixel / 255 - 0.5) / 0.5`, and transposed from interleaved HWC to planar CHW
+  (`destIdx = y * targetW + x`).
+- **CTC greedy decoding:** for each timestep take the argmax over the 6,625 classes, **drop index 0
+  (blank) before collapsing consecutive duplicates**, then map the survivor through
+  `ocr-character-dict.js`.
+
+### 4.3 Lead Extraction, Validation & Review
+
+- **Extraction (`ocr.worker.js`):** decodes lines and applies deterministic regexes and rules:
+  - Email: `/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/`
+  - Phone candidates: `/(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?){1,4}\d{2,5}/g`, filtered by
+    digit count
+  - URL detection: `/(?:https?:\/\/|www\.)\S+/i`
+  - Company hints: legal suffixes (`pvt ltd`, `limited`, `llc`, `inc`, …) and email-domain derivation;
+    job titles are treated as noise for the name field.
+- **Validation & confidence:** name, email, phone and company are validated independently;
+  **confidence is 25 points per valid field** (0/25/50/75/100). It is deterministic and field-based,
+  not a model probability.
+- **Review tiers (`ocr-review-workflow.js`):** thresholds are `highConfidenceThreshold = 85` and
+  `minConfidenceThreshold = 60`.
+  - `MANUAL_REQUIRED` — no contact anchor (neither a valid phone nor a valid email), confidence
+    below 60, or an invalid email/phone format.
+  - `REVIEW_RECOMMENDED` — confidence below 85, a record that is not fully valid, or any failed
+    field not serious enough to force manual review.
+  - `AUTO_READY` — everything above passes.
+  The UI shows an inline review summary plus a manual-review flag; there is no separate modal.
 
 ### 4.4 Offline Data Model (CRM Schema)
-Confirmed leads are persisted locally as JSON objects in IndexedDB / `localStorage` under `clienthub_leads`:
+
+Records are stored as **PascalCase** objects in IndexedDB `clienthub_crm_db`, store `leads`,
+`keyPath: 'ID'`:
 
 ```json
 {
-  "id": 1731514800000,
-  "name": "Rahul Sharma",
-  "phone": "+91 98765 43210",
-  "email": "rahul@sharmatraders.in",
-  "company": "Sharma Retail & Logistics",
-  "scannedAt": "2026-11-14T10:24:00.000Z",
-  "syncStatus": "local_only"
+  "ID": "lead_20261202102400_k3f9qz",
+  "Name": "Rahul Sharma",
+  "Business": "Sharma Retail & Logistics",
+  "Phone": "+9198765 43210",
+  "Email": "rahul@sharmatraders.in",
+  "City": "",
+  "Niche": "",
+  "Status": "NEW",
+  "Notes": "",
+  "FollowUpDate": "",
+  "CreatedAt": "2026-12-02T10:24:00.000Z",
+  "UpdatedAt": "2026-12-02T10:24:00.000Z",
+  "Source": "OCR",
+  "Confidence": 100
 }
 ```
+
+`crm-lead-schema.js` normalizes every record: single-line fields are trimmed, emails lowercased,
+phones normalized, `Status` restricted to `NEW | CONTACTED | FOLLOW_UP | QUALIFIED | WON | LOST`
+(`NEW` fallback), `Notes` kept multiline, and a missing `ID` generated as
+`lead_<YYYYMMDDHHmmss>_<random>`. Deduplication matches on normalized email or phone; exports are
+CSV (formula-injection escaped) and JSON.
 
 ---
 
 ## 5. PWA & Deployment Architecture
 
 ### 5.1 Directory Structure
-All paths **must** use relative `./` prefixes to ensure compatibility when hosted on subpath origins (e.g., `https://<username>.github.io/vyapar-crm/`) or served locally via `npx serve`:
 
 ```text
 /clienthub/
-├── DESIGN.md                # This Software Design Specification blueprint
-├── index.html               # Main Alpine.js UI & HITL Review Modal
-├── manifest.json            # PWA installability metadata & icons
-├── sw.js                    # Service Worker for offline model/WASM caching
-├── ocr.worker.js            # Background ONNX inference & CTC decoder
-└── models/
-    ├── det_ppocr_v4.onnx    # PP-OCRv4 Text Detection model
-    └── rec_ppocr_v4.onnx    # PP-OCRv4 Text Recognition model
+├── DESIGN.md                  # This specification
+├── AGENTS.md                  # Agent entry point
+├── index.html                 # Alpine.js UI, capture controls, review summary, CRM panel
+├── manifest.json              # PWA metadata and icons
+├── sw.js                      # Service worker (clienthub-v10-cache)
+├── ocr.worker.js              # ONNX inference, DB post-processing, CTC decoder, extraction
+├── ocr-character-dict.js      # 6,625-class PP-OCRv4 dictionary
+├── ocr-review-workflow.js     # Review tiers and thresholds
+├── crm-lead-schema.js         # Record normalization and validation
+├── crm-lead-store.js          # IndexedDB persistence
+├── crm-lead-dedup.js          # Email/phone deduplication
+├── crm-lead-export.js         # CSV/JSON export
+├── crm-lead-import.js         # JSON import
+├── crm-whatsapp-link.js       # wa.me URL + template tokens
+├── crm-whatsapp-queue.js      # Outreach queue
+├── voice-capture.js           # Speech-to-text lead capture (ES module)
+├── models/
+│   ├── det_ppocr_v4.onnx      # PP-OCRv4 text detection (~4.7 MB)
+│   └── rec_ppocr_v4.onnx      # PP-OCRv4 text recognition (~111 MB)
+└── vendor/
+    ├── alpine.min.js
+    ├── tailwind.css
+    └── ort/                   # ort.min.js + WASM binaries (.mjs/.wasm)
 ```
 
 ### 5.2 Offline Caching Strategy (`sw.js`)
-* **Install Phase (Precaching):** Caches core shell assets (`./`, `./index.html`, `./manifest.json`, `./ocr.worker.js`, `./models/det_ppocr_v4.onnx`, `./models/rec_ppocr_v4.onnx`) and ONNX Runtime WASM binaries in a versioned cache (`clienthub-v1`).
-* **Fetch Phase (Cache-First):** Intercepts network requests and serves cached `.onnx` and `.wasm` assets directly from Cache Storage, ensuring sub-second startup and full functionality in airplane mode or low-connectivity retail environments.
+
+- **Install:** `CORE_ASSETS` (shell, CRM modules, worker, dictionary, ORT JS, ORT `.mjs` glue) are
+  cached with `addAll` — a failure aborts install. `HEAVY_ASSETS` (WASM binaries and both `.onnx`
+  models) are cached best-effort with `Promise.allSettled`, so a slow 111 MB download never blocks
+  install and is retried on the next fetch.
+- **Fetch:** cache-first with background revalidation — a cached response is returned immediately
+  while a successful 200 response refreshes the entry; on network failure the cached copy is served.
+  `/sw.js` itself bypasses the cache.
+- **Activation:** `skipWaiting()` + `clients.claim()`; every cache other than the current
+  `CACHE_NAME` is deleted. **Any change to a precached file requires a `CACHE_NAME` bump**, otherwise
+  returning users keep stale assets.
 
 ---
 
 ## 6. Performance & Implementation Constraints
-* **Memory Bounds:** Only one `ort.InferenceSession` pair is instantiated per worker lifecycle and reused across scans to prevent WASM heap fragmentation.
-* **No External Build Tools:** Keep frontend architecture zero-build-step (vanilla JS + Alpine.js CDN + Tailwind CDN) so files run directly with `npx serve`.
-* **Graceful Degradation:** If neural decoding yields empty output or encounters unsupported lighting/angles, the worker falls back cleanly without crashing the UI, allowing manual entry in the review modal.
+
+- **Memory:** exactly one `ort.InferenceSession` pair per worker lifetime, reused across scans.
+- **Threads:** `numThreads = 1`. Multi-threaded WASM needs cross-origin isolation (`COOP`/`COEP` +
+  `SharedArrayBuffer`), which `npx serve` and Netlify do not provide by default.
+- **No build step, no CDN:** vanilla JS + vendored Alpine/Tailwind/ORT; files run directly from
+  `npx serve .`.
+- **Model weight:** the 111 MB recognition graph dominates both download and WASM memory; it is
+  precached best-effort only.
+- **MIME correctness:** hosts must serve `.mjs` as JavaScript and `.wasm` as `application/wasm`;
+  otherwise ORT cannot import its WASM glue and the worker silently degrades to fallback mode.
+- **Graceful degradation:** missing models, empty detections or unsupported images never crash the
+  UI — the worker reports `READY (fallback)` or `COMPLETE` with empty text and the user can type the
+  lead manually.
 
 ---
 
-## 7. Hermes Agent Execution Checklist
-When prompting Hermes Agent in this workspace, execute tasks in the following sequence:
-1. **`ocr.worker.js`**: Implement full WASM session loading, `preprocessForRecognition` (with `y * targetW + x` CHW indexing), complete `CHARACTER_DICT`, and `ctcGreedyDecode`.
-2. **`index.html`**: Build the Alpine.js reactive scanner UI, canvas downscaler, zero-copy `ArrayBuffer` worker bridge, regex field parser, HITL verification modal, and IndexedDB/LocalStorage lead manager.
-3. **`manifest.json` & `sw.js`**: Configure offline caching for all `./` assets and `.onnx` model binaries.
-4. **Verification**: Serve locally with `npx serve` and validate offline execution in browser DevTools.
+## 7. Implementation Status & Verification
+
+| Area | State | Evidence |
+| :--- | :--- | :--- |
+| Detection + recognition inference | Working with the shipped models | `READY — Models loaded and sessions created successfully` |
+| Lead extraction, validation, confidence | Working | `tests/phase5.task5.2.5/5.2.6/5.2.7.*` |
+| Review tiers | Working | `tests/phase5.task5.3.review-workflow.spec.js` |
+| Local CRM (store, dedup, export, import) | Working | `tests/phase6.*` |
+| WhatsApp outreach + backup reminder | Working | `tests/phase7.task7.1.*` |
+| Voice capture | Working | `tests/phase8.*`, `tests/phase10.voice-pause-and-reset.spec.js` |
+| Mobile PWA shell | Working | `tests/phase9.mobile-pwa.spec.js` |
+| Model wiring + live dispatch | Working | `tests/phase10.task10.1.ocr-model-wiring.spec.js` |
+
+Verification:
+
+```bash
+node --check ocr.worker.js
+npx playwright test                      # full gate
+npx serve .                              # manual smoke on http://localhost:3000
+```

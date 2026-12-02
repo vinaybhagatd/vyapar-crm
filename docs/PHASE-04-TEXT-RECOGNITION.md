@@ -134,11 +134,17 @@ Prepare cropped text regions for PP-OCRv4 recognition.
 
 ### Requirements
 
-Recognition input shape:
+Recognition input shape is derived from `recSession.inputMetadata` rather than hard-coded:
 
 ```text
-[1, 3, 48, 320]
+[1, 3, 32, W]
+
+W = aspect-preserving width, rounded to a multiple of 8, clamped to 32–640
 ```
+
+> Corrected 2026-12-02: the shipped `rec_ppocr_v4.onnx` declares `[batch, 3, 32, dynamic width]`
+> and rejects any other height (`Got: 48 Expected: 32`). The original `48 × 320` requirement
+> belonged to a different PP-OCR export and was never valid for this model.
 
 ### Acceptance Tests
 
@@ -147,7 +153,7 @@ PASS:
 ```text
 Tensor shape:
 
-[1,3,48,320]
+[1,3,32,W] with 32 <= W <= 640 and W % 8 == 0
 ```
 
 FAIL:
@@ -442,7 +448,7 @@ COMPLETED ✅
 Acceptance Tests:
 ✅ preprocessForRecognition exists
 ✅ returns ONNX tensor
-✅ shape = [1,3,48,320]
+✅ shape = [1,3,32,W] (height read from session metadata; the model rejects 48 px)
 ✅ normalization implemented
 ✅ CHW layout implemented
 ✅ no recSession.run()

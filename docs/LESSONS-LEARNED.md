@@ -172,6 +172,10 @@ something that actually happened in this repository. Do not record speculation.
 
 - One task at a time. Smallest safe change. Never batch roadmap items.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
-- Verify facts against the repository; `DESIGN.md` and `README.md` are both out of date in places.
+- Verify facts against the repository, not against prose. As of 2026-12-02 `DESIGN.md` (v1.1) and
+  `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
+  not a contract. Re-check any spec claim (path, size, shape, cache name) before relying on it.
+- When a placeholder document has to be filled after the fact, say so in the file. Reconstructed
+  docs describe what ships; they must never imply a surviving original plan.
 - Stop and investigate on any failing test. Do not continue into a later task.
 - Update `docs/CLIENTHUB-PROJECT-CONTEXT.md` and this file whenever a lesson or status changes.

@@ -16,14 +16,14 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-02, session close)
+## Where we left off (2026-12-02, Task 10.2)
 
-- Last code commit: `d7da562` (Task 10.1 — OCR model wiring, shipped and documented).
-  Session state was saved in the follow-up memory commit; `git log --oneline -3` shows both.
+- Last code commit: `72bde6c` (Task 10.1 — OCR model wiring). Documentation then caught up with the
+  code in Task 10.2 (`DESIGN.md` v1.1, `README.md`, all `docs/PHASE-*.md`).
 - Working tree: clean. Gate: `npx playwright test` → 44 passed / 0 failed (~1.1–1.4 min).
 - Real inference is live: `INIT` reports `READY — Models loaded and sessions created successfully`.
-- Next task to start: **10.2 — Documentation reality refresh** (`DESIGN.md`, `README.md`,
-  the eight 0-byte `docs/PHASE-*.md` files, and `PHASE-04-TEXT-RECOGNITION.md.md`).
-  No code, no dependency, no test changes; gate must stay 44/44.
+- Next task to start: **10.3 — Repository hygiene** (superseded worker copies,
+  `index.html.bak.phase7`, `verify-task-02.js`, empty `New Text Document.txt` files). Check for
+  references first; no behaviour changes; gate must stay 44/44.
 
-If the task above is still `[PASTE TASK]`, treat Task 10.2 as the current task.
+If the task above is still `[PASTE TASK]`, treat Task 10.3 as the current task.
