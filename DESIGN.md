@@ -37,7 +37,7 @@ and manages customer leads without cloud connectivity or paid OCR APIs.
 | **Character Set** | `ocr-character-dict.js` | 6,625 classes: `blank` (0) + 6,623 `ppocr_keys_v1` entries + space (last). |
 | **Local Storage** | **IndexedDB** `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | Persists CRM records offline. `localStorage` holds only `clienthub_last_backup_at`. |
 | **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v10-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
-| **Hosting** | Static files at the origin root; `npx serve .` locally; `netlify.toml` sends `no-store` for `/sw.js` | UI assets are referenced root-absolute (`/vendor/…`, `/sw.js`), while the worker resolves its own assets relative to its URL. Serve from the origin root (or configure rewrites). |
+| **Hosting** | Static files at the origin root; `npx serve .` locally; `.github/workflows/deploy.yml` publishes to GitHub Pages on push to `main`; `netlify.toml` adds `no-store` for `/sw.js` | UI assets are referenced root-absolute (`/vendor/…`, `/sw.js`), while the worker resolves its own assets relative to its URL. Serve from the origin root (or configure rewrites). GitHub Pages ignores custom headers, so SW updates rely on `skipWaiting()` + `clients.claim()`. |
 
 ---
 

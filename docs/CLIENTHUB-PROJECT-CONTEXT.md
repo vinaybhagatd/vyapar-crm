@@ -1,10 +1,11 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-02 (Task 10.2)
-**Repository HEAD:** `main` after the Task 10.2 docs commit — last code commit `72bde6c`
+**Last updated:** 2026-12-02 (Task 10.3)
+**Repository HEAD:** `main` after the Task 10.3 hygiene commit — last code commit `72bde6c`
 (`fix(ocr): load shipped ONNX models and restore live inference`)
 **Working tree at last audit:** clean (44/44 Playwright green)
-**Resume point:** Tasks 10.1 and 10.2 shipped; start at **Task 10.3 — Repository hygiene** (§Current Task).
+**Resume point:** Tasks 10.1–10.3 shipped; next is a **decision** on Task 10.4 (recognition model
+size / offline strategy), then Task 10.5 (OCR accuracy breadth). See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
 > "Current Task", "Playwright Status" and "Known Issues" sections whenever they change.
@@ -33,9 +34,10 @@ State at session close, 2026-12-02:
   Scratch probes from this session lived in `%TEMP%\opencode\` and are disposable.
 - **Docs now match the code.** `DESIGN.md` (v1.1), `README.md` and every `docs/PHASE-*.md` describe
   what ships; the 0-byte placeholders are gone and four misleading phase filenames were renamed.
-- **Next action:** Task 10.3 — repository hygiene. Check for references, then remove the superseded
-  worker copies, the `index.html.bak.phase7` backup, `verify-task-02.js` and the empty text files.
-  No behaviour changes; gate must stay 44/44.
+- **Next action:** decide Task 10.4 (below), because it changes what "offline" means for a 111 MB
+  model. Option A — ship a quantised/mobile recognition model (~10–20 MB) and repoint the worker;
+  Option B — keep the current model but stop precaching it and load on first scan; Option C — leave
+  both as-is and accept the download. No code should be written until this is chosen.
 
 ---
 
@@ -146,16 +148,16 @@ outreach queue with batch-open, bottom mobile nav, and `window.clienthubResetLea
 
 ## Current Phase
 
-**Phase 10 — Release hardening: IN PROGRESS (Tasks 10.1 and 10.2 complete, Task 10.3 next).**
+**Phase 10 — Release hardening: IN PROGRESS (Tasks 10.1–10.3 complete; 10.4 needs a decision).**
 
 Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-12-01).
 
 | Task | Scope | State |
 | :--- | :--- | :--- |
 | 10.1 | OCR model wiring, dictionary, geometry, capture UI, live dispatch | **Complete — `72bde6c`, guarded by `tests/phase10.task10.1.ocr-model-wiring.spec.js`** |
-| 10.2 | Documentation reality refresh (`DESIGN.md`, `README.md`, phase docs) | **Complete — docs-only, gate 44/44** |
-| 10.3 | Repository hygiene (superseded workers, `.bak`, stray text files) | **Next — not started** |
-| 10.4 | Recognition model size / offline-cache strategy (111 MB) | Blocked on a product decision |
+| 10.2 | Documentation reality refresh (`DESIGN.md`, `README.md`, phase docs) | **Complete — `67de306`, docs only** |
+| 10.3 | Repository hygiene (superseded workers, `.bak`, empty text files) | **Complete — no behaviour change** |
+| 10.4 | Recognition model size / offline-cache strategy (111 MB) | **Blocked — needs a product decision** |
 | 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | Not started |
 
 Phase 5 detail, for reference:
@@ -187,36 +189,43 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Tasks 10.1 and 10.2 shipped on 2026-12-02; Phase 5 closed 2026-12-01.
+**None open.** Tasks 10.1–10.3 shipped on 2026-12-02; Phase 5 closed 2026-12-01.
 
-**Task 10.2 — Documentation reality refresh — COMPLETE (docs only; no JS/HTML, no tests, no deps).**
+**Task 10.3 — Repository hygiene — COMPLETE (no behaviour change, gate 44/44).**
 
-| File | Change |
+Each candidate was grepped across `.js`, `.html`, `.json`, `.md`, `tests/` and `docs/` first; the only
+matches were this file's own Known-Issues list. Deleted with `git rm`:
+
+| File | Why it was stale |
 | :--- | :--- |
-| `DESIGN.md` | Rewritten as v1.1 against the code: local `vendor/ort` (no CDN), 1,280 px capture cap, model-derived recognition geometry (32 px, dynamic width), 6,625-class dictionary, DB box padding, area-averaged resampling, cache `clienthub-v10-cache`, real CRM schema (PascalCase, 14 fields), review tiers 85/60, `.mjs` MIME requirement |
-| `README.md` | Rewritten as ClientHub documentation: what it does, requirements, `npx serve .`, host MIME rules, tests, layout, privacy, known limitations. Removed "Vyapar Partner v3.16", Tesseract.js and GitHub Pages |
-| `docs/PHASE-02/03/05/06/07/08/09/10-*.md` | Filled from the implemented code and specs, each with a reconstruction note, deliverables, artifacts, verification command and known deviations |
-| `docs/PHASE-04-TEXT-RECOGNITION.md.md` | Double extension fixed; stale `[1,3,48,320]` corrected to session-derived `[1,3,32,W]` |
-| Renames | `05-REVIEW-MODAL` → `05-REVIEW-WORKFLOW` (no modal ships), `07-LEAD-MANAGEMENT` → `07-WHATSAPP-OUTREACH` (CRM is Phase 6), `08-PWA` → `08-VOICE-CAPTURE`, `09-TESTING` → `09-MOBILE-PWA` |
+| `ocr.worker-v1.js` | Superseded worker copy (pre-Phase-4 wiring) |
+| `ocr.worker-original.js` | Pre-refactor worker copy |
+| `index.html.bak.phase7` | Editor backup of the UI; recoverable from git history |
+| `verify-task-02.js` | One-off `content.includes(...)` string check, superseded by the Playwright suite |
+| `New Text Document.txt` × 4 | Empty placeholders in root, `docs/`, `tests/`, `.github/workflows/` |
 
-**Next task — Task 10.3: Repository hygiene.** Scope:
+Deliberately **kept**:
 
-1. Remove superseded copies: `ocr.worker-v1.js`, `ocr.worker-original.js`,
-   `index.html.bak.phase7`, `verify-task-02.js`, and the `New Text Document.txt` files.
-2. Before deleting anything, `Select-String` the repo for references (notably `package.json`,
-   `tests/`, `docs/`) and confirm nothing loads or imports them.
-3. Do not touch `Podcast-1-Turn_Business_Cards_Into_Instant_Deals.m4a`, `Vyapar Partner Suite User
-   Guide.pdf`, `Icon-ClientHub-v1.1.png` or `import_vyapar_leads.csv` without an explicit decision —
-   they are content assets, not stale code.
-4. No behaviour changes; gate must stay 44/44.
+- `archive/` — git-ignored local scratch (retired tests, one-off verifiers). Never served.
+- Content assets: `Podcast-1-Turn_Business_Cards_Into_Instant_Deals.m4a`,
+  `Vyapar Partner Suite User Guide.pdf`, `Icon-ClientHub-v1.1.png`, `import_vyapar_leads.csv`.
+- `.github/workflows/deploy.yml` — **live** GitHub Pages deployment on push to `main`. This corrected
+  a 10.2 inaccuracy: README/DESIGN now state that Pages deployment exists rather than claiming it
+  was removed.
 
-Remaining candidates after 10.3, in recommended order:
+**Next task — 10.4: recognition model size / offline cache strategy (decision required).**
 
-1. **Recognition model size** — the 111 MB ONNX dominates offline cost; needs a decision between a
-   quantised replacement and on-demand caching before any code is written.
-2. **OCR accuracy breadth** — real photographed cards, rotated/skewed text, non-Latin scripts.
+| Option | Effect | Cost |
+| :--- | :--- | :--- |
+| **A. Quantised / mobile recognition model** | ≈10–20 MB instead of 111 MB; keeps full offline-first behaviour | Source or convert a model; re-validate the 6,625-class dictionary, 32 px geometry and accuracy probe |
+| **B. Stop precaching the recogniser; load on first scan** | Fast install; OCR requires one online scan per device | Weakens "works offline immediately"; needs honest UI copy and a progress state |
+| **C. Leave as-is** | No work | Every user downloads/caches 111 MB |
 
-Do not start a later item while an earlier one is unfinished.
+Do not implement until one is chosen: the option changes worker init, `sw.js` `HEAVY_ASSETS`, the
+`.mjs`/model MIME story and possibly the dictionary. Option A is the correct long-term fix; Option B
+is a stopgap, not a substitute.
+
+After 10.4: **10.5 — OCR accuracy breadth** (photographed cards, rotation/skew, non-Latin scripts).
 
 ---
 
@@ -291,32 +300,37 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 ### Open
 
 1. **[High] Recognition model is 111 MB.** Dominant offline-cache and mobile-memory cost; a mobile
-   quantised model would cut this by roughly an order of magnitude.
-2. **[Hygiene] Superseded files at root.** `ocr.worker-v1.js`, `ocr.worker-original.js`,
-   `index.html.bak.phase7`, `verify-task-02.js`, `New Text Document.txt` (root, `docs/`, `tests/`).
-   Tracked as Task 10.3; delete only after confirming nothing references them.
-3. **[Deployment] `.mjs` must be served as JavaScript.** ORT dynamically imports
+   quantised model would cut this by roughly an order of magnitude. Task 10.4 decision.
+2. **[Deployment] `.mjs` must be served as JavaScript.** ORT dynamically imports
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
-   backend unavailable and inference silently falls back. `npx serve` and Netlify are correct;
-   hand-rolled test servers need an explicit `.mjs` MIME entry.
-4. **[Infra] Service-worker caching.** `clienthub-v10-cache` precaches core assets with `addAll`
+   backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
+   correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
+3. **[Infra] Service-worker caching.** `clienthub-v10-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
-5. **[Low] Root-absolute paths.** `manifest.json` uses `start_url: "/index.html"` and `scope: "/"`,
+4. **[Low] Root-absolute paths.** `manifest.json` uses `start_url: "/index.html"` and `scope: "/"`,
    and `index.html` loads `/vendor/…`; the app must be served from the origin root. Subpath hosting
    would need rewrites or relative paths.
-6. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
+5. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
    functional placeholders, not designed artwork.
-7. **[Low] OCR spacing edge case.** Country-code + number can lose a space
+6. **[Low] OCR spacing edge case.** Country-code + number can lose a space
    (`+91 98765 43210` → `+9198765 43210`). Digit-only validation absorbs it, so autofill and
    confidence are unaffected; documented rather than fixed to avoid destabilising recognition.
+
+### Resolved — 2026-12-02 (Task 10.3, hygiene)
+
+- **Superseded files at root** — removed `ocr.worker-v1.js`, `ocr.worker-original.js`,
+  `index.html.bak.phase7`, `verify-task-02.js` and the four empty `New Text Document.txt` files after
+  grepping every code, test and doc path for references. `archive/` (git-ignored) and content assets
+  were intentionally kept, as was the live Pages workflow.
 
 ### Resolved — 2026-12-02 (Task 10.2, documentation)
 
 - **`DESIGN.md` drift** — rewritten as v1.1 against the code (local ORT, 1,280 px cap, session-derived
   recognition geometry, 6,625-class dictionary, `clienthub-v10-cache`, real CRM schema, review tiers).
-- **Stale `README.md`** — rewritten as ClientHub documentation; the "Vyapar Partner v3.16",
-  Tesseract.js and GitHub Pages claims are gone.
+- **Stale `README.md`** — rewritten as ClientHub documentation; the "Vyapar Partner v3.16" and
+  Tesseract.js claims are gone, and it now documents the live GitHub Pages workflow (which 10.2 had
+  wrongly implied was removed).
 - **Empty phase specs** — all eight 0-byte files filled with delivered-scope summaries; four
   misleading filenames renamed (05 review workflow, 07 WhatsApp outreach, 08 voice capture,
   09 mobile PWA) and the Phase 04 double extension fixed.
@@ -395,6 +409,36 @@ PHASE-09-TESTING.md             → PHASE-09-MOBILE-PWA.md
 
 Every reconstructed file carries a note saying it was written from the code, not from a surviving
 original spec, so no history was invented.
+
+### 2026-12-02 — Task 10.3: Repository hygiene
+
+Deletions only; no behaviour change, no dependency change. Gate 44/44.
+
+Reference check first: `Select-String` across `*.js`, `*.html`, `*.json`, `*.md`, `tests/`, `docs/`
+found the stale filenames only in this file's own Known-Issues/Current-Task text.
+
+```text
+removed: ocr.worker-v1.js
+removed: ocr.worker-original.js
+removed: index.html.bak.phase7
+removed: verify-task-02.js
+removed: New Text Document.txt            (root)
+removed: docs/New Text Document.txt
+removed: tests/New Text Document.txt
+removed: .github/workflows/New Text Document.txt
+```
+
+Kept on purpose:
+
+- `archive/` — git-ignored local scratch (retired OCR tests, one-off verifiers). Not served, not
+  built, not tested.
+- `Podcast-1-Turn_Business_Cards_Into_Instant_Deals.m4a`, `Vyapar Partner Suite User Guide.pdf`,
+  `Icon-ClientHub-v1.1.png`, `import_vyapar_leads.csv` — content assets, not stale code.
+- `.github/workflows/deploy.yml` — live GitHub Pages deployment. Its existence corrected a Task 10.2
+  overstatement; README and DESIGN now describe the Pages deployment and its `no-store` limitation.
+
+Follow-up: `archive/` still contains a `New Text Document.txt`; it is untracked and git-ignored, so
+it was left alone (deleting local scratch is the user's call).
 
 ---
 

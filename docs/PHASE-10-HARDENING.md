@@ -1,7 +1,6 @@
 # PHASE 10 — HARDENING
 
-**Status:** In progress. Task 10.1 delivered; 10.2 (this documentation pass) delivered; 10.3+
-outstanding.
+**Status:** In progress. Tasks 10.0–10.3 delivered; 10.4 needs a decision; 10.5 outstanding.
 **Reconstruction note:** this file was a 0-byte placeholder. It was written on 2026-12-02 from the
 implemented code, the specs and `docs/CLIENTHUB-PROJECT-CONTEXT.md`.
 
@@ -50,10 +49,22 @@ dispatch, real model load, end-to-end scan through the file input).
   delivered scope were renamed (05 review workflow, 07 WhatsApp outreach, 08 voice capture,
   09 mobile PWA) and the double extension on Phase 04 was fixed.
 
+## Task 10.3 — Repository hygiene (delivered 2026-12-02)
+
+Deleted after a repo-wide reference check:
+
+```text
+ocr.worker-v1.js, ocr.worker-original.js, index.html.bak.phase7, verify-task-02.js,
+New Text Document.txt (root, docs/, tests/, .github/workflows/)
+```
+
+Kept deliberately: the git-ignored `archive/` scratch area, content assets (podcast `.m4a`, user-guide
+PDF, icon PNG, `import_vyapar_leads.csv`), and the live `.github/workflows/deploy.yml` Pages
+deployment. No behaviour change; gate 44/44.
+
 ## Remaining
 
 | Task | Scope |
 | :--- | :--- |
-| 10.3 | Repository hygiene: `ocr.worker-v1.js`, `ocr.worker-original.js`, `index.html.bak.phase7`, `verify-task-02.js`, `New Text Document.txt` |
 | 10.4 | Recognition model size / offline-cache strategy (111 MB) — needs a product decision first |
 | 10.5 | OCR accuracy breadth: photographed cards, rotation/skew, non-Latin scripts |

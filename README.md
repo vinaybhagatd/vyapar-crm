@@ -37,7 +37,19 @@ Any static host works, but it must:
 
 - serve `.mjs` as JavaScript and `.wasm` as `application/wasm` (otherwise ONNX Runtime silently
   falls back and OCR produces no text);
-- serve `/sw.js` with `no-store` (see `netlify.toml`) so service-worker updates are picked up.
+- ideally serve `/sw.js` with `no-store` (see `netlify.toml`) so service-worker updates are picked
+  up immediately.
+
+## Deployment
+
+- **GitHub Pages:** `.github/workflows/deploy.yml` publishes the repository root on every push to
+  `main` (Pages action). Pages serves `.mjs` correctly but ignores custom headers, so `/sw.js`
+  relies on the worker's `skipWaiting()` + `clients.claim()` rather than `no-store`.
+- **Netlify / any static host:** deploy the repository root; `netlify.toml` adds the `no-store`
+  header for `/sw.js`.
+
+The app expects to be served from the **origin root** (`/vendor/…`, `/index.html` in the manifest,
+`scope: /`), so subpath hosting needs rewrites.
 
 ## Tests
 
