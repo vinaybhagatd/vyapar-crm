@@ -83,7 +83,9 @@ function sendStatus(status, message = '', extra = {}) {
 // (~111 MB), so session creation is given a generous budget instead of the old
 // 2 s limit that guaranteed a timeout and silently disabled inference.
 const DET_MODEL_PATH = './models/det_ppocr_v4.onnx';
-const REC_MODEL_PATH = './models/rec_ppocr_v4.onnx';
+// INT8 QDQ build of the shipped PP-OCRv4 recogniser (111.6 MB -> 37.6 MB).
+// Same 6,625-class output and bit-identical argmax; see scripts/quantize-recognition-model.py.
+const REC_MODEL_PATH = './models/rec_ppocr_v4_int8.onnx';
 const DET_INIT_TIMEOUT_MS = 30000;
 const REC_INIT_TIMEOUT_MS = 120000;
 

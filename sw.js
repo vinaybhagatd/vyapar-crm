@@ -1,5 +1,5 @@
 // sw.js - Resilient Offline-First Service Worker
-const CACHE_NAME = 'clienthub-v10-cache';
+const CACHE_NAME = 'clienthub-v11-cache';
 const CORE_ASSETS = [
     "./",
     "./index.html",
@@ -30,7 +30,7 @@ const HEAVY_ASSETS = [
     "./vendor/ort/ort-wasm-simd-threaded.jspi.wasm",
     "./vendor/ort/ort-wasm-simd-threaded.wasm",
     "./models/det_ppocr_v4.onnx",
-    "./models/rec_ppocr_v4.onnx"
+    "./models/rec_ppocr_v4_int8.onnx"
 ];
 
 self.addEventListener('install', (event) => {

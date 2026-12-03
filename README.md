@@ -72,9 +72,9 @@ links and queue, voice capture, mobile layout, and the model-wiring/end-to-end s
 | `crm-lead-*.js` | Schema, IndexedDB store, dedup, export, import |
 | `crm-whatsapp-*.js` | `wa.me` links, templates, outreach queue |
 | `voice-capture.js` | Speech-to-text lead capture (ES module) |
-| `models/` | `det_ppocr_v4.onnx` (≈4.7 MB), `rec_ppocr_v4.onnx` (≈111 MB) |
+| `models/` | `det_ppocr_v4.onnx` (≈4.7 MB), `rec_ppocr_v4_int8.onnx` (≈37.6 MB, quantised), float `rec_ppocr_v4.onnx` source (111.6 MB, not fetched) |
 | `vendor/ort/` | ONNX Runtime Web + WASM binaries |
-| `sw.js` | Offline cache (`clienthub-v10-cache`) |
+| `sw.js` | Offline cache (`clienthub-v11-cache`) |
 
 Design details: [`DESIGN.md`](DESIGN.md). Current state and known issues:
 [`docs/CLIENTHUB-PROJECT-CONTEXT.md`](docs/CLIENTHUB-PROJECT-CONTEXT.md).

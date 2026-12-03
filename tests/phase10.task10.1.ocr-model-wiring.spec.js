@@ -72,9 +72,23 @@ test.describe('Phase 10.1 - OCR Model Wiring & Live Worker Dispatch', () => {
         expect(dict[0]).toBe('blank');
         expect(dict[dict.length - 1]).toBe(' ');
 
+        // Task 10.4 ships the INT8 QDQ build (37.6 MB) instead of the 111.6 MB
+        // float model. The quantised model keeps the same 6625-class output.
+        const int8Path = path.join(PROJECT_ROOT, 'models/rec_ppocr_v4_int8.onnx');
+        const floatPath = path.join(PROJECT_ROOT, 'models/rec_ppocr_v4.onnx');
+        expect(fs.existsSync(int8Path)).toBe(true);
+
+        const int8Bytes = fs.statSync(int8Path).size;
+        expect(int8Bytes).toBeGreaterThan(1024 * 1024);
+        expect(int8Bytes).toBeLessThan(50 * 1024 * 1024);
+        if (fs.existsSync(floatPath)) {
+            expect(int8Bytes).toBeLessThan(fs.statSync(floatPath).size);
+        }
+
         const workerCode = fs.readFileSync(path.join(PROJECT_ROOT, 'ocr.worker.js'), 'utf8');
         expect(workerCode).toContain('./models/det_ppocr_v4.onnx');
-        expect(workerCode).toContain('./models/rec_ppocr_v4.onnx');
+        expect(workerCode).toContain('./models/rec_ppocr_v4_int8.onnx');
+        expect(workerCode).not.toMatch(/REC_MODEL_PATH\s*=\s*'\.\/models\/rec_ppocr_v4\.onnx'/);
         expect(workerCode).not.toContain('vendor/ort/ch_PP-OCRv4');
     });
 

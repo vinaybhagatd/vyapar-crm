@@ -31,12 +31,12 @@ and manages customer leads without cloud connectivity or paid OCR APIs.
 | Layer | Technology / Library | Purpose & Rationale |
 | :--- | :--- | :--- |
 | **Frontend UI & Reactivity** | **Alpine.js 3** (`./vendor/alpine.min.js`) + prebuilt Tailwind (`./vendor/tailwind.css`) | Zero-build-step reactive state and mobile-first UI. Both are vendored locally — no CDN at runtime. |
-| **OCR Models** | **PaddleOCR (PP-OCRv4)** exported to ONNX | `./models/det_ppocr_v4.onnx` (≈4.7 MB) and `./models/rec_ppocr_v4.onnx` (≈111 MB). |
+| **OCR Models** | **PaddleOCR (PP-OCRv4)** exported to ONNX | `./models/det_ppocr_v4.onnx` (≈4.7 MB) and the INT8 QDQ build `./models/rec_ppocr_v4_int8.onnx` (≈37.6 MB, from the 111.6 MB float model). |
 | **Inference Engine** | **ONNX Runtime Web** (`./vendor/ort/ort.min.js`) | Executes the graphs in-browser via WASM. `numThreads = 1`, `executionProviders: ['wasm']`. |
 | **Concurrency** | **Classic Web Worker** (`ocr.worker.js`) | Keeps tensor math and session execution off the main thread. |
 | **Character Set** | `ocr-character-dict.js` | 6,625 classes: `blank` (0) + 6,623 `ppocr_keys_v1` entries + space (last). |
 | **Local Storage** | **IndexedDB** `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | Persists CRM records offline. `localStorage` holds only `clienthub_last_backup_at`. |
-| **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v10-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
+| **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v11-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
 | **Hosting** | Static files at the origin root; `npx serve .` locally; `.github/workflows/deploy.yml` publishes to GitHub Pages on push to `main`; `netlify.toml` adds `no-store` for `/sw.js` | UI assets are referenced root-absolute (`/vendor/…`, `/sw.js`), while the worker resolves its own assets relative to its URL. Serve from the origin root (or configure rewrites). GitHub Pages ignores custom headers, so SW updates rely on `skipWaiting()` + `clients.claim()`. |
 
 ---
@@ -65,7 +65,7 @@ and manages customer leads without cloud connectivity or paid OCR APIs.
 │  [6. Crop + rec preprocessing] → height from metadata (32), NHWC→CHW │
 │             │                                                        │
 │             ▼                                                        │
-│  [7. rec_ppocr_v4.onnx] → [1, T, 6625] logits                        │
+│  [7. rec_ppocr_v4_int8.onnx] → [1, T, 6625] logits                   │
 │             │                                                        │
 │             ▼                                                        │
 │  [8. CTC greedy decode] → argmax → drop blank → collapse → dictionary│
@@ -115,7 +115,7 @@ both the flat and wrapped shapes are accepted.
     keeps a 63-entry ASCII dictionary as a last-resort fallback so unit specs that source-eval the
     worker still run.
   - Creates both sessions with `{ executionProviders: ['wasm'] }`:
-    `./models/det_ppocr_v4.onnx` under a **30 s** budget and `./models/rec_ppocr_v4.onnx` under a
+    `./models/det_ppocr_v4.onnx` under a **30 s** budget and `./models/rec_ppocr_v4_int8.onnx` under a
     **120 s** budget.
   - Any failure is caught and reported as `READY` with
     `Initialized in offline fallback mode`, so the UI stays usable; the success message is
@@ -202,7 +202,7 @@ CSV (formula-injection escaped) and JSON.
 ├── AGENTS.md                  # Agent entry point
 ├── index.html                 # Alpine.js UI, capture controls, review summary, CRM panel
 ├── manifest.json              # PWA metadata and icons
-├── sw.js                      # Service worker (clienthub-v10-cache)
+├── sw.js                      # Service worker (clienthub-v11-cache)
 ├── ocr.worker.js              # ONNX inference, DB post-processing, CTC decoder, extraction
 ├── ocr-character-dict.js      # 6,625-class PP-OCRv4 dictionary
 ├── ocr-review-workflow.js     # Review tiers and thresholds
@@ -216,7 +216,8 @@ CSV (formula-injection escaped) and JSON.
 ├── voice-capture.js           # Speech-to-text lead capture (ES module)
 ├── models/
 │   ├── det_ppocr_v4.onnx      # PP-OCRv4 text detection (~4.7 MB)
-│   └── rec_ppocr_v4.onnx      # PP-OCRv4 text recognition (~111 MB)
+│   ├── rec_ppocr_v4_int8.onnx # PP-OCRv4 recognition, INT8 QDQ (~37.6 MB)
+│   └── rec_ppocr_v4.onnx      # float source for the quantised build (~111.6 MB, not fetched at runtime)
 └── vendor/
     ├── alpine.min.js
     ├── tailwind.css
@@ -227,7 +228,7 @@ CSV (formula-injection escaped) and JSON.
 
 - **Install:** `CORE_ASSETS` (shell, CRM modules, worker, dictionary, ORT JS, ORT `.mjs` glue) are
   cached with `addAll` — a failure aborts install. `HEAVY_ASSETS` (WASM binaries and both `.onnx`
-  models) are cached best-effort with `Promise.allSettled`, so a slow 111 MB download never blocks
+  models) are cached best-effort with `Promise.allSettled`, so a slow model download never blocks
   install and is retried on the next fetch.
 - **Fetch:** cache-first with background revalidation — a cached response is returned immediately
   while a successful 200 response refreshes the entry; on network failure the cached copy is served.
@@ -235,6 +236,8 @@ CSV (formula-injection escaped) and JSON.
 - **Activation:** `skipWaiting()` + `clients.claim()`; every cache other than the current
   `CACHE_NAME` is deleted. **Any change to a precached file requires a `CACHE_NAME` bump**, otherwise
   returning users keep stale assets.
+- **Model choice:** only `models/rec_ppocr_v4_int8.onnx` is precached; the 111.6 MB float source stays
+  in the repository for provenance but is never requested by the client.
 
 ---
 
@@ -245,8 +248,9 @@ CSV (formula-injection escaped) and JSON.
   `SharedArrayBuffer`), which `npx serve` and Netlify do not provide by default.
 - **No build step, no CDN:** vanilla JS + vendored Alpine/Tailwind/ORT; files run directly from
   `npx serve .`.
-- **Model weight:** the 111 MB recognition graph dominates both download and WASM memory; it is
-  precached best-effort only.
+- **Model weight:** the INT8 recognition graph (~37.6 MB) dominates download and WASM memory and is
+  precached best-effort only. It is the quantised build of the 111.6 MB float model; see
+  `scripts/quantize-recognition-model.py`.
 - **MIME correctness:** hosts must serve `.mjs` as JavaScript and `.wasm` as `application/wasm`;
   otherwise ORT cannot import its WASM glue and the worker silently degrades to fallback mode.
 - **Graceful degradation:** missing models, empty detections or unsupported images never crash the
