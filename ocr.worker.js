@@ -84,7 +84,8 @@ function sendStatus(status, message = '', extra = {}) {
 // 2 s limit that guaranteed a timeout and silently disabled inference.
 const DET_MODEL_PATH = './models/det_ppocr_v4.onnx';
 // INT8 QDQ build of the shipped PP-OCRv4 recogniser (111.6 MB -> 37.6 MB).
-// Same 6,625-class output and bit-identical argmax; see scripts/quantize-recognition-model.py.
+// Same 6,625-class output; decoded text matches the float model on realistic
+// crops. Rebuild/verify with scripts/quantize-recognition-model.py.
 const REC_MODEL_PATH = './models/rec_ppocr_v4_int8.onnx';
 const DET_INIT_TIMEOUT_MS = 30000;
 const REC_INIT_TIMEOUT_MS = 120000;
@@ -389,9 +390,9 @@ function cropTextRegion(imageData, box) {
     return { width: cropWidth, height: cropHeight, data: croppedData };
 }
 
-// Recognition input geometry is read from the loaded session: rec_ppocr_v4.onnx
-// declares [batch, 3, 32, width] with a dynamic width, so a hard-coded 48 px
-// height (the PP-OCRv4 server default) fails at inference time.
+// Recognition input geometry is read from the loaded session: the PP-OCRv4
+// recogniser declares [batch, 3, 32, width] with a dynamic width, so a hard-coded
+// 48 px height (the PP-OCRv4 server default) fails at inference time.
 const REC_FALLBACK_HEIGHT = 32;
 const REC_DEFAULT_WIDTH = 320;
 const REC_MIN_WIDTH = 32;

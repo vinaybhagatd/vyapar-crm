@@ -47,11 +47,11 @@ something that actually happened in this repository. Do not record speculation.
   `no available backend found ... Failed to fetch dynamically imported module` and the worker falls
   back. Include `.mjs → text/javascript` (and `.onnx → application/octet-stream`) in spec servers.
 - **Send `Content-Length` for large model responses.** A bare `fs.createReadStream(...).pipe(res)`
-  makes the 111 MB ONNX fetch hang until the init budget expires, which again surfaces as fallback
-  mode. `res.writeHead(200, { 'Content-Length': stat.size })` fixes it.
-- **Model-loading tests need long timeouts.** A 111 MB ONNX session takes ~5 s locally; use
-  `test.setTimeout(180000)` and `waitForFunction` timeouts in the same range rather than the
-  default 30 s.
+  makes a multi-megabyte ONNX fetch hang until the init budget expires, which again surfaces as
+  fallback mode. `res.writeHead(200, { 'Content-Length': stat.size })` fixes it.
+- **Model-loading tests need long timeouts.** A 111 MB ONNX session takes ~5 s locally (the 37.6 MB
+  INT8 build ~2.7 s); use `test.setTimeout(180000)` and `waitForFunction` timeouts in the same range
+  rather than the default 30 s.
 - **Evidence discipline.** `test-results/.last-run.json` is current; `test-logs/*.log` may be stale.
 
 ---
@@ -99,11 +99,12 @@ something that actually happened in this repository. Do not record speculation.
   It is not a model probability — never present it as one.
 - **Normalization precedes validation.** `normalizeLead` collapses whitespace and lowercases email
   before `buildLeadValidationResult` runs, so validators see stable input.
-- **Model weight dominates offline cost.** 111 MB recognition ONNX versus 4.7 MB detection. Any
-  offline-cache strategy must be judged against the recognition file, not the detection file.
-- **Model load costs ~5 s on localhost.** INIT is intentionally blocking; the UI shows `LOADING`
-  during that window. Do not shorten the timeout back to seconds — session creation for a 111 MB
-  graph legitimately takes longer.
+- **Model weight dominates offline cost.** The recognition graph dwarfs detection: 111.6 MB float
+  versus 4.7 MB, reduced to 37.6 MB with INT8 QDQ (Task 10.4). Any offline-cache strategy must be
+  judged against the recognition file, not the detection file.
+- **Model load costs ~2.7 s on localhost (INT8) / ~5 s (float).** INIT is intentionally blocking; the
+  UI shows `LOADING` during that window. Do not shorten the timeout back to seconds — session
+  creation for the recognition graph legitimately takes longer.
 
 ---
 
@@ -144,7 +145,7 @@ something that actually happened in this repository. Do not record speculation.
 - **Model path drift.** The worker was pointed at `./vendor/ort/ch_PP-OCRv4_*_infer.onnx` while the
   actual files stayed in `./models/` under different names. Nothing failed loudly; the app simply
   fell back. Symptom: OCR status reaches `READY` but no text is ever produced.
-  **FIXED** — paths now `./models/det_ppocr_v4.onnx` and `./models/rec_ppocr_v4.onnx`, with
+  **FIXED** — paths now `./models/det_ppocr_v4.onnx` and `./models/rec_ppocr_v4_int8.onnx`, with
   30 s / 120 s init budgets.
 - **Worker/UI contract drift.** Worker emits `{ status }`; the UI switches on `{ type }`. Symptom:
   status badge stays at `LOADING`/`RUNNING` and results never render live, while the
@@ -157,14 +158,28 @@ something that actually happened in this repository. Do not record speculation.
   (`index.html:1232-1281`, `1292-1341`), so `toggleVoiceCapture` was wrapped twice. Adding a third
   copy is never the fix — edit in place. **FIXED** — single wrapper in the module script, single
   4,500 ms silence constant.
-- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v10-cache'` and
+- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v11-cache'` and
   `skipWaiting` + `clients.claim`. Any change to a precached asset without a `CACHE_NAME` bump
   leaves returning users on stale files, which looks like "my fix didn't apply".
-- **`HEAVY_ASSETS` caching is best-effort** (`Promise.allSettled`). A failed 111 MB model download
+- **`HEAVY_ASSETS` caching is best-effort** (`Promise.allSettled`). A failed model download
   does not abort install — by design, but it also does not retry until the next `fetch`.
 - **Deployment MIME drift.** A host that serves `.mjs` as `application/octet-stream` disables the
   ORT WASM backend. Symptom is identical to a missing model: `READY` plus fallback message, and the
   only clue is the worker console line `Failed to fetch dynamically imported module: ...jsep.mjs`.
+- **Quantising a Paddle2ONNX model is not one call.** `quantize_static` sees no weights because they
+  are `Constant` nodes (lift them to initializers first); its per-channel `DequantizeLinear` output
+  needs opset 13 while the model is opset 11 (upgrade, and rewrite attribute-form `Squeeze` to an
+  axes input); and it writes `value_info` with the calibration width, which makes ORT log
+  `Expected shape from model of {1,80,6625}` on every inference at another width (delete
+  `graph.value_info`; shapes are re-inferred at load). All three are handled in
+  `scripts/quantize-recognition-model.py`.
+- **Judge quantisation by decoded text, not per-timestep argmax.** INT8 weights move a few
+  timesteps' argmax, but CTC collapses blank/label flips, so realistic renderings decode to the
+  identical string. A strict "argmax must match 100 %" test fails on some crops while the product
+  output is unchanged; assert the decoded text, then confirm with the browser end-to-end spec.
+- **Build-time tooling is not a runtime dependency.** `scripts/quantize-recognition-model.py` needs
+  `onnx`/`onnxruntime`/`Pillow` only to regenerate the asset. Committing both the script and the
+  float source keeps the 37.6 MB binary reproducible instead of unexplainable.
 
 ---
 
@@ -172,7 +187,7 @@ something that actually happened in this repository. Do not record speculation.
 
 - One task at a time. Smallest safe change. Never batch roadmap items.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
-- Verify facts against the repository, not against prose. As of 2026-12-02 `DESIGN.md` (v1.1) and
+- Verify facts against the repository, not against prose. As of 2026-12-03 `DESIGN.md` (v1.2) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
   not a contract. Re-check any spec claim (path, size, shape, cache name) before relying on it.
 - When a placeholder document has to be filled after the fact, say so in the file. Reconstructed

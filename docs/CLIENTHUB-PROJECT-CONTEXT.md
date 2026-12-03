@@ -1,11 +1,11 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-02 (Task 10.3)
-**Repository HEAD:** `main` after the Task 10.3 hygiene commit — last code commit `72bde6c`
-(`fix(ocr): load shipped ONNX models and restore live inference`)
-**Working tree at last audit:** clean (44/44 Playwright green)
-**Resume point:** Tasks 10.1–10.3 shipped; next is a **decision** on Task 10.4 (recognition model
-size / offline strategy), then Task 10.5 (OCR accuracy breadth). See §Current Task.
+**Last updated:** 2026-12-03 (Task 10.4)
+**Repository HEAD:** `main` after the Task 10.4 INT8 recognition-model commit — previous code commit
+`72bde6c` (`fix(ocr): load shipped ONNX models and restore live inference`)
+**Working tree at last audit:** clean (48/48 Playwright green)
+**Resume point:** Tasks 10.1–10.4 shipped; next is **Task 10.5 — OCR accuracy breadth**
+(photographed cards, rotation/skew, non-Latin scripts). See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
 > "Current Task", "Playwright Status" and "Known Issues" sections whenever they change.
@@ -15,16 +15,16 @@ size / offline strategy), then Task 10.5 (OCR accuracy breadth). See §Current T
 
 ## Resume Brief (read this first)
 
-State at session close, 2026-12-02:
+State at session close, 2026-12-03:
 
-- **Shipped:** `72bde6c fix(ocr): load shipped ONNX models and restore live inference` (code),
-  the Task 10.1 memory commit, and the Task 10.2 documentation pass. All on `main`.
-- **Gate:** `npx playwright test` → 44 passed / 0 failed, ~1.1 min. Tree clean.
+- **Shipped:** `72bde6c` (OCR wiring), the Task 10.2 docs pass, `a116b7b` (hygiene) and the Task 10.4
+  quantised-recognition-model change. All on `main`.
+- **Gate:** `npx playwright test` → 48 passed / 0 failed. Tree clean.
 - **Real inference is live.** `INIT` reports `READY — Models loaded and sessions created
-  successfully` in ~5 s (was `READY — Initialized in offline fallback mode` in ~2 s). The 111 MB
+  successfully` in ~2.7 s (was ~5.0 s on the float model; fallback mode is ~2 s). The 37.6 MB INT8
   recognition model loads over `npx serve .`; a synthetic business card returns
-  `Rahul Sharma / Sharma Retail & Logistics / +9198765 43210 / rahul@sharmatraders.in`
-  at 100 confidence with zero page errors.
+  `Rahul Sharma / Sharma Retail & Logistics / +919876543210 / rahul@sharmatraders.in`
+  at 100 confidence with zero console errors.
 - **Do not regress:** the 30 s / 120 s init budgets, model-derived recognition height (32 px),
   the 6,625-class dictionary, and `padRecognitionBox` are all load-bearing. Each was required to
   get correct text; removing any one returns garbled output.
@@ -32,12 +32,10 @@ State at session close, 2026-12-02:
   `npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js` for the end-to-end
   scan → lead path. It starts its own server on an ephemeral port and needs no manual setup.
   Scratch probes from this session lived in `%TEMP%\opencode\` and are disposable.
-- **Docs now match the code.** `DESIGN.md` (v1.1), `README.md` and every `docs/PHASE-*.md` describe
+- **Docs now match the code.** `DESIGN.md` (v1.2), `README.md` and every `docs/PHASE-*.md` describe
   what ships; the 0-byte placeholders are gone and four misleading phase filenames were renamed.
-- **Next action:** decide Task 10.4 (below), because it changes what "offline" means for a 111 MB
-  model. Option A — ship a quantised/mobile recognition model (~10–20 MB) and repoint the worker;
-  Option B — keep the current model but stop precaching it and load on first scan; Option C — leave
-  both as-is and accept the download. No code should be written until this is chosen.
+- **Next action:** Task 10.5 — OCR accuracy breadth (photographed cards, rotation/skew, non-Latin
+  scripts). Nothing is blocked.
 
 ---
 
@@ -79,7 +77,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v10-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js` |
+| Offline cache | `sw.js`, cache name `clienthub-v11-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -112,7 +110,7 @@ Public globals: `ClientHubLeadSchema`, `ClientHubLeadStore`, `ClientHubLeadDedup
 
 | Stage | Functions | Detail |
 | :--- | :--- | :--- |
-| Init | `handleInit`, `withInitTimeout` | Loads `./models/det_ppocr_v4.onnx` (30 s budget) then `./models/rec_ppocr_v4.onnx` (120 s); any failure is caught and reported as `READY` (fallback mode) |
+| Init | `handleInit`, `withInitTimeout` | Loads `./models/det_ppocr_v4.onnx` (30 s budget) then `./models/rec_ppocr_v4_int8.onnx` (120 s); any failure is caught and reported as `READY` (fallback mode) |
 | Det prep | `calculateTargetDimensions`, `preprocessImage` | 32-pixel multiples, longest side ≤ 960, ImageNet mean/std, NCHW `[1,3,H,W]` |
 | Det post | `postProcessDbOutput`, `padRecognitionBox` | binarize → connected components → score ≥ 0.5 → unclip 1.6 → scale to source → pad (DB predicts a shrunk kernel, so boxes are ~half glyph height; +50 % vertical, +4 % horizontal) |
 | Crop | `cropTextRegion` | Axis-aligned crop from quad bounds, bounds-clamped |
@@ -148,7 +146,7 @@ outreach queue with batch-open, bottom mobile nav, and `window.clienthubResetLea
 
 ## Current Phase
 
-**Phase 10 — Release hardening: IN PROGRESS (Tasks 10.1–10.3 complete; 10.4 needs a decision).**
+**Phase 10 — Release hardening: IN PROGRESS (Tasks 10.1–10.4 complete; 10.5 next).**
 
 Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-12-01).
 
@@ -156,9 +154,9 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | :--- | :--- | :--- |
 | 10.1 | OCR model wiring, dictionary, geometry, capture UI, live dispatch | **Complete — `72bde6c`, guarded by `tests/phase10.task10.1.ocr-model-wiring.spec.js`** |
 | 10.2 | Documentation reality refresh (`DESIGN.md`, `README.md`, phase docs) | **Complete — `67de306`, docs only** |
-| 10.3 | Repository hygiene (superseded workers, `.bak`, empty text files) | **Complete — no behaviour change** |
-| 10.4 | Recognition model size / offline-cache strategy (111 MB) | **Blocked — needs a product decision** |
-| 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | Not started |
+| 10.3 | Repository hygiene (superseded workers, `.bak`, empty text files) | **Complete — `a116b7b`, no behaviour change** |
+| 10.4 | Recognition model size / offline-cache strategy | **Complete — INT8 QDQ model, 111.6 MB → 37.6 MB, text-identical** |
+| 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | **Next — not started** |
 
 Phase 5 detail, for reference:
 
@@ -213,25 +211,36 @@ Deliberately **kept**:
   a 10.2 inaccuracy: README/DESIGN now state that Pages deployment exists rather than claiming it
   was removed.
 
-**Next task — 10.4: recognition model size / offline cache strategy (decision required).**
+**Task 10.4 — quantised recognition model — COMPLETE (Option A).**
 
-| Option | Effect | Cost |
+| Option | Effect | Outcome |
 | :--- | :--- | :--- |
-| **A. Quantised / mobile recognition model** | ≈10–20 MB instead of 111 MB; keeps full offline-first behaviour | Source or convert a model; re-validate the 6,625-class dictionary, 32 px geometry and accuracy probe |
-| **B. Stop precaching the recogniser; load on first scan** | Fast install; OCR requires one online scan per device | Weakens "works offline immediately"; needs honest UI copy and a progress state |
-| **C. Leave as-is** | No work | Every user downloads/caches 111 MB |
+| **A. Quantised recognition model** | Smaller asset, keeps full offline-first behaviour | **Chosen and shipped** |
+| B. Stop precaching the recogniser; load on first scan | Fast install; OCR needs one online scan per device | Rejected — breaks offline-first |
+| C. Leave as-is | No work | Rejected — 111 MB on every device |
 
-Do not implement until one is chosen: the option changes worker init, `sw.js` `HEAVY_ASSETS`, the
-`.mjs`/model MIME story and possibly the dictionary. Option A is the correct long-term fix; Option B
-is a stopgap, not a substitute.
+Implementation:
 
-After 10.4: **10.5 — OCR accuracy breadth** (photographed cards, rotation/skew, non-Latin scripts).
+- `scripts/quantize-recognition-model.py` (build-time only; needs `onnx`, `onnxruntime`, `numpy`,
+  `Pillow`). Lifts the model's `Constant` weights into initializers, calibrates at `1×3×32×320`,
+  QDQ-quantises `Conv`/`MatMul`/`Gemm` (per-channel INT8 weights, QUInt8 activations), upgrades to
+  opset 13 for per-channel `DequantizeLinear`, restores dynamic batch/width, and strips the
+  calibration `value_info` that otherwise logs a stale-shape warning per inference.
+- `models/rec_ppocr_v4_int8.onnx` — 37.6 MB (from 111.6 MB). The float source stays in the repository
+  for provenance and parity checks but is never fetched by the client.
+- `ocr.worker.js` `REC_MODEL_PATH` → `./models/rec_ppocr_v4_int8.onnx`; `sw.js` `HEAVY_ASSETS` and
+  `CACHE_NAME` (`clienthub-v11-cache`) updated.
+- Verified: `--verify` shows identical decoded text on 8/8 realistic lines (mean per-timestep argmax
+  agreement 0.988); the browser end-to-end spec still asserts exact name/company/phone/email and
+  confidence 100. Measured warm: `INIT` ~2.7 s, `RUN_OCR` ~3.6 s, zero console errors.
+
+**Next task — 10.5: OCR accuracy breadth** (photographed cards, rotation/skew, non-Latin scripts).
 
 ---
 
 ## Playwright Status
 
-**GREEN — 44 passed / 0 failed (1.1–1.4 min, 2 workers), 2026-12-02, on the current `main`.**
+**GREEN — 48 passed / 0 failed, 2026-12-03, on the current `main`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -243,13 +252,14 @@ npm run test:worker                                  # 5.2.5 + 5.2.6 + 5.2.7
 Config (`playwright.config.js`): `webServer: npx serve .` on port 3000,
 `reuseExistingServer: true`, no `projects` block → default Chromium.
 
-Suite runtime rose from 49 s to ~70 s because the model-wiring spec now loads the real
-ONNX sessions; every other spec still exercises the fallback path.
+Suite runtime is ~1.7 min with the real model-wiring spec loading live ONNX sessions; every other
+spec still exercises the fallback path. The count includes the Phase 5.2.8 no-storage specs added by
+`e9eecfd`.
 
 > If a hand-rolled spec server is added, it **must** map `.mjs → text/javascript` and
 > `.onnx → application/octet-stream` and send `Content-Length`. Without the `.mjs` type, ORT
-> cannot import its WASM glue and silently falls back; without `Content-Length`, the 111 MB
-> model fetch stalls. Both failure modes were hit and fixed while writing the 10.1 spec.
+> cannot import its WASM glue and silently falls back; without `Content-Length`, the model fetch
+> stalls. Both failure modes were hit and fixed while writing the 10.1 spec.
 
 | Spec | Coverage |
 | :--- | :--- |
@@ -299,23 +309,28 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 
 ### Open
 
-1. **[High] Recognition model is 111 MB.** Dominant offline-cache and mobile-memory cost; a mobile
-   quantised model would cut this by roughly an order of magnitude. Task 10.4 decision.
-2. **[Deployment] `.mjs` must be served as JavaScript.** ORT dynamically imports
+1. **[Deployment] `.mjs` must be served as JavaScript.** ORT dynamically imports
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-3. **[Infra] Service-worker caching.** `clienthub-v10-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v11-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
-4. **[Low] Root-absolute paths.** `manifest.json` uses `start_url: "/index.html"` and `scope: "/"`,
+3. **[Low] Root-absolute paths.** `manifest.json` uses `start_url: "/index.html"` and `scope: "/"`,
    and `index.html` loads `/vendor/…`; the app must be served from the origin root. Subpath hosting
    would need rewrites or relative paths.
-5. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
+4. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
    functional placeholders, not designed artwork.
-6. **[Low] OCR spacing edge case.** Country-code + number can lose a space
+5. **[Low] OCR spacing edge case.** Country-code + number can lose a space
    (`+91 98765 43210` → `+9198765 43210`). Digit-only validation absorbs it, so autofill and
    confidence are unaffected; documented rather than fixed to avoid destabilising recognition.
+
+### Resolved — 2026-12-03 (Task 10.4, quantised recognition model)
+
+- **111.6 MB recognition model** — replaced at runtime by the INT8 QDQ build
+  `models/rec_ppocr_v4_int8.onnx` (37.6 MB). Decoded text is identical to float on realistic
+  renderings; `INIT` dropped to ~2.7 s and `RUN_OCR` to ~3.6 s. Root cause of the old cost was the
+  float graph; the remaining ~12.8 MB is LSTM gate weights outside Conv/MatMul quantisation.
 
 ### Resolved — 2026-12-02 (Task 10.3, hygiene)
 
@@ -440,6 +455,44 @@ Kept on purpose:
 Follow-up: `archive/` still contains a `New Text Document.txt`; it is untracked and git-ignored, so
 it was left alone (deleting local scratch is the user's call).
 
+### 2026-12-03 — Task 10.4: INT8 recognition model
+
+Decision: Option A (quantise) over B (load on first scan) and C (accept 111 MB), to keep the
+offline-first promise intact.
+
+| File | Change |
+| :--- | :--- |
+| `scripts/quantize-recognition-model.py` | New build tool: lift `Constant` weights → initializers, calibrate `1×3×32×320`, QDQ INT8 (`Conv`/`MatMul`/`Gemm`), upgrade to opset 13 for per-channel `DequantizeLinear`, restore dynamic dims, strip calibration `value_info`, optional `--verify` |
+| `models/rec_ppocr_v4_int8.onnx` | New asset, 37.6 MB (was 111.6 MB) |
+| `ocr.worker.js` | `REC_MODEL_PATH` → `./models/rec_ppocr_v4_int8.onnx` |
+| `sw.js` | `HEAVY_ASSETS` → int8 model; `CACHE_NAME` → `clienthub-v11-cache` |
+| `tests/phase10.task10.1.ocr-model-wiring.spec.js` | Asserts the int8 path exists, is < 50 MB and smaller than the float source, and that the worker does not point at the float model |
+
+Build notes worth keeping:
+
+1. The shipped model stores weights as `Constant` nodes, so `quantize_static` sees no initializers
+   until they are lifted.
+2. ORT's QDQ output uses per-channel `DequantizeLinear`, which is only valid at opset ≥ 13; the model
+   is opset 11 and has one attribute-form `Squeeze` that must be rewritten to an axes input.
+3. The quantiser writes `value_info` with the calibration width (320 → 4× downsampled 80). That makes
+   ORT log `Expected shape from model of {1,80,6625}` on every inference at any other width. Deleting
+   `graph.value_info` fixes it; shapes are re-inferred at load.
+4. Calibration is deterministic (seeded RNG), so the asset is reproducible: re-running the script
+   produced an identical file before and after the `value_info` change.
+
+Measured (Chromium, `npx serve .`, warm):
+
+| Step | Float model | INT8 model |
+| :--- | :--- | :--- |
+| `INIT` → `READY` | ~5.0–5.5 s | ~2.7 s |
+| `RUN_OCR`, 900 × 320 card | ~7–10 s | ~3.6 s |
+| Console errors | none | none |
+| Lead | name/company/phone/email, confidence 100 | identical |
+
+Parity (Python ORT, CPU): identical decoded text on 8/8 realistic Arial lines; mean per-timestep
+argmax agreement 0.988 (differences are blank/label flips that CTC collapses). The browser end-to-end
+spec remains the authoritative check and passes with exact field values.
+
 ---
 
 ## Release Checklist
@@ -449,11 +502,13 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 44/44 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test` → expect 48/48 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v10-cache`).
+      (currently `clienthub-v11-cache`).
 - [ ] If `ocr.worker.js` model wiring changed → run the model-wiring spec and state explicitly
       whether the run used real inference or fallback mode.
+- [ ] If a model asset changed → re-run `python scripts/quantize-recognition-model.py --verify` and
+      confirm decoded text still matches the float source.
 - [ ] If `ocr-character-dict.js` is regenerated → confirm 6,625 classes, `blank` at 0, space last,
       and that it matches the recognition model's output width.
 - [ ] If documentation changed → confirm `DESIGN.md`, `README.md` and `docs/PHASE-*.md` still match

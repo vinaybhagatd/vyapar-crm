@@ -16,15 +16,15 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-02, Task 10.3)
+## Where we left off (2026-12-03, Task 10.4)
 
-- Last code commit: `72bde6c` (Task 10.1 — OCR model wiring). Docs/hygiene followed in 10.2 and 10.3
-  (`DESIGN.md` v1.1, `README.md`, all `docs/PHASE-*.md`, stale files removed).
-- Working tree: clean. Gate: `npx playwright test` → 44 passed / 0 failed (~1.1–1.4 min).
-- Real inference is live: `INIT` reports `READY — Models loaded and sessions created successfully`.
-- Next task requires a **decision**, not code: **10.4 — recognition model size / offline strategy**
-  for the 111 MB `rec_ppocr_v4.onnx`. Options: (A) quantised/mobile model, (B) load on first scan
-  instead of precaching, (C) accept the 111 MB download. Do not implement before choosing.
-- After 10.4: **10.5 — OCR accuracy breadth** (photographed cards, rotation/skew, non-Latin).
+- Last code commit: `72bde6c` (Task 10.1 — OCR model wiring). Docs/hygiene followed in 10.2 and 10.3;
+  Task 10.4 replaced the runtime recogniser with the INT8 QDQ build (`DESIGN.md` v1.2).
+- Working tree: clean. Gate: `npx playwright test` → 48 passed / 0 failed.
+- Real inference is live: `INIT` reports `READY — Models loaded and sessions created successfully`
+  in ~2.7 s; `RUN_OCR` on the 900 × 320 probe card takes ~3.6 s.
+- Next task: **10.5 — OCR accuracy breadth** (photographed cards, rotation/skew, non-Latin scripts).
+- Do not re-enable the 111.6 MB float recogniser: `models/rec_ppocr_v4.onnx` is the provenance and
+  parity reference only. Runtime uses `models/rec_ppocr_v4_int8.onnx`.
 
-If the task above is still `[PASTE TASK]`, ask which 10.4 option to take before writing code.
+If the task above is still `[PASTE TASK]`, treat Task 10.5 as the current task.

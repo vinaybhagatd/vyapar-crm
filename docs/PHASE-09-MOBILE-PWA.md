@@ -29,11 +29,11 @@ Both icons are present and declared `any maskable`.
 
 ### Offline cache (`sw.js`)
 
-- Cache name `clienthub-v10-cache`.
+- Cache name `clienthub-v11-cache`.
 - `CORE_ASSETS` (shell, Tailwind/Alpine, ORT JS and `.mjs` glue, worker, dictionary, CRM modules,
   voice module) are cached with `addAll` — failure aborts install.
 - `HEAVY_ASSETS` (WASM binaries and both `.onnx` models) use `add(asset).catch(...)` inside
-  `Promise.allSettled`, so a slow 111 MB model never blocks install.
+  `Promise.allSettled`, so a slow model download never blocks install.
 - `install` calls `skipWaiting()`; `activate` deletes older caches and calls `clients.claim()`.
 - `fetch` is cache-first with background revalidation; `/sw.js` itself bypasses the cache.
 - `netlify.toml` sends `Cache-Control: no-cache, no-store, must-revalidate` for `/sw.js`.

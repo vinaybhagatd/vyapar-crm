@@ -86,7 +86,8 @@ There is no server component. Card images, OCR output and CRM records stay in th
 
 ## Known limitations
 
-- The 111 MB recognition model dominates the first load and offline cache; it is cached best-effort.
+- The quantised recognition model is ~37.6 MB and still dominates the first load and offline cache; it
+  is cached best-effort.
 - Recognition is tuned for Latin-script business cards; heavily rotated, low-light or dense
   multi-column layouts may need manual correction.
 - Confidence is deterministic (25 points per valid field), not a model probability.

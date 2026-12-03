@@ -152,7 +152,7 @@ Load Recognition Model.
 Model:
 
 ```text
-rec_ppocr_v4.onnx
+rec_ppocr_v4_int8.onnx   (INT8 QDQ build of rec_ppocr_v4.onnx, since Task 10.4)
 ```
 
 Create inference session.

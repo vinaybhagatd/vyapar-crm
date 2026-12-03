@@ -144,7 +144,8 @@ W = aspect-preserving width, rounded to a multiple of 8, clamped to 32–640
 
 > Corrected 2026-12-02: the shipped `rec_ppocr_v4.onnx` declares `[batch, 3, 32, dynamic width]`
 > and rejects any other height (`Got: 48 Expected: 32`). The original `48 × 320` requirement
-> belonged to a different PP-OCR export and was never valid for this model.
+> belonged to a different PP-OCR export and was never valid for this model. The same geometry holds
+> for its INT8 build (`rec_ppocr_v4_int8.onnx`, Task 10.4), which is what the worker loads.
 
 ### Acceptance Tests
 

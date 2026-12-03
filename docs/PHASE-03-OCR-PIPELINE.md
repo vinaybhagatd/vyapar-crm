@@ -14,7 +14,7 @@
   vendored locally; no CDN is used at runtime.
 - `ort.env.wasm.wasmPaths` points at `./vendor/ort/`, `ort.env.wasm.numThreads = 1`.
 - Sessions are created with `{ executionProviders: ['wasm'] }`:
-  `./models/det_ppocr_v4.onnx` (30 s budget) and `./models/rec_ppocr_v4.onnx` (120 s budget).
+  `./models/det_ppocr_v4.onnx` (30 s budget) and `./models/rec_ppocr_v4_int8.onnx` (120 s budget).
 - Failure is contained: the worker still reports `READY`, with the message
   `Initialized in offline fallback mode`. Success reports
   `Models loaded and sessions created successfully`.

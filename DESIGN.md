@@ -1,13 +1,14 @@
 # ClientHub PWA — Software Design Specification (SDS)
 
-**Version:** 1.1 (implemented MVP — reconciled with the code on 2026-12-02)
+**Version:** 1.2 (implemented MVP — INT8 recognition model, 2026-12-03)
 **Architecture:** Local-First Offline PWA with Client-Side Neural Inference (PP-OCRv4 + ONNX Runtime Web)
 **Target Agent Context:** ClientHubDevAgent (`docs/ClientHubDevAgent.md`)
 
-> v1.0 described the intended blueprint. This revision documents what actually runs. Where the two
-> differed (ORT loading, canvas cap, recognition geometry, dictionary size, cache name, CRM schema),
-> the code was treated as authoritative and the spec was corrected. Facts here are verifiable in the
-> repository and in `tests/phase10.task10.1.ocr-model-wiring.spec.js`.
+> v1.0 described the intended blueprint. v1.1 documented what actually runs. v1.2 records the INT8
+> recognition model (Task 10.4). Where spec and code differed (ORT loading, canvas cap, recognition
+> geometry, dictionary size, cache name, CRM schema), the code was treated as authoritative and the
+> spec was corrected. Facts here are verifiable in the repository and in
+> `tests/phase10.task10.1.ocr-model-wiring.spec.js`.
 
 ---
 
@@ -264,6 +265,7 @@ CSV (formula-injection escaped) and JSON.
 | Area | State | Evidence |
 | :--- | :--- | :--- |
 | Detection + recognition inference | Working with the shipped models | `READY — Models loaded and sessions created successfully` |
+| Quantised recognition model (37.6 MB) | Working, text-identical to float | `scripts/quantize-recognition-model.py --verify` |
 | Lead extraction, validation, confidence | Working | `tests/phase5.task5.2.5/5.2.6/5.2.7.*` |
 | Review tiers | Working | `tests/phase5.task5.3.review-workflow.spec.js` |
 | Local CRM (store, dedup, export, import) | Working | `tests/phase6.*` |
