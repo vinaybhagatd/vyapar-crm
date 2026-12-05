@@ -1,10 +1,10 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-05 (Task 7.5.1)
-**Repository HEAD:** `main` after Task 7.5.1 header modernization — previous code commit
-`62282dc` (`feat(ocr): condition photographed cards before detection`)
-**Working tree at last audit:** clean (60/60 Playwright green)
-**Resume point:** Phase 10 is complete (Tasks 10.1–10.5) and Task 7.5.1 (header) is complete.
+**Last updated:** 2026-12-05 (Task 10.6)
+**Repository HEAD:** `main` after Task 10.6 GitHub Pages LFS deploy fix — previous code commit
+`2eafc06` (`chore(config): record the local LM Studio provider`)
+**Working tree at last audit:** clean (62/62 Playwright green)
+**Resume point:** Phase 10 is complete (Tasks 10.1–10.6) and Task 7.5.1 (header) is complete.
 Next work needs a new task specification. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -18,9 +18,9 @@ Next work needs a new task specification. See §Current Task.
 State at session close, 2026-12-05:
 
 - **Shipped:** `72bde6c` (OCR wiring), the Task 10.2 docs pass, `a116b7b` (hygiene), the Task 10.4
-  quantised-recognition-model change, Task 10.5 photo conditioning + CJK evidence, and Task 7.5.1
-  header modernization. All on `main`.
-- **Gate:** `npx playwright test` → 60 passed / 0 failed. Tree clean.
+  quantised-recognition-model change, Task 10.5 photo conditioning + CJK evidence, Task 7.5.1
+  header modernization, and Task 10.6 GitHub Pages LFS deploy fix. All on `main`.
+- **Gate:** `npx playwright test` → 62 passed / 0 failed. Tree clean.
 - **Real inference is live.** `INIT` reports `READY — Models loaded and sessions created
   successfully` in ~2.7 s (was ~5.0 s on the float model; fallback mode is ~2 s). The 37.6 MB INT8
   recognition model loads over `npx serve .`; a synthetic business card returns
@@ -191,8 +191,19 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 7.5.1 (header modernization) shipped 2026-12-05; Tasks 10.1–10.3 shipped
-2026-12-02; Phase 5 closed 2026-12-01.
+**None open.** Task 10.6 (Pages LFS deploy) and Task 7.5.1 (header modernization) shipped
+2026-12-05; Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 10.6 — GitHub Pages LFS deploy fix — COMPLETE (CI only, gate 62/62).**
+
+The deployed site had never scanned: `https://vinaybhagatd.github.io/vyapar-crm/models/*.onnx`
+returned **132/134-byte Git LFS pointers**, because `.gitattributes` routes `*.onnx` to LFS and
+`actions/checkout@v4` does not fetch LFS by default. ORT received text instead of a graph, the worker
+fell back, and the UI still said `READY`. Fixed with `lfs: true` on checkout plus a
+`Verify LFS models were fetched` step that fails the job when either model is ≤ 1 MB. Guarded by
+`tests/phase10.task10.6.pages-lfs-deploy.spec.js`. The branch was reconciled with `origin/main`
+(`2937d37`, a superseded 2026-12-02 docs snapshot) via `git merge -s ours` so the newer state was
+not regressed.
 
 **Task 7.5.1 — Header modernization — COMPLETE (presentation only, gate 60/60).**
 
@@ -291,7 +302,7 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**GREEN — 60 passed / 0 failed, 2026-12-05, on the current `main`.**
+**GREEN — 62 passed / 0 failed, 2026-12-05, on the current `main`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -329,6 +340,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase10.task10.1.ocr-model-wiring.spec.js` | Dictionary contract, live dispatch, real model load, end-to-end scan → 100 % lead |
 | `phase10.task10.5.ocr-accuracy-breadth.spec.js` | Skew estimate/rotation, contrast stretch, identity path, CJK decode, worker/cache wiring, rotated + noisy + CJK end to end |
 | `phase7.task7.5.1.header-modernization.spec.js` | Dark header applied, structure/ids intact, no overflow, clean markup, cache bump |
+| `phase10.task10.6.pages-lfs-deploy.spec.js` | Workflow checks out LFS + guards pointers; local models are real binaries |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -379,6 +391,14 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 5. **[Low] OCR spacing edge case.** Country-code + number can lose a space
    (`+91 98765 43210` → `+9198765 43210`). Digit-only validation absorbs it, so autofill and
    confidence are unaffected; documented rather than fixed to avoid destabilising recognition.
+
+### Resolved — 2026-12-05 (Task 10.6, GitHub Pages deployment)
+
+- **The deployed site never scanned.** `https://vinaybhagatd.github.io/vyapar-crm/models/*.onnx`
+  served 132/134-byte Git LFS pointers, so ORT failed and the worker fell back while the UI still
+  said `READY`. Cause: `.gitattributes` routes `*.onnx` to LFS and `actions/checkout@v4` does not
+  fetch LFS by default. Fix: `lfs: true` on checkout plus a size guard that fails the job on pointer
+  files. Guard: `tests/phase10.task10.6.pages-lfs-deploy.spec.js`.
 
 ### Resolved — 2026-12-04 (Task 10.5, photographed and non-Latin cards)
 
@@ -614,6 +634,26 @@ Gate: **60/60** (58 previous + 2 new).
 
 ---
 
+### 2026-12-05 — Task 10.6: GitHub Pages LFS deploy
+
+The live site had never produced OCR text. Fetching its model URLs showed 132/134-byte
+`version https://git-lfs.github.com/spec/v1` pointers. The repo tree has never contained the real
+ONNX binaries — they live in LFS — and the Pages workflow checked out without LFS.
+
+| File | Change |
+| :--- | :--- |
+| `.github/workflows/deploy.yml` | `actions/checkout@v4` now has `with: lfs: true`; new `Verify LFS models were fetched` step fails on files ≤ 1 MB |
+| `tests/phase10.task10.6.pages-lfs-deploy.spec.js` | New, 2 tests |
+| `docs/TASK-10.6-PAGES-LFS-DEPLOY.md` | New spec |
+
+Branch reconciliation: `origin/main` was one commit ahead (`2937d37`, a 2026-12-02 docs snapshot
+saying "gate 44/44, Task 10.2 next"). It contained no unique content, so `git merge -s ours` recorded
+the merge without regressing the newer state. Push now fast-forwards cleanly.
+
+Gate: **62/62**.
+
+---
+
 ## Release Checklist
 
 Run in order; stop at the first failure.
@@ -621,7 +661,7 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 60/60 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test` → expect 62/62 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
       (currently `clienthub-v13-cache`).
 - [ ] If `ocr.worker.js` model wiring changed → run the model-wiring spec and state explicitly

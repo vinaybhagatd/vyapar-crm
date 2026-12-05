@@ -219,6 +219,10 @@ something that actually happened in this repository. Do not record speculation.
 - **Appended `<style>` blocks are corruption, not styling.** A local-model run pasted ten duplicate
   `<style>` blocks after `</html>`, including a global `button` colour override. The 7.5.1 spec now
   asserts the file has no `<style>` and nothing after `</html>`.
+- **The ONNX models are Git LFS objects, not ordinary files.** `.gitattributes` routes `*.onnx` to
+  LFS, so the git tree stores 132–134-byte pointers and only `git lfs pull` produces the real
+  binaries. Any CI checkout must set `lfs: true`; the Pages workflow now does, with a size guard.
+  A fresh clone without LFS will "work" until OCR, then silently fall back.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,

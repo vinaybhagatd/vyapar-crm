@@ -22,6 +22,15 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          # The ONNX models are stored in Git LFS. Without this, the Pages
+          # artifact contains 132-byte pointer files and OCR silently falls back.
+          lfs: true
+
+      - name: Verify LFS models were fetched
+        run: |
+          test "$(stat -c%s models/det_ppocr_v4.onnx)" -gt 1000000
+          test "$(stat -c%s models/rec_ppocr_v4_int8.onnx)" -gt 1000000
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
