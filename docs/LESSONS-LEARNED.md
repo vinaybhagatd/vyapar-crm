@@ -223,6 +223,13 @@ something that actually happened in this repository. Do not record speculation.
   LFS, so the git tree stores 132–134-byte pointers and only `git lfs pull` produces the real
   binaries. Any CI checkout must set `lfs: true`; the Pages workflow now does, with a size guard.
   A fresh clone without LFS will "work" until OCR, then silently fall back.
+- **A green deploy workflow does not mean the site was published.** `build_type: legacy` makes Pages
+  publish a **Jekyll build of the branch tree**, so the artifact from `upload-pages-artifact` is
+  never served. Two cheap tells: (1) GitHub creates a second `pages build and deployment` run for
+  every push, and (2) any `.md` file returns a Jekyll page — `<meta name="generator" content="Jekyll
+  v3.10.0">` — even for a file that is not tracked in the repository. `gh api repos/…/pages` reports
+  `build_type`; it must be `workflow`. Verify deployed assets by fetching them and checking byte
+  size, never by trusting a green checkmark.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,

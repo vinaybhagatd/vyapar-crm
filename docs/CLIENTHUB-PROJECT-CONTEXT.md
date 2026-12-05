@@ -205,6 +205,15 @@ fell back, and the UI still said `READY`. Fixed with `lfs: true` on checkout plu
 (`2937d37`, a superseded 2026-12-02 docs snapshot) via `git merge -s ours` so the newer state was
 not regressed.
 
+**The LFS fix was necessary but not sufficient.** After `ecf6cdd` deployed, the live `.onnx` files
+were still 132/134-byte pointers. The repository setting `build_type` was `legacy`
+(`source: {branch: main, path: /}`), so Pages published a **Jekyll v3.10.0 build of the branch tree**
+— which stores LFS pointers — and the `pages-build-deployment` run that GitHub creates for every push
+finished *after* our artifact deploy and won. Evidence: `/docs/START-TASK.html` returns Jekyll output
+for a file that is not tracked, and two runs exist per push. Fixed by
+`PUT /repos/…/pages {"build_type":"workflow"}` (now `workflow`) plus a `workflow_dispatch:` trigger.
+This is why scanning had never worked on the live site at *any* commit.
+
 **Task 7.5.1 — Header modernization — COMPLETE (presentation only, gate 60/60).**
 
 Spec: `docs/TASK-7.5.1-HEADER-MODERNIZATION.md` (written before the code because no 7.5.1 document
@@ -396,9 +405,11 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 
 - **The deployed site never scanned.** `https://vinaybhagatd.github.io/vyapar-crm/models/*.onnx`
   served 132/134-byte Git LFS pointers, so ORT failed and the worker fell back while the UI still
-  said `READY`. Cause: `.gitattributes` routes `*.onnx` to LFS and `actions/checkout@v4` does not
-  fetch LFS by default. Fix: `lfs: true` on checkout plus a size guard that fails the job on pointer
-  files. Guard: `tests/phase10.task10.6.pages-lfs-deploy.spec.js`.
+  said `READY`. Two causes, both required: (1) `.gitattributes` routes `*.onnx` to LFS and
+  `actions/checkout@v4` does not fetch LFS by default; (2) Pages `build_type` was `legacy`, so the
+  served site was a **Jekyll build of the `main` tree** (LFS pointers) and the artifact was never
+  published. Fix: `lfs: true` on checkout, a size guard that fails the job on pointer files, and
+  `build_type: workflow` on the Pages site. Guard: `tests/phase10.task10.6.pages-lfs-deploy.spec.js`.
 
 ### Resolved — 2026-12-04 (Task 10.5, photographed and non-Latin cards)
 
@@ -649,6 +660,12 @@ ONNX binaries — they live in LFS — and the Pages workflow checked out withou
 Branch reconciliation: `origin/main` was one commit ahead (`2937d37`, a 2026-12-02 docs snapshot
 saying "gate 44/44, Task 10.2 next"). It contained no unique content, so `git merge -s ours` recorded
 the merge without regressing the newer state. Push now fast-forwards cleanly.
+
+Follow-up in the same task: the LFS fix alone did not change what the live site served. The Pages
+site was `build_type: legacy` (branch `main`, path `/`), so GitHub published a Jekyll v3.10.0 build
+of the branch tree — pointers — and its `pages-build-deployment` run beat our artifact deploy. The
+setting was switched to `workflow` via the API, and `workflow_dispatch:` was added so the site can be
+republished on demand.
 
 Gate: **62/62**.
 

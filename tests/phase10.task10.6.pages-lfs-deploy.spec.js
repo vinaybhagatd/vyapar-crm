@@ -18,6 +18,10 @@ test.describe('Phase 10.6 - GitHub Pages LFS deploy', () => {
     expect(workflow).toContain('models/det_ppocr_v4.onnx');
     expect(workflow).toContain('models/rec_ppocr_v4_int8.onnx');
     expect(workflow).toContain('-gt 1000000');
+
+    // The Pages source must be "GitHub Actions" for the artifact to be served at all.
+    // A manual trigger lets the site be republished after that switch.
+    expect(workflow).toMatch(/workflow_dispatch:/);
   });
 
   test('the working tree holds real model binaries, not LFS pointers', () => {

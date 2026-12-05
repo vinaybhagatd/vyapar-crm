@@ -62,6 +62,32 @@ site that silently cannot scan.
    `/models/det_ppocr_v4.onnx` is > 1 MB.
 5. Full gate stays green (60 existing + 2 new).
 
+## Root cause, part 2 — the Pages source was "Deploy from a branch"
+
+The first fix alone did not make scanning work. After `ecf6cdd` deployed successfully, the live
+`.onnx` files were *still* 132/134-byte pointers. Diagnosis:
+
+| Evidence | Meaning |
+| :--- | :--- |
+| `GET /docs/START-TASK.html` → 200, `<meta name="generator" content="Jekyll v3.10.0">` | Jekyll ran. GitHub's artifact deployment never runs Jekyll. |
+| That file is not tracked in the repository | It was generated, not uploaded. |
+| Two runs per push: `Deploy ClientHub to GitHub Pages` **and** `pages build and deployment` | The second only exists when Pages source is a branch. |
+| `gh api repos/.../pages` → `{"build_type":"legacy","source":{"branch":"main","path":"/"}}` | Pages was publishing a Jekyll build of `main`. |
+
+A legacy build copies the branch tree verbatim, and the branch tree stores 132-byte LFS pointers.
+The `pages-build-deployment` run finished *after* our artifact deploy and won, so the artifact was
+never served. This is why scanning has never worked on the live site at any commit.
+
+Fix (repository setting, applied 2026-12-05):
+
+```text
+PUT /repos/vinaybhagatd/vyapar-crm/pages   { "build_type": "workflow" }
+# -> {"build_type":"workflow"}
+```
+
+`workflow_dispatch:` was added to the workflow so the site can be republished on demand after such a
+switch.
+
 ## Verification
 
 ```bash
@@ -76,3 +102,4 @@ Remote check after the workflow runs:
 GET https://vinaybhagatd.github.io/vyapar-crm/models/rec_ppocr_v4_int8.onnx  -> ~37.6 MB
 GET https://vinaybhagatd.github.io/vyapar-crm/models/det_ppocr_v4.onnx      -> ~4.7 MB
 ```
+

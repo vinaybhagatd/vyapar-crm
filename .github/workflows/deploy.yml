@@ -3,6 +3,8 @@ name: Deploy ClientHub to GitHub Pages
 on:
   push:
     branches: [ main ]
+  # Allow a manual redeploy (e.g. after switching the Pages source to "GitHub Actions").
+  workflow_dispatch:
 
 permissions:
   contents: read
