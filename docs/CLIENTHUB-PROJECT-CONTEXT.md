@@ -1,11 +1,11 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-04 (Task 10.5)
-**Repository HEAD:** `main` after the Task 10.5 photo-conditioning commit — previous code commit
-`72bde6c` (`fix(ocr): load shipped ONNX models and restore live inference`)
-**Working tree at last audit:** clean (58/58 Playwright green)
-**Resume point:** Phase 10 is complete (Tasks 10.1–10.5). Next work needs a new phase/task
-specification. See §Current Task.
+**Last updated:** 2026-12-05 (Task 7.5.1)
+**Repository HEAD:** `main` after Task 7.5.1 header modernization — previous code commit
+`62282dc` (`feat(ocr): condition photographed cards before detection`)
+**Working tree at last audit:** clean (60/60 Playwright green)
+**Resume point:** Phase 10 is complete (Tasks 10.1–10.5) and Task 7.5.1 (header) is complete.
+Next work needs a new task specification. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
 > "Current Task", "Playwright Status" and "Known Issues" sections whenever they change.
@@ -15,11 +15,12 @@ specification. See §Current Task.
 
 ## Resume Brief (read this first)
 
-State at session close, 2026-12-04:
+State at session close, 2026-12-05:
 
 - **Shipped:** `72bde6c` (OCR wiring), the Task 10.2 docs pass, `a116b7b` (hygiene), the Task 10.4
-  quantised-recognition-model change, and Task 10.5 photo conditioning + CJK evidence. All on `main`.
-- **Gate:** `npx playwright test` → 58 passed / 0 failed. Tree clean.
+  quantised-recognition-model change, Task 10.5 photo conditioning + CJK evidence, and Task 7.5.1
+  header modernization. All on `main`.
+- **Gate:** `npx playwright test` → 60 passed / 0 failed. Tree clean.
 - **Real inference is live.** `INIT` reports `READY — Models loaded and sessions created
   successfully` in ~2.7 s (was ~5.0 s on the float model; fallback mode is ~2 s). The 37.6 MB INT8
   recognition model loads over `npx serve .`; a synthetic business card returns
@@ -80,7 +81,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v12-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
+| Offline cache | `sw.js`, cache name `clienthub-v13-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -190,7 +191,26 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Tasks 10.1–10.3 shipped on 2026-12-02; Phase 5 closed 2026-12-01.
+**None open.** Task 7.5.1 (header modernization) shipped 2026-12-05; Tasks 10.1–10.3 shipped
+2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 7.5.1 — Header modernization — COMPLETE (presentation only, gate 60/60).**
+
+Spec: `docs/TASK-7.5.1-HEADER-MODERNIZATION.md` (written before the code because no 7.5.1 document
+existed). The header is now a dark slate identity card (`bg-slate-900`, white title, `slate-400`
+subtitle, `rounded-xl`, `p-4`, `shadow-sm`) inside the existing `<main>`; the emerald "Offline Ready"
+pill is unchanged. No DOM restructuring, no JS, no new dependency, no `<style>` block.
+
+Hard constraint discovered while implementing: `vendor/tailwind.css` is prebuilt with only **154
+selectors**. `max-w-4xl`, `max-w-7xl`, `sticky`, `top-0`, `z-50`, `backdrop-blur`, `rounded-2xl`,
+`shadow-xs`, `py-3` and `py-4` do **not** exist there, so they render as no-ops. The new header uses
+only verified classes (`bg-slate-900`, `text-white`, `text-slate-400`, `rounded-xl`, `p-4`,
+`shadow-sm`, `flex-wrap`, `gap-3`).
+
+`sw.js` `CACHE_NAME` → `clienthub-v13-cache` because `index.html` is a precached core asset.
+Guarded by `tests/phase7.task7.5.1.header-modernization.spec.js` (2 tests): dark background + white
+title computed, structure and ids intact, no overflow at 390 × 844, no `<style>` after `</html>`,
+and cache name bumped.
 
 **Task 10.3 — Repository hygiene — COMPLETE (no behaviour change, gate 44/44).**
 
@@ -271,7 +291,7 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**GREEN — 58 passed / 0 failed, 2026-12-04, on the current `main`.**
+**GREEN — 60 passed / 0 failed, 2026-12-05, on the current `main`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -308,6 +328,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase10.voice-pause-and-reset.spec.js` | Pause-tolerant capture, reset clears fields |
 | `phase10.task10.1.ocr-model-wiring.spec.js` | Dictionary contract, live dispatch, real model load, end-to-end scan → 100 % lead |
 | `phase10.task10.5.ocr-accuracy-breadth.spec.js` | Skew estimate/rotation, contrast stretch, identity path, CJK decode, worker/cache wiring, rotated + noisy + CJK end to end |
+| `phase7.task7.5.1.header-modernization.spec.js` | Dark header applied, structure/ids intact, no overflow, clean markup, cache bump |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -347,7 +368,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v12-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v13-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Root-absolute paths.** `manifest.json` uses `start_url: "/index.html"` and `scope: "/"`,
@@ -568,6 +589,31 @@ noisy photo → `contrastNormalized: true`, confidence 100; Chinese card → `�
 
 ---
 
+### 2026-12-05 — Task 7.5.1: header modernization
+
+No 7.5.1 document existed, so the spec was written first
+(`docs/TASK-7.5.1-HEADER-MODERNIZATION.md`). The 136 lines an earlier local-model attempt had
+appended to `index.html` were ten duplicate `<style>` blocks after `</html>` — including a global
+`button { background-color: #4CAF50 }` — and the header itself had never been touched. That was
+reverted along with the `@tailwindcss/postcss` / `postcss-loader` additions to `package.json`.
+
+| File | Change |
+| :--- | :--- |
+| `index.html` | `<header>` → `flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 p-4 shadow-sm`; `h1` white, subtitle `slate-400`; pill unchanged |
+| `sw.js` | `CACHE_NAME` → `clienthub-v13-cache` (`index.html` is a core precached asset) |
+| `tests/phase7.task7.5.1.header-modernization.spec.js` | New, 2 tests |
+| `docs/TASK-7.5.1-HEADER-MODERNIZATION.md` | New spec |
+| `docs/CLIENTHUB-PROJECT-CONTEXT.md` | Status, cache name, gate count |
+
+Lesson that mattered: `vendor/tailwind.css` is prebuilt with only 154 selectors. `max-w-4xl`,
+`sticky`, `top-0`, `z-50`, `py-3` and `py-4` are absent, so they silently do nothing. The new header
+was built from a verified class list. The spec also asserts there is no `<style>` block and nothing
+after `</html>`, so the corruption cannot silently return.
+
+Gate: **60/60** (58 previous + 2 new).
+
+---
+
 ## Release Checklist
 
 Run in order; stop at the first failure.
@@ -575,9 +621,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 58/58 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test` → expect 60/60 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v12-cache`).
+      (currently `clienthub-v13-cache`).
 - [ ] If `ocr.worker.js` model wiring changed → run the model-wiring spec and state explicitly
       whether the run used real inference or fallback mode.
 - [ ] If a model asset changed → re-run `python scripts/quantize-recognition-model.py --verify` and

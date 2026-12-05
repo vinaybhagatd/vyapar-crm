@@ -209,8 +209,18 @@ something that actually happened in this repository. Do not record speculation.
 ## Working agreements
 
 - One task at a time. Smallest safe change. Never batch roadmap items.
+- **No spec, no code.** If the task number you are given has no document, spec or test in the
+  repository, write the design spec first (as Task 7.5.1 did) rather than inventing scope from a
+  script someone else left behind.
+- **Check the prebuilt stylesheet before using a Tailwind class.** `vendor/tailwind.css` is a 16 KB
+  build with only 154 selectors. `max-w-4xl`, `sticky`, `top-0`, `z-50`, `backdrop-blur`,
+  `rounded-2xl`, `shadow-xs`, `py-3` and `py-4` are **absent** and render as no-ops. Verify with a
+  quick selector dump; do not assume a class works because it is common in Tailwind.
+- **Appended `<style>` blocks are corruption, not styling.** A local-model run pasted ten duplicate
+  `<style>` blocks after `</html>`, including a global `button` colour override. The 7.5.1 spec now
+  asserts the file has no `<style>` and nothing after `</html>`.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
-- Verify facts against the repository, not against prose. As of 2026-12-04 `DESIGN.md` (v1.3) and
+- Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
   not a contract. Re-check any spec claim (path, size, shape, cache name) before relying on it.
 - When a placeholder document has to be filled after the fact, say so in the file. Reconstructed
