@@ -1,11 +1,11 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-03 (Task 10.4)
-**Repository HEAD:** `main` after the Task 10.4 INT8 recognition-model commit — previous code commit
+**Last updated:** 2026-12-04 (Task 10.5)
+**Repository HEAD:** `main` after the Task 10.5 photo-conditioning commit — previous code commit
 `72bde6c` (`fix(ocr): load shipped ONNX models and restore live inference`)
-**Working tree at last audit:** clean (48/48 Playwright green)
-**Resume point:** Tasks 10.1–10.4 shipped; next is **Task 10.5 — OCR accuracy breadth**
-(photographed cards, rotation/skew, non-Latin scripts). See §Current Task.
+**Working tree at last audit:** clean (58/58 Playwright green)
+**Resume point:** Phase 10 is complete (Tasks 10.1–10.5). Next work needs a new phase/task
+specification. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
 > "Current Task", "Playwright Status" and "Known Issues" sections whenever they change.
@@ -15,11 +15,11 @@
 
 ## Resume Brief (read this first)
 
-State at session close, 2026-12-03:
+State at session close, 2026-12-04:
 
-- **Shipped:** `72bde6c` (OCR wiring), the Task 10.2 docs pass, `a116b7b` (hygiene) and the Task 10.4
-  quantised-recognition-model change. All on `main`.
-- **Gate:** `npx playwright test` → 48 passed / 0 failed. Tree clean.
+- **Shipped:** `72bde6c` (OCR wiring), the Task 10.2 docs pass, `a116b7b` (hygiene), the Task 10.4
+  quantised-recognition-model change, and Task 10.5 photo conditioning + CJK evidence. All on `main`.
+- **Gate:** `npx playwright test` → 58 passed / 0 failed. Tree clean.
 - **Real inference is live.** `INIT` reports `READY — Models loaded and sessions created
   successfully` in ~2.7 s (was ~5.0 s on the float model; fallback mode is ~2 s). The 37.6 MB INT8
   recognition model loads over `npx serve .`; a synthetic business card returns
@@ -27,15 +27,18 @@ State at session close, 2026-12-03:
   at 100 confidence with zero console errors.
 - **Do not regress:** the 30 s / 120 s init budgets, model-derived recognition height (32 px),
   the 6,625-class dictionary, and `padRecognitionBox` are all load-bearing. Each was required to
-  get correct text; removing any one returns garbled output.
+  get correct text; removing any one returns garbled output. Photo conditioning must also stay
+  identity-preserving for straight, well-lit cards — the identity path is asserted in
+  `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js`.
 - **Verification harness is a spec, not a script.** Re-run
   `npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js` for the end-to-end
-  scan → lead path. It starts its own server on an ephemeral port and needs no manual setup.
+  scan → lead path and `…task10.5.ocr-accuracy-breadth.spec.js` for rotated/noisy/CJK cards.
+  Both start their own server on an ephemeral port and need no manual setup.
   Scratch probes from this session lived in `%TEMP%\opencode\` and are disposable.
-- **Docs now match the code.** `DESIGN.md` (v1.2), `README.md` and every `docs/PHASE-*.md` describe
+- **Docs now match the code.** `DESIGN.md` (v1.3), `README.md` and every `docs/PHASE-*.md` describe
   what ships; the 0-byte placeholders are gone and four misleading phase filenames were renamed.
-- **Next action:** Task 10.5 — OCR accuracy breadth (photographed cards, rotation/skew, non-Latin
-  scripts). Nothing is blocked.
+- **Next action:** Phase 10 is closed. Pick the next roadmap item (no task is specified yet);
+  nothing is blocked.
 
 ---
 
@@ -77,7 +80,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v11-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js` and `models/rec_ppocr_v4_int8.onnx` |
+| Offline cache | `sw.js`, cache name `clienthub-v12-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -146,7 +149,7 @@ outreach queue with batch-open, bottom mobile nav, and `window.clienthubResetLea
 
 ## Current Phase
 
-**Phase 10 — Release hardening: IN PROGRESS (Tasks 10.1–10.4 complete; 10.5 next).**
+**Phase 10 — Release hardening: COMPLETE (Tasks 10.1–10.5 shipped).**
 
 Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-12-01).
 
@@ -156,7 +159,7 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | 10.2 | Documentation reality refresh (`DESIGN.md`, `README.md`, phase docs) | **Complete — `67de306`, docs only** |
 | 10.3 | Repository hygiene (superseded workers, `.bak`, empty text files) | **Complete — `a116b7b`, no behaviour change** |
 | 10.4 | Recognition model size / offline-cache strategy | **Complete — INT8 QDQ model, 111.6 MB → 37.6 MB, text-identical** |
-| 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | **Next — not started** |
+| 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | **Complete — deskew + contrast conditioning, CJK asserted, `clienthub-v12-cache`** |
 
 Phase 5 detail, for reference:
 
@@ -234,17 +237,46 @@ Implementation:
   agreement 0.988); the browser end-to-end spec still asserts exact name/company/phone/email and
   confidence 100. Measured warm: `INIT` ~2.7 s, `RUN_OCR` ~3.6 s, zero console errors.
 
-**Next task — 10.5: OCR accuracy breadth** (photographed cards, rotation/skew, non-Latin scripts).
+**Task 10.5 — OCR accuracy breadth — COMPLETE.**
+
+Two failure modes were addressed, both before detection, with no new dependency:
+
+1. **Camera roll.** `estimateSkewAngle` builds a ≤320 px grayscale copy, extracts Sobel edge
+   magnitudes (gradient-based, so a broad shadow gradient is not mistaken for ink), and searches
+   projection-profile scores over ±15° (2° coarse, 0.5° fine). An estimate ≥ 1° that improves the
+   score by ≥ 6 % triggers `rotateImageData` (bilinear, white letterbox).
+2. **Under-exposure.** `normalizeIllumination` stretches the 1 %/99 % luminance range when it is
+   compressed, and returns the input untouched when the image is already full-range or nearly flat.
+
+`ocr-image-preprocess.js` is DOM-free and shared by the worker (`importScripts`) and the specs
+(`require`). The worker conditions the image once, then runs detection, box scaling and cropping in
+the conditioned coordinate space; `COMPLETE` carries
+`preprocessing: { skewAngle, rotationApplied, contrastNormalized }`. Straight, well-lit cards keep
+the identical `ImageData` reference, so the existing 10.1 path is unchanged.
+
+`sw.js` precaches the module and bumps `CACHE_NAME` to `clienthub-v12-cache`. The Phase 5.2.9 guard
+now expects three `importScripts` calls (ORT, dictionary, conditioning) instead of two — the only
+reason that spec changed.
+
+Non-Latin: the 6,625-class `ppocr_keys_v1` dictionary already contains CJK, so the work was evidence
+rather than new decoding. The end-to-end spec asserts `王小明` and `上海贸易有限公司` survive CTC
+decoding and appear in `lead.rawText`; email and phone extraction still work. Name/company
+heuristics remain Latin-oriented and that limitation is documented, not hidden.
+
+Measured on the real models: an 8° card estimates 7.5° and yields confidence 100; a low-contrast
+noisy photo normalises and yields confidence 100; the Chinese card decodes verbatim. Full gate
+**58/58**.
 
 ---
 
 ## Playwright Status
 
-**GREEN — 48 passed / 0 failed, 2026-12-03, on the current `main`.**
+**GREEN — 58 passed / 0 failed, 2026-12-04, on the current `main`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
+npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 npx playwright test tests/phase5.task5.3.review-workflow.spec.js
 npm run test:worker                                  # 5.2.5 + 5.2.6 + 5.2.7
 ```
@@ -252,9 +284,10 @@ npm run test:worker                                  # 5.2.5 + 5.2.6 + 5.2.7
 Config (`playwright.config.js`): `webServer: npx serve .` on port 3000,
 `reuseExistingServer: true`, no `projects` block → default Chromium.
 
-Suite runtime is ~1.7 min with the real model-wiring spec loading live ONNX sessions; every other
-spec still exercises the fallback path. The count includes the Phase 5.2.8 no-storage specs added by
-`e9eecfd`.
+Suite runtime is ~1.3 min (quiet machine) with two specs loading live ONNX sessions (10.1 and 10.5);
+every other spec still exercises the fallback path. On a loaded machine the heavy specs can hit
+their timeouts, so re-run a failure in isolation before treating it as a regression. The count
+includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 
 > If a hand-rolled spec server is added, it **must** map `.mjs → text/javascript` and
 > `.onnx → application/octet-stream` and send `Content-Length`. Without the `.mjs` type, ORT
@@ -274,6 +307,7 @@ spec still exercises the fallback path. The count includes the Phase 5.2.8 no-st
 | `phase9.mobile-pwa.spec.js` | No horizontal overflow, manifest exposure |
 | `phase10.voice-pause-and-reset.spec.js` | Pause-tolerant capture, reset clears fields |
 | `phase10.task10.1.ocr-model-wiring.spec.js` | Dictionary contract, live dispatch, real model load, end-to-end scan → 100 % lead |
+| `phase10.task10.5.ocr-accuracy-breadth.spec.js` | Skew estimate/rotation, contrast stretch, identity path, CJK decode, worker/cache wiring, rotated + noisy + CJK end to end |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -313,7 +347,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v11-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v12-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Root-absolute paths.** `manifest.json` uses `start_url: "/index.html"` and `scope: "/"`,
@@ -324,6 +358,17 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 5. **[Low] OCR spacing edge case.** Country-code + number can lose a space
    (`+91 98765 43210` → `+9198765 43210`). Digit-only validation absorbs it, so autofill and
    confidence are unaffected; documented rather than fixed to avoid destabilising recognition.
+
+### Resolved — 2026-12-04 (Task 10.5, photographed and non-Latin cards)
+
+- **Camera roll broke detection.** An 8° rotated card produced partial or garbled lines because DB
+  boxes are axis-aligned. Fixed with a gradient-based skew estimate and bilinear deskew (±15°);
+  an 8° card is estimated at 7.5° and yields a complete lead at confidence 100.
+- **Under-exposure lost glyphs.** A low-contrast noisy photo now gets a 1 %/99 % percentile stretch;
+  straight, full-range cards keep the identical `ImageData` reference.
+- **Non-Latin was untested.** CJK was already in the 6,625-class dictionary; the end-to-end spec now
+  asserts `王小明` / `上海贸易有限公司` survive CTC decoding. Lead name/company heuristics remain
+  Latin-oriented by design.
 
 ### Resolved — 2026-12-03 (Task 10.4, quantised recognition model)
 
@@ -493,6 +538,34 @@ Parity (Python ORT, CPU): identical decoded text on 8/8 realistic Arial lines; m
 argmax agreement 0.988 (differences are blank/label flips that CTC collapses). The browser end-to-end
 spec remains the authoritative check and passes with exact field values.
 
+### 2026-12-04 — Task 10.5: photographed cards and non-Latin text
+
+| File | Change |
+| :--- | :--- |
+| `ocr-image-preprocess.js` | New DOM-free module: `estimateSkewAngle`, `rotateImageData`, `normalizeIllumination`, `preprocessImageData` |
+| `ocr.worker.js` | Imports the module; conditions the image before detection and reports `preprocessing` |
+| `sw.js` | `CORE_ASSETS` + conditioning module; `CACHE_NAME` → `clienthub-v12-cache` |
+| `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js` | 6 tests: pure helpers, CJK CTC decode, wiring, end-to-end rotated/noisy/CJK |
+| `tests/phase5.task5.2.9.no-ui.spec.js` | Import-count guard 2 → 3 (ORT + dictionary + conditioning) |
+
+Design notes worth keeping:
+
+1. Skew is estimated from Sobel edge magnitudes, not dark-pixel masks: a photographed card usually
+   has a strong shadow gradient that an Otsu threshold would classify as ink and that would drag the
+   baseline estimate away from the text rows.
+2. The estimator runs on a ≤320 px copy, so cost is independent of camera resolution; the coarse
+   pass is ±15° in 2° steps and a 0.5° refinement follows.
+3. Conditioning must be identity-preserving for a clean card. `preprocessImageData` returns the same
+   `ImageData` reference when no rotation and no contrast change are needed, which is asserted.
+4. Detection, box scaling and cropping all use the conditioned image; mixing coordinates would put
+   boxes back at the un-rotated positions.
+5. The 5.2.9 spec counted `importScripts` calls to keep the worker UI-free. Adding a module is a
+   legitimate reason to move 2 → 3; the DOM-free assertions still guard the actual rule.
+
+Measured (Chromium, real models, `npx serve .`): 8° card → skew 7.5°, confidence 100; low-contrast
+noisy photo → `contrastNormalized: true`, confidence 100; Chinese card → `王小明` and
+`上海贸易有限公司` decoded verbatim. Full gate 58/58.
+
 ---
 
 ## Release Checklist
@@ -502,9 +575,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 48/48 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test` → expect 58/58 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v11-cache`).
+      (currently `clienthub-v12-cache`).
 - [ ] If `ocr.worker.js` model wiring changed → run the model-wiring spec and state explicitly
       whether the run used real inference or fallback mode.
 - [ ] If a model asset changed → re-run `python scripts/quantize-recognition-model.py --verify` and

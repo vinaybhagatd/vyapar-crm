@@ -1,5 +1,5 @@
 // sw.js - Resilient Offline-First Service Worker
-const CACHE_NAME = 'clienthub-v11-cache';
+const CACHE_NAME = 'clienthub-v12-cache';
 const CORE_ASSETS = [
     "./",
     "./index.html",
@@ -15,6 +15,7 @@ const CORE_ASSETS = [
     "./ocr-review-workflow.js",
     "./ocr.worker.js",
     "./ocr-character-dict.js",
+    "./ocr-image-preprocess.js",
     "./crm-lead-schema.js",
     "./crm-lead-store.js",
     "./crm-lead-dedup.js",

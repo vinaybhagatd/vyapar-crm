@@ -1,6 +1,6 @@
 # PHASE 10 — HARDENING
 
-**Status:** In progress. Tasks 10.0–10.4 delivered; 10.5 outstanding.
+**Status:** Complete. Tasks 10.0–10.5 delivered.
 **Reconstruction note:** this file was a 0-byte placeholder. It was written on 2026-12-02 from the
 implemented code, the specs and `docs/CLIENTHUB-PROJECT-CONTEXT.md`.
 
@@ -89,8 +89,39 @@ end-to-end spec asserts the exact name, company, phone, email and confidence 100
 The 111.6 MB float model is kept in `models/` as the provenance for the quantised asset and the parity
 reference. It is never fetched at runtime.
 
+## Task 10.5 — OCR accuracy breadth (delivered 2026-12-04)
+
+Photographed cards failed in two predictable ways: a few degrees of camera roll broke the detector's
+axis-aligned boxes, and under-exposure compressed glyphs into the paper. Both are now handled by a
+pure module before detection, and the CJK coverage of the existing 6,625-class dictionary is proven.
+
+| Aspect | Before | After |
+| :--- | :--- | :--- |
+| Rotation | ±8° card produced partial/garbled lines | estimated and corrected (coarse 2°, fine 0.5°, ±15°) |
+| Uneven light | low-contrast photo lost glyphs | 1 %/99 % percentile stretch when the range is compressed |
+| Straight, well-lit card | unchanged | unchanged (same `ImageData` reference, no rotation, no contrast change) |
+| CJK card | decoded but untested | `王小明` / `上海贸易有限公司` asserted end to end |
+| Offline cache | `clienthub-v11-cache` | `clienthub-v12-cache` (new `CORE_ASSETS` entry) |
+
+Implementation:
+
+- `ocr-image-preprocess.js` — DOM-free helpers: `estimateSkewAngle` (Sobel edge magnitude +
+  projection-profile search), `rotateImageData` (bilinear, white letterbox), `normalizeIllumination`
+  (percentile stretch, skipped when already full-range or flat) and `preprocessImageData`.
+- `ocr.worker.js` imports it via `importScripts` and applies conditioning before
+  `calculateTargetDimensions`; detection, box scaling and cropping all use the conditioned image, and
+  the `COMPLETE` payload carries `{ skewAngle, rotationApplied, contrastNormalized }`.
+- `sw.js` precaches the module and bumps `CACHE_NAME` to `clienthub-v12-cache`.
+- `tests/phase5.task5.2.9.no-ui.spec.js` import-count guard moved from 2 to 3 (the new import is the
+  only reason); the DOM-free assertion still applies.
+
+Verification: `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js` (6 tests) covers the pure helpers
+(identity path, ±3/5/7/9/12° estimation and correction, blank input, one-shot contrast stretch), the
+CJK dictionary/CTC decode, the worker/cache/DOM-free wiring, and a single end-to-end run with a
+rotated card, a low-contrast noisy photo and a Chinese card. Measured on the real models: 8° skew
+estimated at 7.5°, rotated card and noisy photo both yield confidence 100, CJK text decoded verbatim.
+Full gate **58/58**.
+
 ## Remaining
 
-| Task | Scope |
-| :--- | :--- |
-| 10.5 | OCR accuracy breadth: photographed cards, rotation/skew, non-Latin scripts |
+None. Phase 10 is complete (Tasks 10.1–10.5).

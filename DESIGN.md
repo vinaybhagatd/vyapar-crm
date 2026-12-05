@@ -1,14 +1,16 @@
 # ClientHub PWA — Software Design Specification (SDS)
 
-**Version:** 1.2 (implemented MVP — INT8 recognition model, 2026-12-03)
+**Version:** 1.3 (implemented MVP — photo conditioning, 2026-12-04)
 **Architecture:** Local-First Offline PWA with Client-Side Neural Inference (PP-OCRv4 + ONNX Runtime Web)
 **Target Agent Context:** ClientHubDevAgent (`docs/ClientHubDevAgent.md`)
 
-> v1.0 described the intended blueprint. v1.1 documented what actually runs. v1.2 records the INT8
-> recognition model (Task 10.4). Where spec and code differed (ORT loading, canvas cap, recognition
+> v1.0 described the intended blueprint. v1.1 documented what actually runs. v1.2 recorded the INT8
+> recognition model (Task 10.4) and v1.3 adds deterministic photo conditioning plus the non-Latin
+> (CJK) evidence (Task 10.5). Where spec and code differed (ORT loading, canvas cap, recognition
 > geometry, dictionary size, cache name, CRM schema), the code was treated as authoritative and the
 > spec was corrected. Facts here are verifiable in the repository and in
-> `tests/phase10.task10.1.ocr-model-wiring.spec.js`.
+> `tests/phase10.task10.1.ocr-model-wiring.spec.js` and
+> `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js`.
 
 ---
 
@@ -35,9 +37,11 @@ and manages customer leads without cloud connectivity or paid OCR APIs.
 | **OCR Models** | **PaddleOCR (PP-OCRv4)** exported to ONNX | `./models/det_ppocr_v4.onnx` (≈4.7 MB) and the INT8 QDQ build `./models/rec_ppocr_v4_int8.onnx` (≈37.6 MB, from the 111.6 MB float model). |
 | **Inference Engine** | **ONNX Runtime Web** (`./vendor/ort/ort.min.js`) | Executes the graphs in-browser via WASM. `numThreads = 1`, `executionProviders: ['wasm']`. |
 | **Concurrency** | **Classic Web Worker** (`ocr.worker.js`) | Keeps tensor math and session execution off the main thread. |
+| **Image Conditioning** | `ocr-image-preprocess.js` | DOM-free, deterministic deskew and percentile contrast lift for photographed cards before detection. |
 | **Character Set** | `ocr-character-dict.js` | 6,625 classes: `blank` (0) + 6,623 `ppocr_keys_v1` entries + space (last). |
 | **Local Storage** | **IndexedDB** `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | Persists CRM records offline. `localStorage` holds only `clienthub_last_backup_at`. |
-| **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v11-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
+| **OCR Script Coverage** | `ocr-character-dict.js` + conditioning | Chinese (CJK) classes are present in `ppocr_keys_v1` and verified end to end; Cyrillic/Greek coverage is incidental and only a handful of glyphs exist, so it is not claimed. |
+| **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v12-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
 | **Hosting** | Static files at the origin root; `npx serve .` locally; `.github/workflows/deploy.yml` publishes to GitHub Pages on push to `main`; `netlify.toml` adds `no-store` for `/sw.js` | UI assets are referenced root-absolute (`/vendor/…`, `/sw.js`), while the worker resolves its own assets relative to its URL. Serve from the origin root (or configure rewrites). GitHub Pages ignores custom headers, so SW updates rely on `skipWaiting()` + `clients.claim()`. |
 
 ---
@@ -104,6 +108,10 @@ both the flat and wrapped shapes are accepted.
   `postMessage({ type: 'RUN_OCR', payload: { imageData } })`. `ImageData` is **not** a transferable
   object, so there is no zero-copy `ArrayBuffer` hand-off; the clone cost is accepted because the
   payload is already capped at 1,280 px.
+- **Photo conditioning:** before detection the worker calls
+  `ClientHubImagePreprocess.preprocessImageData(imageData)` (Section 4.2). The UI stays unchanged;
+  the `COMPLETE` payload gains a `preprocessing` object
+  (`{ skewAngle, rotationApplied, contrastNormalized }`) for diagnostics.
 
 ### 4.2 OCR Web Worker (`ocr.worker.js`)
 
@@ -121,6 +129,14 @@ both the flat and wrapped shapes are accepted.
   - Any failure is caught and reported as `READY` with
     `Initialized in offline fallback mode`, so the UI stays usable; the success message is
     `Models loaded and sessions created successfully`. **Only the latter proves inference is live.**
+- **Image conditioning (`ocr-image-preprocess.js`, `importScripts`):** a pure, DOM-free module that
+  runs before detection. It percentile-stretches under-exposed photos (1 %/99 % luminance, skipped
+  when the image is already full-range or flat) and estimates **skew** with a Sobel-edge projection
+  profile (coarse 2° search over ±15°, 0.5° refinement). Any estimate ≥ 1° that improves the
+  projection score by ≥ 6 % triggers a bilinear rotation to deskew, with white letterboxing. Straight,
+  well-lit cards are returned untouched (same `ImageData` reference). Rotated boxes are reported in
+  the conditioned image's coordinate space; the UI currently counts boxes rather than overlaying them.
+  The estimator is gradient-based so a large shadow gradient is not mistaken for ink.
 - **Detection preprocessing:** dimensions rounded up to multiples of 32 with the longest side capped
   at 960; ImageNet normalization (mean `[0.485, 0.456, 0.406]`, std `[0.229, 0.224, 0.225]`) in
   `NCHW` `[1, 3, H, W]`.
@@ -203,8 +219,9 @@ CSV (formula-injection escaped) and JSON.
 ├── AGENTS.md                  # Agent entry point
 ├── index.html                 # Alpine.js UI, capture controls, review summary, CRM panel
 ├── manifest.json              # PWA metadata and icons
-├── sw.js                      # Service worker (clienthub-v11-cache)
+├── sw.js                      # Service worker (clienthub-v12-cache)
 ├── ocr.worker.js              # ONNX inference, DB post-processing, CTC decoder, extraction
+├── ocr-image-preprocess.js    # DOM-free deskew + percentile contrast conditioning
 ├── ocr-character-dict.js      # 6,625-class PP-OCRv4 dictionary
 ├── ocr-review-workflow.js     # Review tiers and thresholds
 ├── crm-lead-schema.js         # Record normalization and validation
@@ -227,7 +244,8 @@ CSV (formula-injection escaped) and JSON.
 
 ### 5.2 Offline Caching Strategy (`sw.js`)
 
-- **Install:** `CORE_ASSETS` (shell, CRM modules, worker, dictionary, ORT JS, ORT `.mjs` glue) are
+- **Install:** `CORE_ASSETS` (shell, CRM modules, worker, image-conditioning helpers, dictionary,
+  ORT JS, ORT `.mjs` glue) are
   cached with `addAll` — a failure aborts install. `HEAVY_ASSETS` (WASM binaries and both `.onnx`
   models) are cached best-effort with `Promise.allSettled`, so a slow model download never blocks
   install and is retried on the next fetch.
@@ -273,6 +291,8 @@ CSV (formula-injection escaped) and JSON.
 | Voice capture | Working | `tests/phase8.*`, `tests/phase10.voice-pause-and-reset.spec.js` |
 | Mobile PWA shell | Working | `tests/phase9.mobile-pwa.spec.js` |
 | Model wiring + live dispatch | Working | `tests/phase10.task10.1.ocr-model-wiring.spec.js` |
+| Photo conditioning (deskew + contrast) | Working; straight cards untouched | `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js` |
+| Non-Latin (CJK) recognition | Working; lead extraction stays Latin-oriented | `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js` |
 
 Verification:
 

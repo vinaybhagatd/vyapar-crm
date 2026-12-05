@@ -29,7 +29,7 @@ Both icons are present and declared `any maskable`.
 
 ### Offline cache (`sw.js`)
 
-- Cache name `clienthub-v11-cache`.
+- Cache name `clienthub-v12-cache`.
 - `CORE_ASSETS` (shell, Tailwind/Alpine, ORT JS and `.mjs` glue, worker, dictionary, CRM modules,
   voice module) are cached with `addAll` — failure aborts install.
 - `HEAVY_ASSETS` (WASM binaries and both `.onnx` models) use `add(asset).catch(...)` inside

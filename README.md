@@ -56,10 +56,12 @@ The app expects to be served from the **origin root** (`/vendor/…`, `/index.ht
 ```bash
 npx playwright test                                  # full gate
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
+npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 ```
 
 The suite covers OCR autofill, validation, review tiers, CRM store/dedup/export/import, WhatsApp
-links and queue, voice capture, mobile layout, and the model-wiring/end-to-end scan path.
+links and queue, voice capture, mobile layout, the model-wiring/end-to-end scan path, and
+photographed/rotated/non-Latin cards.
 
 ## Layout
 
@@ -67,6 +69,7 @@ links and queue, voice capture, mobile layout, and the model-wiring/end-to-end s
 | :--- | :--- |
 | `index.html` | Alpine.js UI: capture, review summary, CRM, outreach |
 | `ocr.worker.js` | Detection → post-processing → recognition → CTC decode → extraction |
+| `ocr-image-preprocess.js` | DOM-free deskew and contrast conditioning before detection |
 | `ocr-character-dict.js` | 6,625-class PP-OCRv4 character dictionary |
 | `ocr-review-workflow.js` | Confidence thresholds and review tiers |
 | `crm-lead-*.js` | Schema, IndexedDB store, dedup, export, import |
@@ -74,7 +77,7 @@ links and queue, voice capture, mobile layout, and the model-wiring/end-to-end s
 | `voice-capture.js` | Speech-to-text lead capture (ES module) |
 | `models/` | `det_ppocr_v4.onnx` (≈4.7 MB), `rec_ppocr_v4_int8.onnx` (≈37.6 MB, quantised), float `rec_ppocr_v4.onnx` source (111.6 MB, not fetched) |
 | `vendor/ort/` | ONNX Runtime Web + WASM binaries |
-| `sw.js` | Offline cache (`clienthub-v11-cache`) |
+| `sw.js` | Offline cache (`clienthub-v12-cache`) |
 
 Design details: [`DESIGN.md`](DESIGN.md). Current state and known issues:
 [`docs/CLIENTHUB-PROJECT-CONTEXT.md`](docs/CLIENTHUB-PROJECT-CONTEXT.md).
@@ -88,6 +91,8 @@ There is no server component. Card images, OCR output and CRM records stay in th
 
 - The quantised recognition model is ~37.6 MB and still dominates the first load and offline cache; it
   is cached best-effort.
-- Recognition is tuned for Latin-script business cards; heavily rotated, low-light or dense
-  multi-column layouts may need manual correction.
+- Recognition is tuned for Latin-script business cards; heavily rotated (beyond ±15°), very low-light
+  or dense multi-column layouts may need manual correction. Moderate skew and uneven lighting are
+  conditioned automatically, and CJK glyphs decode, but the lead parser (name/company heuristics) is
+  Latin-oriented.
 - Confidence is deterministic (25 points per valid field), not a model probability.

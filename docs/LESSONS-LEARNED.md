@@ -158,7 +158,7 @@ something that actually happened in this repository. Do not record speculation.
   (`index.html:1232-1281`, `1292-1341`), so `toggleVoiceCapture` was wrapped twice. Adding a third
   copy is never the fix — edit in place. **FIXED** — single wrapper in the module script, single
   4,500 ms silence constant.
-- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v11-cache'` and
+- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v12-cache'` and
   `skipWaiting` + `clients.claim`. Any change to a precached asset without a `CACHE_NAME` bump
   leaves returning users on stale files, which looks like "my fix didn't apply".
 - **`HEAVY_ASSETS` caching is best-effort** (`Promise.allSettled`). A failed model download
@@ -180,6 +180,29 @@ something that actually happened in this repository. Do not record speculation.
 - **Build-time tooling is not a runtime dependency.** `scripts/quantize-recognition-model.py` needs
   `onnx`/`onnxruntime`/`Pillow` only to regenerate the asset. Committing both the script and the
   float source keeps the 37.6 MB binary reproducible instead of unexplainable.
+- **Deskew before detection, in one coordinate space.** DB returns axis-aligned boxes, so a rolled
+  card must be rotated *before* detection; rotating crops afterwards only rotates the garbage. After
+  conditioning, detection, box scaling and cropping must all use the conditioned image — mixing
+  coordinates silently shifts every box.
+- **Estimate skew from gradients, not dark pixels.** A photographed card carries a broad shadow
+  gradient; an Otsu/ink mask treats the shadow as ink and drags the baseline estimate away from the
+  text rows. Sobel magnitude + a projection-profile score is robust to that and to uneven lighting.
+- **Conditioning must be identity-preserving.** If a straight, well-lit card is altered even slightly,
+  every existing OCR expectation becomes a moving target. Return the same `ImageData` reference when
+  no rotation and no contrast change are needed, and assert that path explicitly.
+- **Contrast stretch is one-shot by construction.** After a 1 %/99 % percentile stretch the range is
+  already full, so a second pass reports `changed: false`; that property is the guard against
+  repeated amplification across scans.
+- **CJK was a dictionary fact, not a model fact.** `ppocr_keys_v1` already carries the CJK classes, so
+  "non-Latin support" needed evidence (dictionary contains them, CTC round-trips them, the browser
+  returns them), not a new decoder. Name/company heuristics remain Latin-oriented — say so instead of
+  implying full multilingual extraction.
+- **Guard counts are proxies; change them only for the stated reason.** `phase5.task5.2.9` counted
+  `importScripts` calls (2) to keep the worker UI-free. Adding the conditioning module made it 3; the
+  DOM-free assertions still enforce the actual rule. Note the reason in the commit.
+- **Heavy specs contend.** Two specs that each create real ONNX sessions (10.1, 10.5) can exceed
+  their timeouts when the machine is also running another suite. Re-run a failure in isolation before
+  calling it a regression; the full gate is ~1.3 min on a quiet machine.
 
 ---
 
@@ -187,7 +210,7 @@ something that actually happened in this repository. Do not record speculation.
 
 - One task at a time. Smallest safe change. Never batch roadmap items.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
-- Verify facts against the repository, not against prose. As of 2026-12-03 `DESIGN.md` (v1.2) and
+- Verify facts against the repository, not against prose. As of 2026-12-04 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
   not a contract. Re-check any spec claim (path, size, shape, cache name) before relying on it.
 - When a placeholder document has to be filled after the fact, say so in the file. Reconstructed

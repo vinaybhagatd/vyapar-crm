@@ -42,6 +42,15 @@ if (typeof self.PPOCR_CHARACTER_DICT === 'undefined') {
     }
 }
 
+// Phase 10.5: deterministic photo conditioning (deskew + contrast) shared with tests.
+if (typeof self.ClientHubImagePreprocess === 'undefined') {
+    try {
+        importScripts(new URL('./ocr-image-preprocess.js', workerBaseUrl).href);
+    } catch (e) {
+        console.warn('[OCR Worker] Image preprocessor unavailable, using raw pixels');
+    }
+}
+
 let detSession = null;
 let recSession = null;
 
@@ -1118,10 +1127,39 @@ async function handleRunOcr(payload) {
             throw new Error('No image data provided for OCR inference');
         }
 
-        const { targetWidth, targetHeight } = calculateTargetDimensions(imageData.width, imageData.height);
+        // 0. Condition photographed cards before detection: lift under-exposure,
+        // then correct moderate camera skew. Both steps are deterministic and
+        // pure; straight, well-lit cards are returned untouched.
+        let workingImage = imageData;
+        let preprocessing = {
+            skewAngle: 0,
+            rotationApplied: false,
+            contrastNormalized: false
+        };
+
+        if (
+            self.ClientHubImagePreprocess &&
+            typeof self.ClientHubImagePreprocess.preprocessImageData === 'function'
+        ) {
+            try {
+                const conditioned = self.ClientHubImagePreprocess.preprocessImageData(imageData);
+                if (conditioned && conditioned.imageData) {
+                    workingImage = conditioned.imageData;
+                    preprocessing = {
+                        skewAngle: conditioned.skewAngle,
+                        rotationApplied: conditioned.rotationApplied,
+                        contrastNormalized: conditioned.contrastNormalized
+                    };
+                }
+            } catch (error) {
+                console.warn('[OCR Worker] Image conditioning skipped:', error && error.message ? error.message : error);
+            }
+        }
+
+        const { targetWidth, targetHeight } = calculateTargetDimensions(workingImage.width, workingImage.height);
 
         // 1. Preprocess input image into tensor
-        const inputTensor = preprocessImage(imageData, targetWidth, targetHeight);
+        const inputTensor = preprocessImage(workingImage, targetWidth, targetHeight);
 
         // 2. Run text detection inference session
         const feeds = { [detSession.inputNames[0]]: inputTensor };
@@ -1137,8 +1175,8 @@ async function handleRunOcr(payload) {
             outputTensor.data,
             detWidth,
             detHeight,
-            imageData.width,
-            imageData.height,
+            workingImage.width,
+            workingImage.height,
             {
                 thresh: 0.3,
                 boxThresh: 0.5,
@@ -1150,7 +1188,7 @@ async function handleRunOcr(payload) {
         const lineTexts = [];
 
         for (const box of boxes) {
-            const crop = cropTextRegion(imageData, box);
+            const crop = cropTextRegion(workingImage, box);
             if (!crop || crop.width < 1 || crop.height < 1) {
                 continue;
             }
@@ -1181,7 +1219,8 @@ async function handleRunOcr(payload) {
                 text: ocrResult.text,
                 ocrResult,
                 lead,
-                validation
+                validation,
+                preprocessing
             }
         );
 

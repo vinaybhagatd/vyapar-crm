@@ -186,11 +186,13 @@ test.describe('Phase 5 - Task 5.2.9 No UI Logic Implemented', () => {
         expect(workerCode).not.toMatch(/\bwindow\s*\.\s*addEventListener\b/);
         expect(workerCode).not.toMatch(/\bself\s*\.\s*document\b/);
 
-        // Worker imports are limited to ORT and the character dictionary.
+        // Worker imports are limited to ORT, the character dictionary and the
+        // Phase 10.5 image-conditioning helpers.
         const importCalls = workerCode.match(/importScripts\s*\(/g) || [];
-        expect(importCalls.length).toBe(2);
+        expect(importCalls.length).toBe(3);
         expect(workerCode).toContain('ortScriptUrl');
         expect(workerCode).toContain('./ocr-character-dict.js');
+        expect(workerCode).toContain('./ocr-image-preprocess.js');
     });
 
     test('no presentation or styling logic is embedded in the worker', async () => {
