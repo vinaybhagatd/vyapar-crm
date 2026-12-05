@@ -148,3 +148,12 @@ Every response must contain:
 When uncertain:
 Choose the smallest safe change.
 Optimize for stability over speed.
+
+If the response exceeds 500 words:
+
+Break the task into smaller tasks.
+
+Generate only the first task.
+
+Do not generate multi-task plans.
+
