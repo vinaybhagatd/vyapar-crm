@@ -41,8 +41,8 @@ and manages customer leads without cloud connectivity or paid OCR APIs.
 | **Character Set** | `ocr-character-dict.js` | 6,625 classes: `blank` (0) + 6,623 `ppocr_keys_v1` entries + space (last). |
 | **Local Storage** | **IndexedDB** `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | Persists CRM records offline. `localStorage` holds only `clienthub_last_backup_at`. |
 | **OCR Script Coverage** | `ocr-character-dict.js` + conditioning | Chinese (CJK) classes are present in `ppocr_keys_v1` and verified end to end; Cyrillic/Greek coverage is incidental and only a handful of glyphs exist, so it is not claimed. |
-| **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v12-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
-| **Hosting** | Static files at the origin root; `npx serve .` locally; `.github/workflows/deploy.yml` publishes to GitHub Pages on push to `main`; `netlify.toml` adds `no-store` for `/sw.js` | UI assets are referenced root-absolute (`/vendor/…`, `/sw.js`), while the worker resolves its own assets relative to its URL. Serve from the origin root (or configure rewrites). GitHub Pages ignores custom headers, so SW updates rely on `skipWaiting()` + `clients.claim()`. |
+| **Offline Caching** | **Service Worker** (`sw.js`) + `manifest.json` | Cache `clienthub-v14-cache`; core assets precached with `addAll`, heavy WASM/ONNX best-effort. |
+| **Hosting** | Static files from any path; `npx serve .` locally; `.github/workflows/deploy.yml` publishes to GitHub Pages on push to `main`; `netlify.toml` adds `no-store` for `/sw.js` | Every UI asset is referenced deployment-relative (`vendor/…`, `manifest.json`, `register('./sw.js')`), so the app boots from the origin root *and* from a subpath such as `/vyapar-crm/` with no rewrites. The worker resolves its own assets relative to its URL. GitHub Pages ignores custom headers, so SW updates rely on `skipWaiting()` + `clients.claim()`. |
 
 ---
 
@@ -219,7 +219,7 @@ CSV (formula-injection escaped) and JSON.
 ├── AGENTS.md                  # Agent entry point
 ├── index.html                 # Alpine.js UI, capture controls, review summary, CRM panel
 ├── manifest.json              # PWA metadata and icons
-├── sw.js                      # Service worker (clienthub-v12-cache)
+├── sw.js                      # Service worker (clienthub-v14-cache)
 ├── ocr.worker.js              # ONNX inference, DB post-processing, CTC decoder, extraction
 ├── ocr-image-preprocess.js    # DOM-free deskew + percentile contrast conditioning
 ├── ocr-character-dict.js      # 6,625-class PP-OCRv4 dictionary

@@ -62,7 +62,7 @@ test.describe('Phase 7.5.1 - Header Modernization', () => {
       const header = page.locator('header');
       await expect(header.locator('h1')).toHaveText('ClientHub');
       await expect(header.locator('p')).toHaveText('Offline-First Business Card & Lead OCR');
-      await expect(header.locator('img')).toHaveAttribute('src', '/Icon-ClientHub-v1.1.png');
+      await expect(header.locator('img')).toHaveAttribute('src', 'Icon-ClientHub-v1.1.png');
       await expect(header).toContainText('Offline Ready');
 
       // 3. The dark identity treatment is actually applied by the prebuilt stylesheet.
@@ -113,8 +113,8 @@ test.describe('Phase 7.5.1 - Header Modernization', () => {
 
     // index.html is a core precached asset, so its change must ship under a new cache name.
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    expect(sw).toContain("const CACHE_NAME = 'clienthub-v13-cache';");
+    expect(sw).toContain("const CACHE_NAME = 'clienthub-v14-cache';");
     expect(sw).toContain('"./index.html"');
-    expect(sw).not.toContain('clienthub-v12-cache');
+    expect(sw).not.toContain('clienthub-v13-cache');
   });
 });

@@ -1,10 +1,10 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-05 (Task 10.6)
-**Repository HEAD:** `main` after Task 10.6 GitHub Pages LFS deploy fix — previous code commit
-`2eafc06` (`chore(config): record the local LM Studio provider`)
-**Working tree at last audit:** clean (62/62 Playwright green)
-**Resume point:** Phase 10 is complete (Tasks 10.1–10.6) and Task 7.5.1 (header) is complete.
+**Last updated:** 2026-12-05 (Task 10.7)
+**Repository HEAD:** `main` after Task 10.7 subpath-portable asset paths — previous code commit
+`57a12a7` (`fix(ci): publish the Pages artifact instead of a Jekyll branch build`)
+**Working tree at last audit:** clean (64/64 Playwright green)
+**Resume point:** Phase 10 is complete (Tasks 10.1–10.7) and Task 7.5.1 (header) is complete.
 Next work needs a new task specification. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -19,8 +19,13 @@ State at session close, 2026-12-05:
 
 - **Shipped:** `72bde6c` (OCR wiring), the Task 10.2 docs pass, `a116b7b` (hygiene), the Task 10.4
   quantised-recognition-model change, Task 10.5 photo conditioning + CJK evidence, Task 7.5.1
-  header modernization, and Task 10.6 GitHub Pages LFS deploy fix. All on `main`.
-- **Gate:** `npx playwright test` → 62 passed / 0 failed. Tree clean.
+  header modernization, Task 10.6 GitHub Pages deploy fix (`lfs: true` + Pages source switched to
+  `build_type: workflow`), and Task 10.7 subpath-portable asset paths. All on `main`.
+- **Gate:** `npx playwright test` → 64 passed / 0 failed. Tree clean.
+- **The live site now works end to end.** `https://vinaybhagatd.github.io/vyapar-crm/` serves the real
+  models (4.7 MB detection, 37.6 MB INT8 recognition), the worker reports `Models loaded and sessions
+  created successfully`, and — after Task 10.7 — Alpine mounts, Tailwind applies and every CRM module
+  loads under the `/vyapar-crm/` prefix.
 - **Real inference is live.** `INIT` reports `READY — Models loaded and sessions created
   successfully` in ~2.7 s (was ~5.0 s on the float model; fallback mode is ~2 s). The 37.6 MB INT8
   recognition model loads over `npx serve .`; a synthetic business card returns
@@ -81,7 +86,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v13-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
+| Offline cache | `sw.js`, cache name `clienthub-v14-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -191,8 +196,31 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 10.6 (Pages LFS deploy) and Task 7.5.1 (header modernization) shipped
-2026-12-05; Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+**None open.** Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
+Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 10.7 — Subpath-portable asset paths — COMPLETE (gate 64/64).**
+
+Once Task 10.6 made Pages serve the artifact, the live site was still unusable: `index.html`
+referenced 14 assets with **root-absolute** paths (`/vendor/alpine.min.js`, `/crm-*.js`,
+`register('/sw.js')`, `/manifest.json`). A GitHub Pages project site is served from `/vyapar-crm/`,
+so every one of those resolved to the domain root and 404'd — `window.Alpine` was `undefined`, the
+panel never mounted, the header rendered transparent and `#ocr-status` stayed `IDLE`, while the
+worker (already relative) reported `READY`. Measured, then fixed:
+
+| File | Change |
+| :--- | :--- |
+| `index.html` | 13 `href`/`src` values → relative; `register('./sw.js')` so the SW scope is the deployment directory |
+| `manifest.json` | `start_url: "./index.html"`, `scope: "./"`, relative icon sources |
+| `sw.js` | `CACHE_NAME` → `clienthub-v14-cache` (two precached core assets changed) |
+| `DESIGN.md`, `README.md` | Hosting rows corrected: no longer claims root-absolute paths or that subpath hosting needs rewrites |
+
+Guard: `tests/phase10.task10.7.subpath-portability.spec.js` — asserts no root-absolute asset
+references, and boots the app from a `/vyapar-crm/` prefix asserting Alpine mounts, `slate-900`
+header computes, both CRM globals exist, the SW registers at `/vyapar-crm/`, `#ocr-status` reaches
+`READY`, and zero requests 404 inside the deployment directory. Two existing assertions were
+updated deliberately (the header spec's absolute icon `src`, and its pinned cache name); every other
+assertion in that spec is untouched.
 
 **Task 10.6 — GitHub Pages LFS deploy fix — COMPLETE (CI only, gate 62/62).**
 
@@ -311,7 +339,7 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**GREEN — 62 passed / 0 failed, 2026-12-05, on the current `main`.**
+**GREEN — 64 passed / 0 failed, 2026-12-05, on the current `main`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -350,6 +378,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase10.task10.5.ocr-accuracy-breadth.spec.js` | Skew estimate/rotation, contrast stretch, identity path, CJK decode, worker/cache wiring, rotated + noisy + CJK end to end |
 | `phase7.task7.5.1.header-modernization.spec.js` | Dark header applied, structure/ids intact, no overflow, clean markup, cache bump |
 | `phase10.task10.6.pages-lfs-deploy.spec.js` | Workflow checks out LFS + guards pointers; local models are real binaries |
+| `phase10.task10.7.subpath-portability.spec.js` | No root-absolute asset refs; app boots, styles, mounts and registers its SW from a `/vyapar-crm/` prefix with zero 404s |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -389,17 +418,23 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v13-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v14-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
-3. **[Low] Root-absolute paths.** `manifest.json` uses `start_url: "/index.html"` and `scope: "/"`,
-   and `index.html` loads `/vendor/…`; the app must be served from the origin root. Subpath hosting
-   would need rewrites or relative paths.
-4. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
+3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
    functional placeholders, not designed artwork.
-5. **[Low] OCR spacing edge case.** Country-code + number can lose a space
+4. **[Low] OCR spacing edge case.** Country-code + number can lose a space
    (`+91 98765 43210` → `+9198765 43210`). Digit-only validation absorbs it, so autofill and
    confidence are unaffected; documented rather than fixed to avoid destabilising recognition.
+
+### Resolved — 2026-12-05 (Task 10.7, subpath deployment)
+
+- **Every UI asset 404'd under `/vyapar-crm/`.** `index.html` referenced 14 assets root-absolutely
+  (`/vendor/alpine.min.js`, `/crm-*.js`, `register('/sw.js')`, `/manifest.json`) and `manifest.json`
+  used `start_url: "/index.html"` / `scope: "/"`. A Pages project site is served from a subpath, so
+  Alpine never loaded, the panel never mounted and the header stayed transparent while OCR still
+  reported `READY`. All references are now deployment-relative and the SW scope follows the
+  deployment directory. Guard: `tests/phase10.task10.7.subpath-portability.spec.js`.
 
 ### Resolved — 2026-12-05 (Task 10.6, GitHub Pages deployment)
 
@@ -671,6 +706,41 @@ Gate: **62/62**.
 
 ---
 
+### 2026-12-05 — Task 10.7: subpath-portable asset paths
+
+Task 10.6 made Pages serve the real models, but the live page was unstyled and inert. Measured in
+headless Chromium against `https://vinaybhagatd.github.io/vyapar-crm/`:
+
+| Observation | Value |
+| :--- | :--- |
+| `typeof window.Alpine` | `undefined` |
+| Panel mounted (`__x`) | `false` |
+| Header computed background | `rgba(0, 0, 0, 0)` (expected `rgb(15, 23, 42)`) |
+| `#ocr-status` | `Status: IDLE` |
+| Failed requests | `https://vinaybhagatd.github.io/vendor/tailwind.css`, `…/vendor/alpine.min.js`, `…/crm-lead-*.js`, `…/ocr-review-workflow.js` |
+
+`index.html` used **root-absolute** asset paths; a project Pages site lives at `/vyapar-crm/`, so they
+resolved to the domain root. The worker was already relative, which is why OCR said `READY` while the
+UI never existed.
+
+| File | Change |
+| :--- | :--- |
+| `index.html` | 13 `href`/`src` → relative; `register('./sw.js')` |
+| `manifest.json` | `start_url: "./index.html"`, `scope: "./"`, relative icon `src` values |
+| `sw.js` | `CACHE_NAME` → `clienthub-v14-cache` |
+| `DESIGN.md`, `README.md` | Hosting claims corrected (no root-absolute paths, no rewrite requirement) |
+| `tests/phase10.task10.7.subpath-portability.spec.js` | New, 2 tests |
+| `tests/phase7.task7.5.1.header-modernization.spec.js` | 2 assertions updated deliberately: the absolute icon `src`, and the pinned cache name (`v13` → `v14`) |
+
+The new spec serves the project under a `/vyapar-crm/` prefix with a hand-rolled server (correct
+`.mjs`/`.onnx` MIME and `Content-Length`) and asserts Alpine mounts, the `slate-900` header computes,
+`ClientHubLeadStore`/`ClientHubWhatsAppQueue` exist, the SW registers at `/vyapar-crm/`, `#ocr-status`
+reaches `READY`, and no request inside the deployment directory 404s. It fails on the old markup.
+
+Gate: **64/64**.
+
+---
+
 ## Release Checklist
 
 Run in order; stop at the first failure.
@@ -678,9 +748,12 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 62/62 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test` → expect 64/64 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v13-cache`).
+      (currently `clienthub-v14-cache`).
+- [ ] If `index.html` asset references or `manifest.json` changed → run
+      `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
+      `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.
 - [ ] If `ocr.worker.js` model wiring changed → run the model-wiring spec and state explicitly
       whether the run used real inference or fallback mode.
 - [ ] If a model asset changed → re-run `python scripts/quantize-recognition-model.py --verify` and

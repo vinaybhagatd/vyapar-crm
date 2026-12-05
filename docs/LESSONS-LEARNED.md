@@ -158,7 +158,7 @@ something that actually happened in this repository. Do not record speculation.
   (`index.html:1232-1281`, `1292-1341`), so `toggleVoiceCapture` was wrapped twice. Adding a third
   copy is never the fix — edit in place. **FIXED** — single wrapper in the module script, single
   4,500 ms silence constant.
-- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v12-cache'` and
+- **Service-worker cache pinning.** `sw.js` uses `CACHE_NAME = 'clienthub-v14-cache'` and
   `skipWaiting` + `clients.claim`. Any change to a precached asset without a `CACHE_NAME` bump
   leaves returning users on stale files, which looks like "my fix didn't apply".
 - **`HEAVY_ASSETS` caching is best-effort** (`Promise.allSettled`). A failed model download
@@ -230,6 +230,18 @@ something that actually happened in this repository. Do not record speculation.
   v3.10.0">` — even for a file that is not tracked in the repository. `gh api repos/…/pages` reports
   `build_type`; it must be `workflow`. Verify deployed assets by fetching them and checking byte
   size, never by trusting a green checkmark.
+- **A green page is not a working page.** After the models finally deployed, the live app was still
+  broken: `index.html` used root-absolute asset paths (`/vendor/alpine.min.js`, `/crm-*.js`,
+  `register('/sw.js')`), and a Pages *project* site is served from `/vyapar-crm/`, so every UI asset
+  404'd. The worker was already relative, so OCR reported `READY` while `window.Alpine` was
+  `undefined` and the panel never mounted — the most misleading combination possible. Always assert
+  the app *mounted* (`Alpine.$data(panel)` truthy, header computed background), not merely that a
+  status string arrived. Test a subpath deployment, not just the origin root: local `npx serve .`
+  hides this class of defect by construction.
+- **Guards that pin a literal (cache name, class lists, `importScripts` counts) must be updated in
+  the same commit as the bump, and the reason stated.** `phase7.task7.5.1` pins
+  `clienthub-v14-cache`; bumping `CACHE_NAME` without touching that assertion turns a correct change
+  into a red gate. Change the literal, keep every other assertion intact.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,

@@ -48,8 +48,8 @@ Any static host works, but it must:
 - **Netlify / any static host:** deploy the repository root; `netlify.toml` adds the `no-store`
   header for `/sw.js`.
 
-The app expects to be served from the **origin root** (`/vendor/…`, `/index.html` in the manifest,
-`scope: /`), so subpath hosting needs rewrites.
+The app is **path-portable**: every UI asset is referenced deployment-relative, so it boots from the
+origin root (`http://localhost:3000/`) and from a subpath (`https://…/vyapar-crm/`) without rewrites.
 
 ## Tests
 
@@ -77,7 +77,7 @@ photographed/rotated/non-Latin cards.
 | `voice-capture.js` | Speech-to-text lead capture (ES module) |
 | `models/` | `det_ppocr_v4.onnx` (≈4.7 MB), `rec_ppocr_v4_int8.onnx` (≈37.6 MB, quantised), float `rec_ppocr_v4.onnx` source (111.6 MB, not fetched) |
 | `vendor/ort/` | ONNX Runtime Web + WASM binaries |
-| `sw.js` | Offline cache (`clienthub-v12-cache`) |
+| `sw.js` | Offline cache (`clienthub-v14-cache`) |
 
 Design details: [`DESIGN.md`](DESIGN.md). Current state and known issues:
 [`docs/CLIENTHUB-PROJECT-CONTEXT.md`](docs/CLIENTHUB-PROJECT-CONTEXT.md).

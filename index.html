@@ -6,16 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f172a" />
     <title>ClientHub — Offline OCR &amp; Lead Capture</title>
-    <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/png" href="/Icon-ClientHub-v1.1.png" />
-    <link rel="stylesheet" href="/vendor/tailwind.css" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="Icon-ClientHub-v1.1.png" />
+    <link rel="stylesheet" href="vendor/tailwind.css" />
 </head>
 
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased pb-24">
 <main class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
         <header class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 p-4 shadow-sm">
             <div class="flex items-center gap-3">
-                <img src="/Icon-ClientHub-v1.1.png" alt="ClientHub" class="w-9 h-9 rounded-lg object-cover" />
+                <img src="Icon-ClientHub-v1.1.png" alt="ClientHub" class="w-9 h-9 rounded-lg object-cover" />
                 <div>
                     <h1 class="text-lg font-bold tracking-tight text-white">ClientHub</h1>
                     <p class="text-xs text-slate-400">Offline-First Business Card &amp; Lead OCR</p>
@@ -501,14 +501,14 @@
         </section>
     </main>
 
-    <script src="/ocr-review-workflow.js"></script>
-    <script src="/crm-lead-schema.js"></script>
-    <script src="/crm-lead-store.js"></script>
-    <script src="/crm-lead-dedup.js"></script>
-    <script src="/crm-lead-export.js"></script>
-    <script src="/crm-lead-import.js"></script>
-    <script src="/crm-whatsapp-link.js"></script>
-    <script src="/crm-whatsapp-queue.js"></script>
+    <script src="ocr-review-workflow.js"></script>
+    <script src="crm-lead-schema.js"></script>
+    <script src="crm-lead-store.js"></script>
+    <script src="crm-lead-dedup.js"></script>
+    <script src="crm-lead-export.js"></script>
+    <script src="crm-lead-import.js"></script>
+    <script src="crm-whatsapp-link.js"></script>
+    <script src="crm-whatsapp-queue.js"></script>
     <script>
         function applyWorkerCompletePayload(state, messageData) {
             const data = messageData && typeof messageData === 'object' ? messageData : {};
@@ -1241,7 +1241,7 @@
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js').catch(() => { });
+                navigator.serviceWorker.register('./sw.js').catch(() => { });
             });
         }
 </script>
@@ -1305,7 +1305,7 @@
     };
 })();
 </script>
-<script defer src="/vendor/alpine.min.js"></script>
+<script defer src="vendor/alpine.min.js"></script>
 
 <nav id="clienthub-bottom-nav" aria-label="Primary mobile navigation" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200/90 px-3 py-1.5">
   <div class="max-w-3xl mx-auto grid grid-cols-3 gap-1 text-center">
