@@ -70,6 +70,24 @@ something that actually happened in this repository. Do not record speculation.
 
 ## OCR lessons
 
+- **Budget the phase, not the model.** ORT Web fetches its WASM runtime lazily inside the first
+  `InferenceSession.create`, so in this worker the *detector* phase carries `jsep.wasm` (29.5 MB) plus
+  the detector graph (4.7 MB) = 34.3 MB, while the recogniser phase carries 37.6 MB. A 30 s detector
+  budget sized for a 4.7 MB file aborted at ~31 s on a 550 KB/s link — the exact reported symptom.
+  Budgets are now 180 s / 300 s with `INIT_BUDGET_FLOOR_BYTES_PER_SEC = 250000` as the stated floor,
+  and the spec computes capacity from the real file sizes instead of trusting the number.
+- **A timeout only delays *slow* links; hard failures still fail fast.** A 404, a bad graph or
+  `ErrorDeviceOutOfMemory` rejects the session promise immediately, so raising a budget to 180 s does
+  not leave the UI waiting three minutes when a deployment is genuinely broken.
+- **Verify a network-timeout fix with a throttled server, not by reading the constant.** Serving the
+  project in 64 KB chunks at 550 KB/s reproduced the failure exactly; after the fix the same run gave
+  `detector` at 1.3 s, `recogniser` at 68.1 s and `READY — Models loaded and sessions created
+  successfully` at 140.4 s with no fallback. That is the difference between "the number is bigger" and
+  "the user's case now works".
+- **Precache only the runtime variant the build actually requests.** `HEAVY_ASSETS` listed four WASM
+  variants (91 MB); only `ort-wasm-simd-threaded.jsep.wasm` is ever fetched. The other 61.4 MB of
+  install traffic competed with worker `INIT` for the same bandwidth on a cold load. Dropping them
+  from the precache changes no capability — the files stay in the artifact for an online fetch.
 - **The worker URL is the contract.** `workerBaseUrl` handles the `blob:` case by falling back to
   `self.origin`; every model and WASM path is built with `new URL(relative, workerBaseUrl)`.
   A wrong base silently turns into a 404, which is caught and downgraded to fallback mode — the UI

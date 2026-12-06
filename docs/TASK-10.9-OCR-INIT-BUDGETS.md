@@ -1,6 +1,6 @@
 # Task 10.9 — OCR init budgets and first-run loading feedback
 
-**Status:** Specification — awaiting approval
+**Status:** Implemented (gate 73/73). Measured at 550 KB/s: `READY` with real models at 140.4 s.
 **Depends on:** Task 10.1 (model wiring), Task 10.8 (workspace tabs) — gate 68/68
 **Touches:** `ocr.worker.js`, `index.html`, `sw.js`, three guard literals, one new spec
 **Does not touch:** model assets, `ocr-character-dict.js`, `ocr-image-preprocess.js`,

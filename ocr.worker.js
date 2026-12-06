@@ -96,8 +96,15 @@ const DET_MODEL_PATH = './models/det_ppocr_v4.onnx';
 // Same 6,625-class output; decoded text matches the float model on realistic
 // crops. Rebuild/verify with scripts/quantize-recognition-model.py.
 const REC_MODEL_PATH = './models/rec_ppocr_v4_int8.onnx';
-const DET_INIT_TIMEOUT_MS = 30000;
-const REC_INIT_TIMEOUT_MS = 120000;
+// Budgets are sized against the payload each phase actually transfers, not guessed.
+// The detector phase also bootstraps the ORT WASM runtime: ORT fetches
+// ort-wasm-simd-threaded.jsep.wasm (~29.5 MB) lazily on the first
+// InferenceSession.create, so that phase carries wasm + detector model.
+//   detector phase   29.5 MB wasm + 4.7 MB model = 34.3 MB -> 137 s at the floor
+//   recogniser phase                            = 37.6 MB -> 150 s at the floor
+const INIT_BUDGET_FLOOR_BYTES_PER_SEC = 250000;
+const DET_INIT_TIMEOUT_MS = 180000;
+const REC_INIT_TIMEOUT_MS = 300000;
 
 function withInitTimeout(promise, ms = DET_INIT_TIMEOUT_MS) {
     return Promise.race([
@@ -114,9 +121,15 @@ async function handleInit() {
             const detModelUrl = new URL(DET_MODEL_PATH, workerBaseUrl).href;
             const recModelUrl = new URL(REC_MODEL_PATH, workerBaseUrl).href;
 
+            // Phase-level progress only: ORT exposes no byte-progress hook, and these
+            // messages exist so a slow first load is explainable instead of looking hung.
+            sendStatus('INIT_PROGRESS', 'Loading OCR engine (first run ~34 MB)', { phase: 'detector' });
+
             detSession = await withInitTimeout(ort.InferenceSession.create(detModelUrl, {
                 executionProviders: ['wasm']
             }), DET_INIT_TIMEOUT_MS);
+
+            sendStatus('INIT_PROGRESS', 'Loading text recogniser (~38 MB)', { phase: 'recogniser' });
 
             recSession = await withInitTimeout(ort.InferenceSession.create(recModelUrl, {
                 executionProviders: ['wasm']

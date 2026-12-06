@@ -1,10 +1,10 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-06 (Task 10.8)
-**Repository HEAD:** `main` after Task 10.8 workspace tabs — previous code commit
+**Last updated:** 2026-12-06 (Task 10.9)
+**Repository HEAD:** `main` after Task 10.9 OCR init budgets — previous code commit
 `1e8c8ca` (`fix(ui): reference every asset relative to the deployment path`)
-**Working tree at last audit:** clean (68/68 Playwright green)
-**Resume point:** Phase 10 is complete (Tasks 10.1–10.8) and Task 7.5.1 (header) is complete.
+**Working tree at last audit:** clean (73/73 Playwright green)
+**Resume point:** Phase 10 is complete (Tasks 10.1–10.9) and Task 7.5.1 (header) is complete.
 Next work needs a new task specification. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -21,7 +21,7 @@ State at session close, 2026-12-05:
   quantised-recognition-model change, Task 10.5 photo conditioning + CJK evidence, Task 7.5.1
   header modernization, Task 10.6 GitHub Pages deploy fix (`lfs: true` + Pages source switched to
   `build_type: workflow`), and Task 10.7 subpath-portable asset paths. All on `main`.
-- **Gate:** `npx playwright test` → 68 passed / 0 failed. Tree clean.
+- **Gate:** `npx playwright test` → 73 passed / 0 failed. Tree clean.
 - **The live site now works end to end.** `https://vinaybhagatd.github.io/vyapar-crm/` serves the real
   models (4.7 MB detection, 37.6 MB INT8 recognition), the worker reports `Models loaded and sessions
   created successfully`, and — after Task 10.7 — Alpine mounts, Tailwind applies and every CRM module
@@ -86,7 +86,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v15-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
+| Offline cache | `sw.js`, cache name `clienthub-v16-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -196,18 +196,30 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 10.9 (OCR init budgets) is **specified and awaiting approval** —
-`docs/TASK-10.9-OCR-INIT-BUDGETS.md`; no code written yet. Task 10.8 (workspace tabs) shipped
+**None open.** Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
 2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
 Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
 
-**Task 10.9 — OCR init budgets — SPECIFIED, not implemented.** Cold first visits still fall back on
-slow links: the 30 s detector budget also has to carry the ~29.5 MB ORT WASM runtime, so the phase is
-34.3 MB and needs ~62 s at the measured ~550 KB/s. The spec raises the budgets to 180 s / 300 s
-(justified against a documented 0.25 MB/s floor rather than a magic number), adds additive
-`INIT_PROGRESS` phase messages plus an `#ocr-loading-hint` element, removes three never-used WASM
-variants from the SW precache (−61.4 MB of competing traffic), and bumps the cache to
-`clienthub-v16-cache`. Expected gate afterwards: 73/73.
+**Task 10.9 — OCR init budgets and first-run loading feedback — COMPLETE (gate 73/73).**
+
+Cold first visits used to fall back on slow links. Root cause, measured: the 30 s **detector** budget
+also had to carry the ORT WASM runtime that ORT fetches lazily inside the first
+`InferenceSession.create`, so that phase transferred 29,520,971 (jsep.wasm) + 4,745,517 (det model)
+= 34.3 MB and needed ~62 s at the ~550 KB/s measured from Pages.
+
+| File | Change |
+| :--- | :--- |
+| `ocr.worker.js` | `DET_INIT_TIMEOUT_MS` 30 s → **180 s**, `REC_INIT_TIMEOUT_MS` 120 s → **300 s**, plus `INIT_BUDGET_FLOOR_BYTES_PER_SEC = 250000` as the documented design floor; two additive `INIT_PROGRESS` messages (`detector` before det create, `recogniser` before rec create) |
+| `index.html` | `initHintMessage` state + `INIT_PROGRESS` branch (does not touch `ocrStatus`) + `#ocr-loading-hint` element beside `#ocr-status` |
+| `sw.js` | `HEAVY_ASSETS` keeps only `ort-wasm-simd-threaded.jsep.wasm` + the two models (three never-used WASM variants dropped from precache, −61.4 MB of install traffic competing with worker INIT; files stay in the artifact); `CACHE_NAME` → `clienthub-v16-cache` |
+| `tests/phase10.task10.9.ocr-init-budgets.spec.js` | New, 5 tests |
+| 7.5.1 / 10.7 / 10.8 specs | One cache literal each, `v15` → `v16` |
+
+Verification is **measured, not just structural**. With the project served at 550 KB/s (throttled
+streaming server, the failing case): `INIT_PROGRESS detector` at 1.3 s, `recogniser` at 68.1 s,
+`READY — Models loaded and sessions created successfully` at **140.4 s**, no fallback. The old 30 s
+budget aborted at 31 s, which is exactly the reported symptom. Under the new budgets the detector
+phase (66.8 s actual) and recogniser phase (72.3 s actual) both fit.
 
 **Task 10.8 — Workspace tabs — COMPLETE (gate 68/68).**
 
@@ -378,7 +390,7 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**GREEN — 68 passed / 0 failed, 2026-12-06, on the current `main`.**
+**GREEN — 73 passed / 0 failed, 2026-12-06, on the current `main`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -419,6 +431,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase10.task10.6.pages-lfs-deploy.spec.js` | Workflow checks out LFS + guards pointers; local models are real binaries |
 | `phase10.task10.7.subpath-portability.spec.js` | No root-absolute asset refs; app boots, styles, mounts and registers its SW from a `/vyapar-crm/` prefix with zero 404s |
 | `phase10.task10.8.workspace-tabs.spec.js` | Accessible 3-tab workspace: ARIA wiring, 44 px tab targets, all panels visible on desktop, one panel at a time on a phone, bottom-nav tab switching, save/persistence/delete across tabs, markup hygiene |
+| `phase10.task10.9.ocr-init-budgets.spec.js` | Init budgets cover the real phase payload at the 0.25 MB/s floor; `INIT_PROGRESS` arrives before `READY`; first-run hint shows/hides without changing `#ocr-status`; SW precaches only the jsep variant and bumps to `v16`; markup hygiene |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -458,7 +471,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v15-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v16-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
@@ -788,9 +801,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 68/68 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test` → expect 73/73 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v15-cache`).
+      (currently `clienthub-v16-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

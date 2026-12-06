@@ -1,5 +1,5 @@
 // sw.js - Resilient Offline-First Service Worker
-const CACHE_NAME = 'clienthub-v15-cache';
+const CACHE_NAME = 'clienthub-v16-cache';
 const CORE_ASSETS = [
     "./",
     "./index.html",
@@ -26,10 +26,11 @@ const CORE_ASSETS = [
     "./voice-capture.js"
 ];
 const HEAVY_ASSETS = [
-    "./vendor/ort/ort-wasm-simd-threaded.asyncify.wasm",
+    // Only the jsep WASM variant is ever requested by the shipped ORT build.
+    // Precaching the asyncify / jspi / plain variants added 61.4 MB of install
+    // traffic that competed with the worker's own model fetches on a cold load.
+    // They remain in the artifact, so an online runtime fetch still works.
     "./vendor/ort/ort-wasm-simd-threaded.jsep.wasm",
-    "./vendor/ort/ort-wasm-simd-threaded.jspi.wasm",
-    "./vendor/ort/ort-wasm-simd-threaded.wasm",
     "./models/det_ppocr_v4.onnx",
     "./models/rec_ppocr_v4_int8.onnx"
 ];
