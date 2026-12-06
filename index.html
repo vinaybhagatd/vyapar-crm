@@ -99,6 +99,44 @@
                 <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback"
                     class="text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded px-2.5 py-1"></p>
 
+            <!-- Workspace tabs: Capture / Leads / WhatsApp (collapsed to one panel on phones) -->
+            <div id="workspace-tablist" role="tablist" aria-label="Workspace sections"
+                class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-slate-100 border border-slate-200">
+                <button id="tab-capture" type="button" role="tab" data-tab="capture"
+                    aria-controls="tab-panel-capture" :aria-selected="activeTab === 'capture'"
+                    @click="setActiveTab('capture')"
+                    @keydown.arrow-right.prevent="setActiveTab('crm')"
+                    @keydown.arrow-left.prevent="setActiveTab('whatsapp')"
+                    :class="activeTab === 'capture' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+                    class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
+                    style="min-height:44px">
+                    Capture
+                </button>
+                <button id="tab-crm" type="button" role="tab" data-tab="crm"
+                    aria-controls="tab-panel-crm" :aria-selected="activeTab === 'crm'"
+                    @click="setActiveTab('crm')"
+                    @keydown.arrow-right.prevent="setActiveTab('whatsapp')"
+                    @keydown.arrow-left.prevent="setActiveTab('capture')"
+                    :class="activeTab === 'crm' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+                    class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
+                    style="min-height:44px">
+                    Leads / CRM
+                </button>
+                <button id="tab-whatsapp" type="button" role="tab" data-tab="whatsapp"
+                    aria-controls="tab-panel-whatsapp" :aria-selected="activeTab === 'whatsapp'"
+                    @click="setActiveTab('whatsapp')"
+                    @keydown.arrow-right.prevent="setActiveTab('capture')"
+                    @keydown.arrow-left.prevent="setActiveTab('crm')"
+                    :class="activeTab === 'whatsapp' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+                    class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
+                    style="min-height:44px">
+                    WhatsApp Outreach
+                </button>
+            </div>
+
+            <!-- Tab panel: Capture (OCR upload + extracted lead fields) -->
+            <div id="tab-panel-capture" role="tabpanel" aria-labelledby="tab-capture"
+                x-show="isTabVisible('capture')" class="space-y-5">
             <!-- Image Capture Controls -->
             <div id="ocr-capture-controls" class="flex flex-wrap items-center gap-2">
                 <button id="ocr-pick-image-btn" type="button" @click="triggerFilePicker()"
@@ -223,10 +261,11 @@
                     x-text="ocrText || 'No OCR text recognized yet.'"></pre>
             </div>
 
-            <!-- Saved CRM Leads List -->
-            <!-- Inside Saved CRM Leads section in #clienthub-lead-panel -->
+            </div>
 
-            <div class="pt-4 border-t border-slate-200 space-y-3">
+            <!-- Tab panel: Leads / CRM (saved leads, import, pipeline, lead list) -->
+            <div id="tab-panel-crm" role="tabpanel" aria-labelledby="tab-crm"
+                x-show="isTabVisible('crm')" class="pt-4 border-t border-slate-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-slate-800">
                         Saved CRM Leads (<span id="saved-leads-filtered-count"
@@ -309,6 +348,82 @@
                     </button>
                 </div>
 
+                <!-- Direct Search & Status Filters for Saved Leads -->
+                <div id="saved-leads-filters" class="flex flex-wrap items-center gap-2">
+                    <input id="saved-leads-search-input" type="text" x-model="savedLeadsSearchQuery"
+                        placeholder="Search saved leads (name, business, city, niche, phone)..."
+                        class="flex-1 min-w-[200px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                    <select id="saved-leads-status-filter" x-model="savedLeadsStatusFilter"
+                        class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        <option value="ALL">All Statuses</option>
+                        <option value="NEW">NEW</option>
+                        <option value="CONTACTED">CONTACTED</option>
+                        <option value="FOLLOW_UP">FOLLOW_UP</option>
+                        <option value="QUALIFIED">QUALIFIED</option>
+                        <option value="WON">WON</option>
+                        <option value="LOST">LOST</option>
+                    </select>
+                    <button id="clear-saved-leads-filters-btn" type="button"
+                        x-show="savedLeadsSearchQuery.trim() !== '' || savedLeadsStatusFilter !== 'ALL'"
+                        @click="clearSavedLeadsFilters()"
+                        class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                        Clear Filters
+                    </button>
+                </div>
+
+                <!-- Saved Leads Rows -->
+                <div id="saved-leads-list" class="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                    <template x-if="savedLeads.length === 0">
+                        <p class="p-4 text-xs text-slate-500">No CRM leads saved yet.</p>
+                    </template>
+                    <template x-if="savedLeads.length > 0 && filteredSavedLeads.length === 0">
+                        <p id="saved-leads-empty-filter" class="p-4 text-xs text-slate-500">
+                            No saved leads match the active filters.
+                        </p>
+                    </template>
+                    <template x-for="item in filteredSavedLeads" :key="item.ID">
+                        <div class="p-3 flex flex-wrap items-center justify-between gap-3" :data-lead-id="item.ID">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm font-semibold text-slate-900"
+                                        x-text="item.Name || 'Unnamed Lead'"></span>
+                                    <label :for="'row-status-' + item.ID" class="sr-only">Lead Status</label>
+                                    <select :id="'row-status-' + item.ID" :data-status-select="item.ID"
+                                        :value="item.Status" @change="updateSavedLeadStatus(item, $event.target.value)"
+                                        class="text-[11px] font-semibold px-2 py-0.5 rounded border border-slate-300 bg-slate-100 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer">
+                                        <option value="NEW">NEW</option>
+                                        <option value="CONTACTED">CONTACTED</option>
+                                        <option value="FOLLOW_UP">FOLLOW_UP</option>
+                                        <option value="QUALIFIED">QUALIFIED</option>
+                                        <option value="WON">WON</option>
+                                        <option value="LOST">LOST</option>
+                                    </select>
+                                </div>
+                                <p class="text-xs text-slate-600 mt-0.5"
+                                    x-text="[item.Business, item.Phone, item.Email, item.City, item.Niche].filter(Boolean).join(' · ')">
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <a x-show="getLeadWhatsAppUrl(item)" :href="getLeadWhatsAppUrl(item) || '#'"
+                                    :data-whatsapp-lead="item.ID" target="_blank" rel="noopener noreferrer"
+                                    class="px-2.5 py-1 rounded border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700 hover:bg-emerald-100">
+                                    WhatsApp
+                                </a>
+                                <button type="button" @click="loadSavedLead(item)"
+                                    class="px-2.5 py-1 rounded border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                                    Edit
+                                </button>
+                                <button type="button" :data-delete-lead="item.ID" @click="removeSavedLead(item.ID)"
+                                    class="px-2.5 py-1 rounded border border-rose-200 bg-rose-50 text-xs font-medium text-rose-700 hover:bg-rose-100">
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            <div id="tab-panel-whatsapp" role="tabpanel" aria-labelledby="tab-whatsapp"
+                 x-show="isTabVisible('whatsapp')" class="space-y-2.5">
                 <!-- WhatsApp Outreach Preset & Template Controls -->
                 <div class="bg-emerald-50/50 border border-emerald-200/80 rounded-lg p-3 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -424,79 +539,6 @@
                     </div>
                 </div>
 
-                <!-- Direct Search & Status Filters for Saved Leads -->
-                <div id="saved-leads-filters" class="flex flex-wrap items-center gap-2">
-                    <input id="saved-leads-search-input" type="text" x-model="savedLeadsSearchQuery"
-                        placeholder="Search saved leads (name, business, city, niche, phone)..."
-                        class="flex-1 min-w-[200px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
-                    <select id="saved-leads-status-filter" x-model="savedLeadsStatusFilter"
-                        class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900">
-                        <option value="ALL">All Statuses</option>
-                        <option value="NEW">NEW</option>
-                        <option value="CONTACTED">CONTACTED</option>
-                        <option value="FOLLOW_UP">FOLLOW_UP</option>
-                        <option value="QUALIFIED">QUALIFIED</option>
-                        <option value="WON">WON</option>
-                        <option value="LOST">LOST</option>
-                    </select>
-                    <button id="clear-saved-leads-filters-btn" type="button"
-                        x-show="savedLeadsSearchQuery.trim() !== '' || savedLeadsStatusFilter !== 'ALL'"
-                        @click="clearSavedLeadsFilters()"
-                        class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                        Clear Filters
-                    </button>
-                </div>
-
-                <!-- Saved Leads Rows -->
-                <div id="saved-leads-list" class="divide-y divide-slate-100 border border-slate-200 rounded-lg">
-                    <template x-if="savedLeads.length === 0">
-                        <p class="p-4 text-xs text-slate-500">No CRM leads saved yet.</p>
-                    </template>
-                    <template x-if="savedLeads.length > 0 && filteredSavedLeads.length === 0">
-                        <p id="saved-leads-empty-filter" class="p-4 text-xs text-slate-500">
-                            No saved leads match the active filters.
-                        </p>
-                    </template>
-                    <template x-for="item in filteredSavedLeads" :key="item.ID">
-                        <div class="p-3 flex flex-wrap items-center justify-between gap-3" :data-lead-id="item.ID">
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-sm font-semibold text-slate-900"
-                                        x-text="item.Name || 'Unnamed Lead'"></span>
-                                    <label :for="'row-status-' + item.ID" class="sr-only">Lead Status</label>
-                                    <select :id="'row-status-' + item.ID" :data-status-select="item.ID"
-                                        :value="item.Status" @change="updateSavedLeadStatus(item, $event.target.value)"
-                                        class="text-[11px] font-semibold px-2 py-0.5 rounded border border-slate-300 bg-slate-100 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer">
-                                        <option value="NEW">NEW</option>
-                                        <option value="CONTACTED">CONTACTED</option>
-                                        <option value="FOLLOW_UP">FOLLOW_UP</option>
-                                        <option value="QUALIFIED">QUALIFIED</option>
-                                        <option value="WON">WON</option>
-                                        <option value="LOST">LOST</option>
-                                    </select>
-                                </div>
-                                <p class="text-xs text-slate-600 mt-0.5"
-                                    x-text="[item.Business, item.Phone, item.Email, item.City, item.Niche].filter(Boolean).join(' · ')">
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <a x-show="getLeadWhatsAppUrl(item)" :href="getLeadWhatsAppUrl(item) || '#'"
-                                    :data-whatsapp-lead="item.ID" target="_blank" rel="noopener noreferrer"
-                                    class="px-2.5 py-1 rounded border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700 hover:bg-emerald-100">
-                                    WhatsApp
-                                </a>
-                                <button type="button" @click="loadSavedLead(item)"
-                                    class="px-2.5 py-1 rounded border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                                    Edit
-                                </button>
-                                <button type="button" :data-delete-lead="item.ID" @click="removeSavedLead(item.ID)"
-                                    class="px-2.5 py-1 rounded border border-rose-200 bg-rose-50 text-xs font-medium text-rose-700 hover:bg-rose-100">
-                                    Delete
-                                </button>
-                            </div>
-                        </div>
-                    </template>
-                </div>
             </div>
         </section>
     </main>
@@ -549,6 +591,10 @@
             return {
                 worker: null,
                 ocrStatus: 'IDLE',
+                activeTab: 'capture',
+                isCompactViewport: (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+                    ? window.matchMedia('(max-width: 639px)').matches
+                    : false,
                 cameraActive: false,
                 _cameraStream: null,
                 errorMessage: '',
@@ -762,7 +808,35 @@
                         template: this.whatsappTemplate
                     });
                 },
+                setActiveTab(tab) {
+                    if (!tab) return;
+                    this.activeTab = tab;
+                    if (!this.isCompactViewport) {
+                        const panelEl = document.getElementById('tab-panel-' + tab);
+                        if (panelEl && typeof panelEl.scrollIntoView === 'function') {
+                            panelEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                        }
+                    }
+                },
+                isTabVisible(tab) {
+                    return !this.isCompactViewport || this.activeTab === tab;
+                },
+                syncViewportMode() {
+                    this.isCompactViewport = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+                        ? window.matchMedia('(max-width: 639px)').matches
+                        : false;
+                },
                 async initApp(modelConfig) {
+                    this.syncViewportMode();
+                    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+                        const compactQuery = window.matchMedia('(max-width: 639px)');
+                        const handleViewportChange = () => this.syncViewportMode();
+                        if (typeof compactQuery.addEventListener === 'function') {
+                            compactQuery.addEventListener('change', handleViewportChange);
+                        } else if (typeof compactQuery.addListener === 'function') {
+                            compactQuery.addListener(handleViewportChange);
+                        }
+                    }
                     this.initWorker(modelConfig);
                     await this.refreshSavedLeads();
                 },
@@ -1309,10 +1383,10 @@
 
 <nav id="clienthub-bottom-nav" aria-label="Primary mobile navigation" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200/90 px-3 py-1.5">
   <div class="max-w-3xl mx-auto grid grid-cols-3 gap-1 text-center">
-    <a href="#clienthub-lead-panel" class="flex flex-col items-center justify-center min-h-[44px] rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+    <a href="#tab-panel-capture" id="bottom-nav-capture" onclick="window.clienthubSetTab('capture')" class="flex flex-col items-center justify-center rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50" style="min-height:44px">
       <span>Capture</span>
     </a>
-    <a href="#saved-leads-count" class="flex flex-col items-center justify-center min-h-[44px] rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100">
+    <a href="#tab-panel-crm" id="bottom-nav-leads" onclick="window.clienthubSetTab('crm')" class="flex flex-col items-center justify-center rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100" style="min-height:44px">
       <span>Leads</span>
     </a>
     <button type="button" onclick="document.getElementById('voice-capture-btn')?.click()" class="flex flex-col items-center justify-center min-h-[44px] rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 touch-manipulation">
@@ -1321,6 +1395,18 @@
   </div>
 </nav>
 <script>
+window.clienthubSetTab = function (tab) {
+  const panel = document.getElementById("clienthub-lead-panel");
+  const scope = (window.Alpine && window.Alpine.$data && panel) ? window.Alpine.$data(panel) : null;
+  if (scope && typeof scope.setActiveTab === "function") {
+    scope.setActiveTab(tab);
+    return;
+  }
+  const fallback = document.getElementById("tab-panel-" + tab);
+  if (fallback && typeof fallback.scrollIntoView === "function") {
+    fallback.scrollIntoView({ block: "start" });
+  }
+};
 window.clienthubResetLead = function (evt) {
   if (evt && typeof evt.preventDefault === "function") evt.preventDefault();
   if (typeof window.__clienthubStopActiveVoice === "function") {

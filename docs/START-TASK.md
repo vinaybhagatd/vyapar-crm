@@ -16,21 +16,24 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-05, Tasks 10.6 + 10.7)
+## Where we left off (2026-12-06, Task 10.8)
 
-- Phase 10 is complete (Tasks 10.1–10.7).
-- **Task 10.6** fixed deployment: `actions/checkout@v4` now sets `lfs: true` (the `.onnx` files are
-  LFS objects, so the Pages artifact had been shipping 132-byte pointers), a `Verify LFS models were
-  fetched` step fails the job on pointers, and the Pages site source was switched from
-  `build_type: legacy` (a Jekyll build of the branch tree) to `workflow`.
-- **Task 10.7** made the app path-portable: all 14 root-absolute asset references in `index.html` are
-  now deployment-relative (`register('./sw.js')` included), `manifest.json` uses `./` and relative
-  icon paths, and `sw.js` is on `clienthub-v14-cache`.
-- The live site at `https://vinaybhagatd.github.io/vyapar-crm/` now serves the real models (4.7 MB
-  detection, 37.6 MB INT8 recognition), mounts Alpine, applies Tailwind and reaches `Status: READY`.
-- Working tree: clean. Gate: `npx playwright test` → 64 passed / 0 failed.
+- Phase 10 is complete (Tasks 10.1–10.8).
+- **Task 10.8** restructured the workspace into an ARIA tab list (Capture / Leads / WhatsApp
+  Outreach) over three `role="tabpanel"` regions. Phones (`max-width: 639px`) show one panel at a
+  time; wide viewports keep all three visible and the tab list acts as a section switcher. Global
+  feedback (status/confidence, review summary, backup reminder, notices) stays outside the panels.
+  `sw.js` → `clienthub-v15-cache`.
+- Gate: `npx playwright test --reporter=line` → 68 passed / 0 failed.
+- Constraints that shaped 10.8 and will shape anything similar: `index.html` may contain **no
+  `<style>`** (7.5.1 guard), and `vendor/tailwind.css` has no `hidden`, `sm:block`, `sticky` or
+  `min-h-[44px]`. See the "UI, layout and tabs" section of `LESSONS-LEARNED.md`.
+- Still open and unspecced: **cold-start OCR on slow links.** `ocr.worker.js` gives the detector 30 s,
+  but that budget also has to cover the ~28 MB ORT WASM runtime, so links slower than ~1.1 MB/s fall
+  back on a first visit. Measured here: ~33 s to a real `READY`, i.e. very little headroom.
+- Older context still true: Pages must stay on `build_type: workflow`; `.onnx` files are LFS objects
+  (`lfs: true` required on any checkout); runtime uses `models/rec_ppocr_v4_int8.onnx`, and
+  `models/rec_ppocr_v4.onnx` is the provenance/parity reference only.
 - No next task is specified. Choose the next roadmap item before writing code.
-- Do not re-enable the 111.6 MB float recogniser: `models/rec_ppocr_v4.onnx` is the provenance and
-  parity reference only. Runtime uses `models/rec_ppocr_v4_int8.onnx`.
 
 If the task above is still `[PASTE TASK]`, ask which roadmap item to take next; do not invent one.

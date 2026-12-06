@@ -1,10 +1,10 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-05 (Task 10.7)
-**Repository HEAD:** `main` after Task 10.7 subpath-portable asset paths — previous code commit
-`57a12a7` (`fix(ci): publish the Pages artifact instead of a Jekyll branch build`)
-**Working tree at last audit:** clean (64/64 Playwright green)
-**Resume point:** Phase 10 is complete (Tasks 10.1–10.7) and Task 7.5.1 (header) is complete.
+**Last updated:** 2026-12-06 (Task 10.8)
+**Repository HEAD:** `main` after Task 10.8 workspace tabs — previous code commit
+`1e8c8ca` (`fix(ui): reference every asset relative to the deployment path`)
+**Working tree at last audit:** clean (68/68 Playwright green)
+**Resume point:** Phase 10 is complete (Tasks 10.1–10.8) and Task 7.5.1 (header) is complete.
 Next work needs a new task specification. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -21,7 +21,7 @@ State at session close, 2026-12-05:
   quantised-recognition-model change, Task 10.5 photo conditioning + CJK evidence, Task 7.5.1
   header modernization, Task 10.6 GitHub Pages deploy fix (`lfs: true` + Pages source switched to
   `build_type: workflow`), and Task 10.7 subpath-portable asset paths. All on `main`.
-- **Gate:** `npx playwright test` → 64 passed / 0 failed. Tree clean.
+- **Gate:** `npx playwright test` → 68 passed / 0 failed. Tree clean.
 - **The live site now works end to end.** `https://vinaybhagatd.github.io/vyapar-crm/` serves the real
   models (4.7 MB detection, 37.6 MB INT8 recognition), the worker reports `Models loaded and sessions
   created successfully`, and — after Task 10.7 — Alpine mounts, Tailwind applies and every CRM module
@@ -86,7 +86,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v14-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
+| Offline cache | `sw.js`, cache name `clienthub-v15-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -196,8 +196,38 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
-Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+**None open.** Task 10.8 (workspace tabs) shipped 2026-12-06; Task 10.7 (subpath portability) and
+Task 10.6 (Pages deploy) shipped 2026-12-05; Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed
+2026-12-01.
+
+**Task 10.8 — Workspace tabs — COMPLETE (gate 68/68).**
+
+`#clienthub-lead-panel` was one continuous column (~1,379 lines): capture, CRM and outreach controls
+stacked, with only anchor links between them. It is now an ARIA tab list
+(`#workspace-tablist`: Capture / Leads / CRM / WhatsApp Outreach) over three `role="tabpanel"`
+regions, with **visibility governed by viewport**:
+
+| Viewport | Behaviour |
+| :--- | :--- |
+| `max-width: 639px` | One panel at a time, default *Capture*; tab click hides the other two |
+| `≥ 640px` | All three panels stay visible; the tab list selects and scrolls (progressive focus) |
+
+Two constraints shaped that decision. `index.html` may contain **no `<style`** (7.5.1 guard), and
+`vendor/tailwind.css` has no `hidden`, `sm:block`, `sticky` or `min-h-[44px]` — so responsive hiding
+is impossible in CSS and tab buttons carry `style="min-height:44px"` inline. Hiding panels at all
+viewports would have broken `phase6.task6.3b`, `phase6.task6.4` and `phase7.task7.1`, which click
+`#saved-leads-list` buttons without touching a tab.
+
+| File | Change |
+| :--- | :--- |
+| `index.html` | Tab list + 3 tab panels; WhatsApp block moved after the lead list so panels are contiguous; `activeTab` / `isCompactViewport` / `setActiveTab` / `isTabVisible` / `syncViewportMode` added; `initApp` subscribes to `matchMedia`; bottom nav calls `window.clienthubSetTab`; always-visible status, review, backup and notice bars kept outside the panels |
+| `sw.js` | `CACHE_NAME` → `clienthub-v15-cache` (`index.html` is a precached core asset) |
+| `tests/phase10.task10.8.workspace-tabs.spec.js` | New, 4 tests: ARIA wiring + desktop all-visible + 44 px targets; phone single-panel focus + bottom nav; save/persistence/delete across tabs; markup hygiene + cache bump |
+| `tests/phase10.task10.7…` and `tests/phase7.task7.5.1…` | One literal each, `v14` → `v15`; every other assertion untouched |
+| `docs/TASK-10.8-WORKSPACE-TABS.md` | New spec, written before the code |
+
+Measured: gate **68/68** (64 previous + 4 new), 1.4 min. No change to `ocr.worker.js`, IndexedDB,
+the CRM schema, `manifest.json` or any helper module.
 
 **Task 10.7 — Subpath-portable asset paths — COMPLETE (gate 64/64).**
 
@@ -339,7 +369,7 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**GREEN — 64 passed / 0 failed, 2026-12-05, on the current `main`.**
+**GREEN — 68 passed / 0 failed, 2026-12-06, on the current `main`.**
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -379,6 +409,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase7.task7.5.1.header-modernization.spec.js` | Dark header applied, structure/ids intact, no overflow, clean markup, cache bump |
 | `phase10.task10.6.pages-lfs-deploy.spec.js` | Workflow checks out LFS + guards pointers; local models are real binaries |
 | `phase10.task10.7.subpath-portability.spec.js` | No root-absolute asset refs; app boots, styles, mounts and registers its SW from a `/vyapar-crm/` prefix with zero 404s |
+| `phase10.task10.8.workspace-tabs.spec.js` | Accessible 3-tab workspace: ARIA wiring, 44 px tab targets, all panels visible on desktop, one panel at a time on a phone, bottom-nav tab switching, save/persistence/delete across tabs, markup hygiene |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -418,7 +449,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v14-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v15-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
@@ -748,9 +779,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 64/64 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test` → expect 68/68 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v14-cache`).
+      (currently `clienthub-v15-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.
