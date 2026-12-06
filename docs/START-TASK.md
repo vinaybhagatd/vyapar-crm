@@ -36,4 +36,7 @@ Implement only the current task.
   `models/rec_ppocr_v4.onnx` is the provenance/parity reference only.
 - No next task is specified. Choose the next roadmap item before writing code.
 
+  **Update 2026-12-06:** Task 10.9 (OCR init budgets) is now specified in
+  `docs/TASK-10.9-OCR-INIT-BUDGETS.md` and awaits approval. Do not implement it until approved.
+
 If the task above is still `[PASTE TASK]`, ask which roadmap item to take next; do not invent one.

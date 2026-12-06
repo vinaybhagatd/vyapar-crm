@@ -196,9 +196,18 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 10.8 (workspace tabs) shipped 2026-12-06; Task 10.7 (subpath portability) and
-Task 10.6 (Pages deploy) shipped 2026-12-05; Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed
-2026-12-01.
+**None open.** Task 10.9 (OCR init budgets) is **specified and awaiting approval** —
+`docs/TASK-10.9-OCR-INIT-BUDGETS.md`; no code written yet. Task 10.8 (workspace tabs) shipped
+2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
+Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 10.9 — OCR init budgets — SPECIFIED, not implemented.** Cold first visits still fall back on
+slow links: the 30 s detector budget also has to carry the ~29.5 MB ORT WASM runtime, so the phase is
+34.3 MB and needs ~62 s at the measured ~550 KB/s. The spec raises the budgets to 180 s / 300 s
+(justified against a documented 0.25 MB/s floor rather than a magic number), adds additive
+`INIT_PROGRESS` phase messages plus an `#ocr-loading-hint` element, removes three never-used WASM
+variants from the SW precache (−61.4 MB of competing traffic), and bumps the cache to
+`clienthub-v16-cache`. Expected gate afterwards: 73/73.
 
 **Task 10.8 — Workspace tabs — COMPLETE (gate 68/68).**
 
