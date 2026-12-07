@@ -157,3 +157,15 @@ Generate only the first task.
 
 Do not generate multi-task plans.
 
+PowerShell First Rule
+
+Generate PowerShell scripts whenever possible.
+
+If code generation is required:
+
+1. Generate PowerShell script
+2. Generate target file
+3. Validate target file
+4. Execute tests
+
+Never default to bash.

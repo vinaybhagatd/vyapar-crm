@@ -29,7 +29,7 @@
 
         <section id="clienthub-lead-panel" x-data="leadBindingApp()" x-init="initApp()"
             @paste="handlePasteImage($event)"
-            class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-5">
+            class="max-w-3xl mx-auto w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-5 pb-20 sm:pb-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-5">
             <!-- Status & Confidence Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div class="min-w-0">
@@ -105,13 +105,13 @@
 
             <!-- Workspace tabs: Capture / Leads / WhatsApp (collapsed to one panel on phones) -->
             <div id="workspace-tablist" role="tablist" aria-label="Workspace sections"
-                class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-slate-100 border border-slate-200">
+                class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto">
                 <button id="tab-capture" type="button" role="tab" data-tab="capture"
                     aria-controls="tab-panel-capture" :aria-selected="activeTab === 'capture'"
                     @click="setActiveTab('capture')"
                     @keydown.arrow-right.prevent="setActiveTab('crm')"
                     @keydown.arrow-left.prevent="setActiveTab('whatsapp')"
-                    :class="activeTab === 'capture' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+                    :class="activeTab === 'capture' ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-900/10' : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70'"
                     class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
                     style="min-height:44px">
                     Capture
@@ -121,7 +121,7 @@
                     @click="setActiveTab('crm')"
                     @keydown.arrow-right.prevent="setActiveTab('whatsapp')"
                     @keydown.arrow-left.prevent="setActiveTab('capture')"
-                    :class="activeTab === 'crm' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+                    :class="activeTab === 'crm' ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-900/10' : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70'"
                     class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
                     style="min-height:44px">
                     Leads / CRM
@@ -131,16 +131,22 @@
                     @click="setActiveTab('whatsapp')"
                     @keydown.arrow-right.prevent="setActiveTab('capture')"
                     @keydown.arrow-left.prevent="setActiveTab('crm')"
-                    :class="activeTab === 'whatsapp' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+                    :class="activeTab === 'whatsapp' ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-900/10' : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70'"
                     class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
                     style="min-height:44px">
                     WhatsApp Outreach
                 </button>
             </div>
+<!-- clienthub-crm-summary-pills -->
+<div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">Leads: <strong x-text="savedLeads.length">0</strong></span>
+    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Filtered: <strong x-text="filteredSavedLeads.length">0</strong></span>
+    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">Queued: <strong x-text="outreachQueueState && outreachQueueState.items ? outreachQueueState.items.length : 0">0</strong></span>
+</div>
 
             <!-- Tab panel: Capture (OCR upload + extracted lead fields) -->
             <div id="tab-panel-capture" role="tabpanel" aria-labelledby="tab-capture"
-                x-show="isTabVisible('capture')" class="space-y-5">
+                x-show="isTabVisible('capture')" class="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 sm:p-5 space-y-5">
             <!-- Image Capture Controls -->
             <div id="ocr-capture-controls" class="flex flex-wrap items-center gap-2">
                 <button id="ocr-pick-image-btn" type="button" @click="triggerFilePicker()"
@@ -269,7 +275,7 @@
 
             <!-- Tab panel: Leads / CRM (saved leads, import, pipeline, lead list) -->
             <div id="tab-panel-crm" role="tabpanel" aria-labelledby="tab-crm"
-                x-show="isTabVisible('crm')" class="pt-4 border-t border-slate-200 space-y-3">
+                x-show="isTabVisible('crm')" class="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 sm:p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-slate-800">
                         Saved CRM Leads (<span id="saved-leads-filtered-count"
@@ -427,7 +433,7 @@
                 </div>
             </div>
             <div id="tab-panel-whatsapp" role="tabpanel" aria-labelledby="tab-whatsapp"
-                 x-show="isTabVisible('whatsapp')" class="space-y-2.5">
+                 x-show="isTabVisible('whatsapp')" class="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 sm:p-5 space-y-3">
                 <!-- WhatsApp Outreach Preset & Template Controls -->
                 <div class="bg-emerald-50/50 border border-emerald-200/80 rounded-lg p-3 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -544,7 +550,16 @@
                 </div>
 
             </div>
-        </section>
+        <!-- clienthub-sticky-action-bar -->
+<div class="sticky bottom-2 z-20 mt-4 bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-md px-3 py-2 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-1.5">
+        <button type="button" @click="setActiveTab('capture')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white min-h-[36px] cursor-pointer">Capture</button>
+        <button type="button" @click="setActiveTab('crm')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 min-h-[36px] cursor-pointer">CRM</button>
+        <button type="button" @click="setActiveTab('whatsapp')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 min-h-[36px] cursor-pointer">WhatsApp</button>
+    </div>
+    <button type="button" @click="exportLeads('csv')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 min-h-[36px] cursor-pointer">Export CSV</button>
+</div>
+</section>
     </main>
 
     <script src="ocr-review-workflow.js"></script>

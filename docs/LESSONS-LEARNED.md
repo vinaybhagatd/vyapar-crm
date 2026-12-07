@@ -307,3 +307,19 @@ something that actually happened in this repository. Do not record speculation.
   docs describe what ships; they must never imply a surviving original plan.
 - Stop and investigate on any failing test. Do not continue into a later task.
 - Update `docs/CLIENTHUB-PROJECT-CONTEXT.md` and this file whenever a lesson or status changes.
+
+Never embed a PowerShell here-string delimiter
+(@' or '@)
+inside another here-string.
+
+Instead:
+- Use different quoting
+- Escape it
+- Or build content from arrays
+
+This prevents:
+ParserError
+>>
+continuation prompts
+Unexpected token
+Missing string terminator

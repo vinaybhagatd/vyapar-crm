@@ -1,74 +1,39 @@
-Project Agent: ClientHubDevAgent
+# ClientHub PowerShell Policy
 
-Before every task:
+Windows PowerShell is the primary execution environment.
 
-1. Read:
-docs\\ClientHubDevAgent.md
-2. Read:
-docs\\CLIENTHUB-PROJECT-CONTEXT.md
-3. Read:
-docs\\LESSONS-LEARNED.md
-4. Read current task specification.
+Always prefer:
+- PowerShell scripts
+- .ps1 files
+- PowerShell commands
 
-Follow the ClientHub Golden Workflow.
+Instead of:
+- Bash
+- Linux shell commands
+- sh
+- zsh
 
-Never implement future tasks.
+Always provide:
+- Full file path
+- Full script path
+- Working directory
 
-Preserve passing Playwright tests.
+Validate generated JavaScript files with:
+node --check
 
-
-
-ClientHub Golden Workflow
-
-
-
+ClientHub Golden Workflow:
 Design Spec
-
-↓
-
 Build Prompt
-
-↓
-
 Scope Review
-
-↓
-
 Acceptance Tests
-
-↓
-
 Playwright Tests
-
-↓
-
 Commit Review
-
-↓
-
 Commit
-
-↓
-
 Recommend Next Task
 
-
-
-Rules
-
-
-
-\- One task at a time
-
-\- No future tasks
-
-\- Preserve passing tests
-
-\- Use full file paths
-
-\- Stop if tests fail
-
-
-
-
-
+Rules:
+- One task at a time
+- Never implement future tasks
+- Preserve passing tests
+- Use full file paths
+- Stop if tests fail

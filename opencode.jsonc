@@ -1,54 +1,34 @@
 {
-  "$schema": "https://opencode.ai/config.json",
+  "$schema": "https://opencode.ai/schema/opencode.json",
 
-  // ---------------------------------------------------------------------
-  // LM Studio (local) provider.
-  //
-  // OpenCode discovers LM Studio automatically at 127.0.0.1:1234, but the
-  // baseURL is pinned here so a stale OPENAI_ENDPOINT (which points at
-  // Ollama on :11434) cannot hijack the OpenAI-compatible route.
-  //
-  // V2 note: the old file used "provider" (string), "summarizeAfter",
-  // "maxOutputTokens", "maxCompletionTokens", "maxPlanningDepth" and
-  // "customInstructionsFiles". None of those are valid V2 fields, so the
-  // file was silently ignored. The valid shapes are "providers" (object),
-  // "model" ("provider/model") and "instructions" (array).
-  // ---------------------------------------------------------------------
-  "providers": {
-    "lmstudio": {
-      "settings": {
-        "baseURL": "http://127.0.0.1:1234/v1"
-      },
-      "models": {
-        "qwen2.5-coder-7b-instruct": {
-          "name": "Qwen2.5 Coder 7B (local, CPU)",
-          // LM Studio reports trained_for_tool_use:false for this GGUF, and a
-          // live test confirms it writes tool calls as JSON text instead of
-          // emitting tool_calls. Leave tools off until a tool-trained model
-          // is installed; otherwise the agent loop stalls on plain text.
-          "capabilities": {
-            "tools": false,
-            "input": ["text"],
-            "output": ["text"]
-          },
-          "limit": {
-            "context": 25088,
-            "output": 4096
-          }
-        }
-      }
-    }
-  },
+  // Local-only ClientHub development
+  "provider": "lmstudio",
 
-  // Project memory loaded into every session (V2 field name).
-  "instructions": [
-    "AGENTS.md",
-    "docs/ClientHubDevAgent.md",
-    "docs/CLIENTHUB-PROJECT-CONTEXT.md",
-    "docs/LESSONS-LEARNED.md"
-  ]
+  "model": "qwen2.5-coder-7b-instruct",
 
-  // To run this repo on the local model, uncomment the line below and pick it
-  // in /models. It will chat and propose patches, but it cannot call tools.
-  // "model": "lmstudio/qwen2.5-coder-7b-instruct",
+  // Keep context manageable
+  "summarizeAfter": 15,
+
+  // Prevent massive responses
+  "maxOutputTokens": 2048,
+
+  "maxCompletionTokens": 2048,
+
+  // Avoid runaway planning loops
+  "maxPlanningDepth": 1,
+
+  // Load ClientHub memory
+  "customInstructionsFiles": [
+    "./AGENTS.md",
+    "./docs/ClientHubDevAgent.md",
+    "./docs/CLIENTHUB-PROJECT-CONTEXT.md",
+    "./docs/LESSONS-LEARNED.md"
+  ],
+
+  // Project metadata
+  "project": {
+    "name": "ClientHub",
+    "platform": "windows",
+    "shell": "powershell"
+  }
 }

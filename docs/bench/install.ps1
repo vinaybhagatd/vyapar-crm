@@ -66,6 +66,8 @@ Invoke-Wsl @('cp', "$srcWsl/adapter/grade.py",             "$BenchRoot/adapter/g
 Invoke-Wsl @('cp', "$srcWsl/adapter/build_base_harness.py", "$BenchRoot/build_base_harness.py")
 Invoke-Wsl @('cp', "$srcWsl/adapter/resolve_manifest.py",  "$BenchRoot/resolve_manifest.py")
 Invoke-Wsl @('cp', "$srcWsl/adapter/acceptance.py",        "$BenchRoot/acceptance.py")
+Invoke-Wsl @('cp', "$srcWsl/adapter/ladder.py",            "$BenchRoot/ladder.py")
+Invoke-Wsl @('cp', "$srcWsl/adapter/sensitivity.py",       "$BenchRoot/sensitivity.py")
 Invoke-Wsl @('mkdir', '-p', "$BenchRoot/prompts")
 Invoke-Wsl @('cp', '-r', "$srcWsl/adapter/prompts/.", "$BenchRoot/prompts/")
 
@@ -88,4 +90,5 @@ Invoke-Wsl @($py, "$BenchRoot/build_base_harness.py")
 Write-Host ''
 Write-Host 'Installed. Next:'
 Write-Host "  wsl -d $Distro -- bash -lc `"cd $Harness2 && HARNESS2_SOLVER_MODEL=lmstudio/qwen2.5-coder-7b-instruct HARNESS2_JUDGE_MODEL=deterministic .venv/bin/harness2 --bench ch --k 1 --mode parallel --max-tasks 4 --dry-run`""
+Write-Host "  wsl -d $Distro -- $py $BenchRoot/sensitivity.py"
 Write-Host "  wsl -d $Distro -- $py $BenchRoot/acceptance.py"
