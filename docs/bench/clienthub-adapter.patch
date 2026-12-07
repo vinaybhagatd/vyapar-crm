@@ -1,0 +1,40 @@
+diff --git a/harness2/cli/_common.py b/harness2/cli/_common.py
+index 06d4130..908b1f6 100644
+--- a/harness2/cli/_common.py
++++ b/harness2/cli/_common.py
+@@ -27,7 +27,7 @@ from ..core import library as LIB
+ from ..core import schedule as SCHED
+ from ..core.spec import BenchmarkAdapter
+ 
+-BENCHES = ("jb", "wb", "lab")
++BENCHES = ("jb", "wb", "lab", "ch")
+ WB_SUBSETS = ("office", "web", "code")
+ SUBSTRATES = ("oc", "cx")
+ 
+@@ -58,6 +58,10 @@ def make_adapter(
+         return WbAdapter(subset, substrate=substrate, split_file=split_file)
+     if subset:
+         raise ValueError(f"--subset applies to --bench wb only, got {subset!r} for {bench}")
++    if bench == "ch":
++        from ..benchmarks.clienthub import ClientHubAdapter
++
++        return ClientHubAdapter(substrate=substrate)
+     if bench == "jb":
+         from ..benchmarks.jobbench import JobBenchAdapter
+ 
+diff --git a/harness2/preflight.py b/harness2/preflight.py
+index 93651cd..be0128c 100644
+--- a/harness2/preflight.py
++++ b/harness2/preflight.py
+@@ -54,6 +54,11 @@ def check(adapter, *, judge=False) -> list[str]:
+         except (OSError, RuntimeError, ValueError) as exc:
+             errors.append(str(exc))
+ 
++    if adapter.spec.name.split("-", 1)[0] == "ch":
++        # ClientHub grades in its own environment (Playwright, node --check); there is
++        # no upstream benchmark checkout, judge runtime or cloud credential to verify.
++        return errors
++
+     bench = adapter.spec.name.split("-", 1)[0]
+     name = {"jb": "job-bench-eval", "lab": "harvey-labs", "wb": "workbuddy-bench"}[bench]
+     repo = config.DEPENDENCIES / name
