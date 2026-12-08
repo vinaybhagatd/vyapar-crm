@@ -3,6 +3,8 @@
 **Status:** installed and verified 2026-12-07 (credential-free demo green)
 **Adapter:** implemented and accepted — `--bench ch`, runbook in `docs/bench/README.md`,
 spec in `docs/TASK-11.1-HARNESS2-CLIENTHUB-ADAPTER.md`
+**Sensitivity:** measured 2026-12-08 — all four tasks are informative, 0 doc false positives;
+spec in `docs/TASK-11.2-HARNESS-SENSITIVITY.md`, matrix in `docs/bench/SENSITIVITY-REPORT.md`
 **Owner:** ClientHubDevAgent
 **Upstream:** `google-research/harness2` @ `6868817`, Apache-2.0, paper `arXiv:2610.14224`
 
@@ -143,6 +145,11 @@ parent of the commit that introduced its acceptance spec; that spec is withheld 
 workspace and injected at grading time. Grading is Playwright + `node --check`, so no judge
 model and no cloud credential are involved.
 
+The harness tree is rendered into each rollout workspace the way OpenCode reads it —
+`AGENTS.md` authoritative, `.opencode/{skills,agent,plugin}`, helper scripts merged into the
+repository's existing `scripts/` — and each rollout records a `harness_fingerprint`, so two
+harnesses cannot quietly produce the same workspace.
+
 | Task | Base | Hidden spec |
 | :--- | :--- | :--- |
 | `ui/10.8-workspace-tabs` | `1e8c8ca` | `phase10.task10.8` |
@@ -150,7 +157,7 @@ model and no cloud credential are involved.
 | `ui/7.5.1-header` | `62282dc` | `phase7.task7.5.1` |
 | `ocr/10.9-init-budgets` | `c487c6a` | `phase10.task10.9` |
 
-Install and run: `docs/bench/README.md`. Acceptance tests 1–8 pass, measured on 2026-12-07:
+Install and run: `docs/bench/README.md`. Acceptance tests 1–12 pass, measured on 2026-12-08:
 
 | # | Check | Measured |
 | :-- | :--- | :--- |
@@ -158,6 +165,27 @@ Install and run: `docs/bench/README.md`. Acceptance tests 1–8 pass, measured o
 | 5 | empty rollout is a zero | 0/8, reason recorded |
 | 7 | gold patch, all four tasks | 11/11, 9/9, 9/9, 13/13 |
 | 8 | determinism, no repo side effects | 9/9 twice, `git status` identical |
+| 9 | harness install | one `AGENTS.md`, `cache-bump` skill, helper script |
+| 10 | degraded harness | no skill dir, mission absent, different fingerprint |
+| 11 | sensitivity floor | every task informative, 0 doc false positives |
+| 12 | ablation determinism | same ablation graded twice, identical |
+
+### Does the score move when the harness does?
+
+`docs/bench/SENSITIVITY-REPORT.md` removes one hunk at a time from each accepted change and
+grades the result. 28 hunks, no model calls:
+
+| Task | Gold | Points at stake | Doc hunks losing points |
+| :--- | ---: | ---: | ---: |
+| `ui/10.8-workspace-tabs` | 11/11 | 9 | 0 |
+| `infra/10.7-subpath-portability` | 9/9 | 2 | 0 |
+| `ui/7.5.1-header` | 9/9 | 2 | 0 |
+| `ocr/10.9-init-budgets` | 13/13 | 2 | 0 |
+
+Every task loses points when a product hunk is removed, so the bench can see a harness
+difference in all four; none of the `DESIGN.md`/`README.md` hunks cost anything, so prose is
+not a criterion. One caveat for later: `n_criteria` itself varies with the rollout (10 vs 11
+on `ui/10.8`), so harness comparisons must use `n_passed`, not a fixed denominator.
 
 These numbers describe **harness behaviour on a pinned model**, not ClientHub quality. The
 first model-backed sweep is a separate decision: LM Studio's server is off and the local 7B

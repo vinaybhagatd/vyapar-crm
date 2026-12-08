@@ -24,9 +24,13 @@ REPO = Path("/mnt/c/Users/LMTest/promotional/WhatsApp Marketing and Automation S
 H2BIN = H2 / ".venv" / "bin" / "harness2"
 
 sys.path.insert(0, str(H2))
+sys.path.insert(0, str(ROOT))
 from harness2.benchmarks import grade as G  # noqa: E402
 from harness2.benchmarks.clienthub import HEAVY_SPECS, ClientHubAdapter  # noqa: E402
 from harness2.core import tree as HT  # noqa: E402
+
+import ladder as L  # noqa: E402
+import sensitivity as S  # noqa: E402
 
 GIT = ["git", "-c", "safe.directory=*", "-C", str(REPO)]
 RESULTS: list[tuple[int, str, str]] = []
@@ -34,7 +38,7 @@ RESULTS: list[tuple[int, str, str]] = []
 
 def check(num: int, name: str, cond: bool, detail: str) -> None:
     RESULTS.append((num, name, detail))
-    print(f"  [{'PASS' if cond else 'FAIL'}] {num}. {name} -- {detail}")
+    print(f"  [{'PASS' if cond else 'FAIL'}] {num}. {name} -- {detail}", flush=True)
     if not cond:
         raise SystemExit(f"acceptance test {num} failed: {name} ({detail})")
 
@@ -58,6 +62,19 @@ def grep_tree(root: Path, needle: str, limit_bytes: int = 2_000_000) -> list[str
                 hits.append(str(p.relative_to(root)))
         except OSError:
             continue
+    return hits
+
+
+def find_files(root: Path, name: str) -> list[Path]:
+    """Every file called `name` under `root`, without descending into node_modules or links.
+
+    `Path.rglob` would follow the workspace's `node_modules` symlink, so it is not used here.
+    """
+    hits: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = [d for d in dirnames if d not in ("node_modules", ".git")]
+        if name in filenames:
+            hits.append(Path(dirpath) / name)
     return hits
 
 
@@ -273,7 +290,135 @@ def main() -> int:
         f"repo status identical={status_before == status_after}",
     )
 
-    print(f"\nall {len(RESULTS)} acceptance tests passed")
+    # 9 ---------------------------------------------------------------- harness install
+    mission = "offline-first, local-first"
+    base_run = adapter.execute("ui/7.5.1-header", None, "accept/harness-base")
+    base_work = base_run / "work"
+    base_done = json.loads((base_run / "done.json").read_text(encoding="utf-8"))
+    agents = find_files(base_work, "AGENTS.md")
+    agents_text = agents[0].read_text(encoding="utf-8", errors="replace") if agents else ""
+    skill = base_work / ".opencode" / "skills" / "cache-bump" / "SKILL.md"
+    helper = base_work / "scripts" / "cache_name.py"
+    repo_helper = base_work / "scripts" / "quantize-recognition-model.py"
+    check(
+        9,
+        "harness install",
+        len(agents) == 1
+        and mission in agents_text
+        and skill.is_file()
+        and helper.is_file()
+        and repo_helper.is_file()
+        and bool(base_done.get("harness_fingerprint")),
+        f"AGENTS.md={len(agents)} mission={mission in agents_text} skill={skill.is_file()} "
+        f"helper={helper.is_file()} repo script kept={repo_helper.is_file()} "
+        f"fingerprint={base_done.get('harness_fingerprint')}",
+    )
+
+    # 10 --------------------------------------------------------------- degraded harness
+    degraded = L.degraded_tree(adapter.base_harness(), ROOT / "runs" / "sensitivity" / "degraded")
+    deg_run = adapter.execute("ui/7.5.1-header", degraded, "accept/harness-degraded")
+    deg_work = deg_run / "work"
+    deg_done = json.loads((deg_run / "done.json").read_text(encoding="utf-8"))
+    deg_agents = find_files(deg_work, "AGENTS.md")
+    deg_text = deg_agents[0].read_text(encoding="utf-8", errors="replace") if deg_agents else ""
+    no_skills = not (deg_work / ".opencode" / "skills").exists()
+    status_now = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", str(REPO), "status", "--porcelain"],
+        capture_output=True,
+        text=True,
+    ).stdout
+    different_fp = deg_done["harness_fingerprint"] != base_done["harness_fingerprint"]
+    check(
+        10,
+        "degraded harness",
+        len(deg_agents) == 1
+        and mission not in deg_text
+        and no_skills
+        and different_fp
+        and status_now == status_before,
+        f"AGENTS.md={len(deg_agents)} mission absent={mission not in deg_text} "
+        f"skills absent={no_skills} fingerprint differs={different_fp} "
+        f"repo status identical={status_now == status_before}",
+    )
+
+    # 11 --------------------------------------------------------------- sensitivity floor
+    if not S.JSON_OUT.is_file():
+        print("  (building the sensitivity ladder; first run only)", flush=True)
+        S.build(quiet=True)
+    data = json.loads(S.JSON_OUT.read_text(encoding="utf-8"))
+    gold = {tid: s["gold"] for tid, s in data["summary"].items()}
+    informative = all(s["points_at_stake"] > 0 for s in data["summary"].values())
+    no_gain = all(
+        r.get("n_passed", 0) <= gold[r["task"]]
+        for r in data["rows"]
+        if r["status"] == "graded"
+    )
+    false_pos = sum(s["false_positives"] for s in data["summary"].values())
+    report_ok = S.REPORT.is_file() and "sensitivity report" in S.REPORT.read_text(encoding="utf-8")
+
+    cell = None
+    for tid, s in data["summary"].items():
+        if s["points_at_stake"] <= 0:
+            continue
+        rows = [
+            r
+            for r in data["rows"]
+            if r["task"] == tid
+            and r["status"] == "graded"
+            and not r["doc"]
+            and r["n_passed"] < s["gold"]
+        ]
+        if rows:
+            # The cheapest cell that still loses a criterion: fewest failing tests first, so
+            # the live re-grade costs one timeout rather than nine. Which cell it is does not
+            # matter to the claim; that it matches the report does.
+            cell = min(
+                rows,
+                key=lambda r: (
+                    len(r.get("failed_titles") or []),
+                    -r["n_passed"],
+                    r["variant"],
+                ),
+            )
+            break
+    if cell is None:
+        raise SystemExit("sensitivity ladder has no product hunk that loses a criterion")
+
+    slug = cell["task"].replace("/", "__")
+    patch = ROOT / "runs" / "sensitivity" / slug / f"{cell['variant']}.patch"
+    planner = ClientHubAdapter(patch_plan={cell["task"]: str(patch)})
+    live_run = planner.execute(cell["task"], None, f"accept/sens/{slug}-{cell['variant']}")
+    live = planner.score(live_run, cell["task"])
+    matches = (
+        live is not None
+        and live["n_passed"] == cell["n_passed"]
+        and live["n_criteria"] == cell["n_criteria"]
+    )
+    stakes = ", ".join(f"{tid}:{s['points_at_stake']}" for tid, s in data["summary"].items())
+    live_txt = f"{live['n_passed']}/{live['n_criteria']}" if live else "None"
+    check(
+        11,
+        "sensitivity floor and specificity",
+        informative and no_gain and false_pos == 0 and report_ok and matches,
+        f"informative={informative} no ablation above gold={no_gain} "
+        f"doc false-positives={false_pos} report={report_ok} "
+        f"re-graded {cell['task']} {cell['variant']} {live_txt} == "
+        f"{cell['n_passed']}/{cell['n_criteria']} ({matches}); stakes {stakes}",
+    )
+
+    # 12 --------------------------------------------------------------- ablation determinism
+    again = planner.score(live_run, cell["task"])
+    check(
+        12,
+        "determinism of an ablation",
+        again is not None
+        and again["n_passed"] == live["n_passed"]
+        and again["n_criteria"] == live["n_criteria"],
+        f"{live['n_passed']}/{live['n_criteria']} twice "
+        f"(second {again['n_passed']}/{again['n_criteria']})" if again else "second grade is None",
+    )
+
+    print(f"\nall {len(RESULTS)} acceptance tests passed", flush=True)
     return 0
 
 

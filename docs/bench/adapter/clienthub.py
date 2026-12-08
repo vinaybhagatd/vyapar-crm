@@ -19,13 +19,17 @@ import re
 import shutil
 import subprocess
 import tarfile
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import config
+from ..core import runmark as RM
 from ..core import tree
 from ..core.spec import BenchPrompts, BenchSpec, ChannelSpec
 from ..substrate.opencode import OpencodeSubstrate
 from . import grade as G
+from .jobbench import render_opencode_tree
 
 ROOT = Path(os.environ.get("CLIENTHUB_BENCH_ROOT", "/root/harness2-clienthub"))
 REPO = Path(
@@ -299,6 +303,59 @@ class ClientHubAdapter:
                 f"patch said {r2.stderr.strip()!r}"
             )
 
+    def _render_ctx(self, domain: str) -> dict:
+        """Template slots a harness may use; ClientHub's seed tree uses none."""
+        return {
+            "env_description": (
+                "A repository checkout served by a static file server; Node, npm and Python "
+                "are available, and the Playwright suite runs from the checkout root."
+            ),
+            "domain_focus": domain,
+            "date": datetime.now(timezone.utc).date().isoformat(),
+            "working_directory": "the repository checkout",
+        }
+
+    def _install_harness(
+        self, work: Path, harness_dir: Path | None, task: dict
+    ) -> str:
+        """Render the harness into the workspace the way OpenCode reads it.
+
+        `workspace_agents_md` means the harness, not the repository, is authoritative: its
+        components become `AGENTS.md`, `.opencode/skills|agent|plugin` and `scripts/`. The
+        repository's own `AGENTS.md` is replaced, and when the harness renders no body at all
+        it is removed rather than left in place -- a rollout must never silently inherit the
+        project's real instructions while being graded on a degraded harness.
+
+        Helper scripts are merged into the checkout's existing `scripts/`, never replacing the
+        directory: the repository already keeps its own tooling there.
+        """
+        tree_dir = Path(harness_dir) if harness_dir else self.base_harness()
+        fingerprint = RM.fingerprint(tree_dir if harness_dir else None)
+        staged = Path(tempfile.mkdtemp(prefix="ch-harness-"))
+        render = Path(tempfile.mkdtemp(prefix="ch-render-"))
+        try:
+            shutil.copytree(tree_dir, staged, dirs_exist_ok=True)
+            render_opencode_tree(staged, render, self._render_ctx(self.domain_of(task["id"])))
+
+            agents = render / "AGENTS.md"
+            if agents.is_file():
+                shutil.copyfile(agents, work / "AGENTS.md")
+            else:
+                (work / "AGENTS.md").unlink(missing_ok=True)
+
+            for part in ("skills", "agent", "plugin"):
+                src = render / ".opencode" / part
+                if src.is_dir() and any(src.iterdir()):
+                    shutil.copytree(src, work / ".opencode" / part, dirs_exist_ok=True)
+
+            for script in sorted((render / "scripts").glob("*.py")):
+                (work / "scripts").mkdir(exist_ok=True)
+                shutil.copyfile(script, work / "scripts" / script.name)
+        finally:
+            shutil.rmtree(staged, ignore_errors=True)
+            shutil.rmtree(render, ignore_errors=True)
+        return fingerprint
+
     def execute(
         self,
         task_id: str,
@@ -319,6 +376,7 @@ class ClientHubAdapter:
         if work.exists():
             shutil.rmtree(work)
         lfs_filled = self._materialise(task, work)
+        harness_fingerprint = self._install_harness(work, harness_dir, task)
 
         patch_src = self.patch_plan.get(task_id)
         changed: list[str] = []
@@ -334,6 +392,7 @@ class ClientHubAdapter:
                 [
                     f"[ACTION] materialise {task['base_rev'][:12]} into a fresh workspace",
                     f"[OBSERVATION] {len(list(work.iterdir()))} top-level entries",
+                    f"[ACTION] install harness {harness_fingerprint}",
                     (
                         f"[ACTION] apply the planned change ({patch_src})"
                         if patch_src
@@ -352,6 +411,7 @@ class ClientHubAdapter:
                     "base_rev": task["base_rev"],
                     "spec_rev": task["spec_rev"],
                     "harness": str(harness_dir) if harness_dir else str(self.base_harness()),
+                    "harness_fingerprint": harness_fingerprint,
                     "changed_files": changed,
                     "lfs_filled": lfs_filled,
                 },

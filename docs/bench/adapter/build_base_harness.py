@@ -210,12 +210,16 @@ def build(repo: Path, out: Path) -> dict[str, int]:
         raise SystemExit(f"always-on text is {total} chars, over the {CAP} cap")
 
     out.mkdir(parents=True, exist_ok=True)
-    for rel, body in files.items():
+    written = {rel: body.rstrip() + "\n" for rel, body in files.items()}
+    for rel, text in written.items():
         p = out / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(body.rstrip() + "\n", encoding="utf-8")
+        p.write_text(text, encoding="utf-8")
 
-    return {k: len(v) for k, v in files.items()}
+    # The returned sizes are what landed on disk, not the pre-normalisation bodies: the
+    # printed budget has to describe the artifact, otherwise it drifts by the trailing
+    # whitespace the distiller strips and two runs disagree about the same tree.
+    return {rel: len(text) for rel, text in written.items()}
 
 
 SKILL_CACHE = """---

@@ -14,7 +14,7 @@ renumbered without touching the design.
 | :-- | :--- | :--- |
 | 1 | dry run, four tasks, no model calls | exit 0, 0.1 s |
 | 2 | leak check | hidden spec absent, 0 probe hits, heavy specs removed, 19 sibling specs kept |
-| 3 | base harness valid | 5 848 / 24 000 always-on chars, 9 files, no disallowed paths |
+| 3 | base harness valid | 5 848 / 24 000 always-on chars, 9 files, no disallowed paths (at `820169e`; `0634943` re-distils to 6 121 — see Task 11.2) |
 | 4 | unrelated edit scores low | 6/8, `playwright+node-check` |
 | 5 | empty rollout is a zero | 0/8 |
 | 6 | broken environment is `None` | `None` |

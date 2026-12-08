@@ -1,9 +1,40 @@
 # Task 11.2 — Does the `ch` bench see the harness? (sensitivity spec)
 
-**Status:** specified, not implemented
-**Written:** 2026-12-07 · **Depends on:** Task 11.1 (`820169e`)
+**Status:** implemented, accepted 2026-12-08
+**Written:** 2026-12-07 · **Implemented:** 2026-12-08 · **Depends on:** Task 11.1 (`820169e`)
 **Bench:** `ch` · **Substrate:** `oc` · **Judge:** deterministic · **Model calls:** none
 **Numbering note:** development tooling, not a product phase. No product file changes.
+
+## Measured
+
+28 hunks across the four tasks, all applied, all graded; no cell was `n/a`.
+
+| Task | Gold | Points at stake | Doc hunks losing points | Informative |
+| :--- | ---: | ---: | ---: | :--- |
+| `ui/10.8-workspace-tabs` | 11/11 | **9** | 0 | yes |
+| `infra/10.7-subpath-portability` | 9/9 | **2** | 0 | yes |
+| `ui/7.5.1-header` | 9/9 | **2** | 0 | yes |
+| `ocr/10.9-init-budgets` | 13/13 | **2** | 0 | yes |
+
+Every task loses points when a single product hunk is removed, so the bench can see a harness
+difference in all four. The four `DESIGN.md`/`README.md` hunks score exactly gold (9/9), so
+prose costs nothing and the instrument is not punishing it.
+
+**Provenance:** the matrix was generated at `820169e`. `0634943` (the repository's docs and
+`AGENTS.md` update plus housekeeping) landed afterwards; it changes neither `base_rev` nor
+`spec_rev` nor any criterion, so the matrix stands. It does change the generated base harness
+(5 848 → 6 121 always-on chars); acceptance test 11 re-grades a cell live against that current
+tree and still has to match.
+
+Two findings worth carrying into Task 11.3:
+
+- **`n_criteria` is not always the task total.** `ui/10.8`'s `sw.js` ablation reports 9/10,
+  not `x/11`: removing the cache bump changes which tests the report counts. Comparisons use
+  `n_passed`, which is what this spec measures, but a future harness score must not assume a
+  fixed denominator.
+- **`ui/10.8` is the only task with a large range** (2/11 to 10/11); the other three move by
+  exactly 2. A harness improvement that adds one passing test is visible on all four, but only
+  `ui/10.8` can distinguish a large gap from a small one.
 
 ---
 
@@ -137,12 +168,12 @@ Tests 1–8 must keep passing unchanged; 11.1's numbers are the regression basel
 | Risk | Assessment | Mitigation |
 | :--- | :--- | :--- |
 | A hunk ablation does not apply (overlapping hunks) | Low | recorded as `n/a` with the `git apply` message, never silently skipped |
-| The matrix takes longer than a gate run | Medium — 28 hunks ≈ 10–15 min | it is a one-off measurement, not part of the gate; acceptance re-grades one cell |
+| The matrix takes longer than a gate run | Medium — 28 hunks ≈ 20 min measured | it is a one-off measurement, not part of the gate; acceptance re-grades one cell |
 | A task turns out to have no resolution (every ablation ties gold) | **Real, and worth knowing** | that task is reported as uninformative and 11.3 must not use it for harness comparison |
 | Rendering `AGENTS.md` changes 11.1's scores | Low | specs do not read `AGENTS.md`; tests 4, 5, 7 are the regression proof |
 | Someone reads the matrix as a product-quality number | Medium | the report states it measures the instrument, on four pinned changes |
 
-## 8. Build prompt (next task, one task only)
+## 8. Build prompt (executed 2026-12-08)
 
 > Implement Task 11.2. Render the harness into each rollout workspace using upstream's
 > `render_opencode_tree` (`AGENTS.md` authoritative, `.opencode/skills|agent|plugin`, helper
