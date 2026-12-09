@@ -544,16 +544,15 @@
 
             </div>
         <!-- clienthub-sticky-action-bar -->
-<div class="ch-actionbar">
+<div id="clienthub-quick-actions" class="ch-actionbar" role="group" aria-label="Workspace quick actions">
     <div class="ch-actionbar__group">
-        <button type="button" @click="setActiveTab('capture')"
+        <button id="quick-capture" type="button" @click="setActiveTab('capture')"
             class="ch-btn" :class="activeTab === 'capture' ? 'ch-btn--primary' : 'ch-btn--secondary'">Capture</button>
-        <button type="button" @click="setActiveTab('crm')"
+        <button id="quick-crm" type="button" @click="setActiveTab('crm')"
             class="ch-btn" :class="activeTab === 'crm' ? 'ch-btn--primary' : 'ch-btn--secondary'">CRM</button>
-        <button type="button" @click="setActiveTab('whatsapp')"
+        <button id="quick-whatsapp" type="button" @click="setActiveTab('whatsapp')"
             class="ch-btn" :class="activeTab === 'whatsapp' ? 'ch-btn--primary' : 'ch-btn--secondary'">WhatsApp</button>
     </div>
-    <button type="button" @click="exportLeads('csv')" class="ch-btn ch-btn--secondary">Export CSV</button>
 </div>
 </section>
     </main>

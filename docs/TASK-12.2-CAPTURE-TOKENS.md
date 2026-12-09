@@ -149,12 +149,12 @@ subpath — not just from the repo root.
 
 ## 7. Recommended next task
 
-**Task 12.3 — Sticky action bar overlay.** `ch-actionbar` is `position: sticky; bottom: 8px`
-inside `#clienthub-lead-panel`, so on desktop it floats over the tail of the form. Because the
-tab list already covers navigation above 1024 px, the fix is to hide the bar there and reserve
-its height below (`padding-bottom` on the capture panel). Layout change → own task, own
-screenshot diff, own re-run of `phase12` + `phase5.mvp` + `phase6.task6.4` (CRM panel scroll).
+**Task 12.3 — Sticky action bar overlay** → **done**, see `docs/TASK-12.3-QUICK-ACTIONS.md`.
+The bar is hidden above the app's real 640 px breakpoint and reduced to the three tab
+shortcuts, so it no longer floats over the form.
 
 Then **Task 12.4 — rebuild `vendor/tailwind.css`** from `tailwind.config.js`, which is the point
-at which the token utilities actually become usable in markup.
+at which the token utilities actually become usable in markup and the dead classes (`fixed`,
+`sticky`, `hidden`, `pb-24`, `shadow-md`, `z-*`, `backdrop-blur`) can either be built for real or
+be deleted.
 

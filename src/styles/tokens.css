@@ -524,14 +524,18 @@
 }
 
 /* ── Sticky action bar ────────────────────────────────────────────────────── */
+/* Only rendered where the workspace shows a single tab panel at a time. Above
+   the compact breakpoint (640px) every panel is stacked and visible, the tab
+   list is already on screen, and a floating bar would just cover the form. */
 .ch-actionbar {
   position: sticky;
   bottom: var(--ch-space-2);
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ch-space-2);
+  justify-content: flex-start;
+  gap: var(--ch-space-1) var(--ch-space-2);
   margin-top: var(--ch-space-4);
   padding: var(--ch-space-2) var(--ch-space-3);
   border: 1px solid var(--ch-hairline-strong);
@@ -542,8 +546,31 @@
 
 .ch-actionbar__group {
   display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ch-space-1);
+}
+
+/* Three equal shortcuts read as one segmented control; growth only, never shrink,
+   so a label can never be clipped on a very narrow phone. */
+.ch-actionbar__group > .ch-btn {
+  flex: 1 0 auto;
+}
+
+/* The bar only exists on compact viewports, where it is a touch surface: its
+   buttons always take the 44px target and use a tighter inline pad so the three
+   tab shortcuts share one row even at 320px. */
+.ch-actionbar .ch-btn {
+  min-height: var(--ch-btn-height-touch);
+  padding-inline: var(--ch-space-2);
+}
+
+/* Mirrors isCompactViewport in index.html: max-width 639px. */
+@media (min-width: 640px) {
+  .ch-actionbar {
+    display: none;
+  }
 }
 
 /* =============================================================================

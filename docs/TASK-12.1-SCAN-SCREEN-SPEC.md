@@ -203,13 +203,14 @@ Both are the single source of truth; hexes must not be hard-coded in markup agai
 ### N. Sticky action bar
 - `.ch-actionbar`: `--ch-surface` fill, 1 px `--ch-hairline-strong`, radius 10 px,
   `padding 8px 13px`, `box-shadow: none`, `position: sticky; bottom: 8px; z-index: 20`.
-- Three shortcuts (`Capture` / `CRM` / `WhatsApp`) share `.ch-btn`, and bind
-  `ch-btn--primary` when `activeTab` matches, else `ch-btn--secondary`. No hardcoded
-  `bg-slate-900` / `bg-emerald-600`.
-- `Export CSV` → `.ch-btn--secondary`.
-- **Known pre-existing issue (not fixed in 12.2):** the bar overlays form fields while
-  scrolling on desktop. It needs either `display:none` above 1024 px (the tab list already
-  covers that job) or ~72 px of reserved space. Tracked as Task 12.3.
+- **Only rendered below 640 px** (Task 12.3): above that every panel is stacked and the tab
+  list is on screen, so the bar would just cover the form. The media query mirrors
+  `isCompactViewport` (`max-width: 639px`) in `index.html`.
+- Navigation only: the three shortcuts (`Capture` / `CRM` / `WhatsApp`) share one 62 px row as
+  an equal-width segmented control and bind `ch-btn--primary` when `activeTab` matches, else
+  `ch-btn--secondary`. No hardcoded `bg-slate-900` / `bg-emerald-600`.
+- The old `Export CSV` button was removed from the bar; `#export-csv-btn` and
+  `#reminder-export-csv-btn` remain the entry points for `exportLeads('csv')`.
 
 ---
 
@@ -358,12 +359,10 @@ mid-transition. Fixed by declaring `background-color: transparent` and
 `docs/TASK-12.2-CAPTURE-TOKENS.md`. Regions A–N now render from `.ch-*`, the sheet is
 linked and precached, and `tests/phase12.task12.2.capture-tokens.spec.js` guards it.
 
-**Task 12.3 — Fix the sticky action bar overlay.** Region N is `position: sticky;
-bottom: 8px` inside `#clienthub-lead-panel` and covers form fields while scrolling on
-desktop, where the tab list already provides the same navigation. Recommended fix:
-hide it at ≥ 1024 px (`display: none`) and/or reserve its height
-(`padding-bottom` on the panel). This is a layout change, so it gets its own task and
-its own capture-flow regression test.
+**Task 12.3 — Fix the sticky action bar overlay** → **done**, see
+`docs/TASK-12.3-QUICK-ACTIONS.md`. The bar is now hidden from 640 px up (the app's real
+breakpoint, not 1024 px), reduced to the three tab shortcuts so it stays one 62 px row on a
+phone, and guarded by `tests/phase12.task12.3.actionbar.spec.js`.
 
 **Task 12.4 — Rebuild `vendor/tailwind.css` from `tailwind.config.js`.** The vendored
 sheet is a prebuilt 16 KB JIT artefact and still contains every retired palette
