@@ -9,54 +9,53 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="Icon-ClientHub-v1.1.png" />
     <link rel="stylesheet" href="vendor/tailwind.css" />
+    <link rel="stylesheet" href="src/styles/tokens.css" />
 </head>
 
-<body class="bg-slate-50 text-slate-900 min-h-screen antialiased pb-24">
+<body class="ch-page min-h-screen antialiased pb-24">
 <main class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
-        <header class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 p-4 shadow-sm">
+        <header class="ch-header flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <img src="Icon-ClientHub-v1.1.png" alt="ClientHub" class="w-9 h-9 rounded-lg object-cover" />
                 <div>
-                    <h1 class="text-lg font-bold tracking-tight text-white">ClientHub</h1>
-                    <p class="text-xs text-slate-400">Offline-First Business Card &amp; Lead OCR</p>
+                    <h1 class="ch-header__title">ClientHub</h1>
+                    <p class="ch-header__subtitle">Offline-First Business Card &amp; Lead OCR</p>
                 </div>
             </div>
-            <span
-                class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
+            <span class="ch-pill ch-pill--on-dark">
                 Offline Ready
             </span>
         </header>
 
         <section id="clienthub-lead-panel" x-data="leadBindingApp()" x-init="initApp()"
             @paste="handlePasteImage($event)"
-            class="max-w-3xl mx-auto w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-5 pb-20 sm:pb-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-5">
+            class="ch-card max-w-3xl mx-auto w-full pb-20 sm:pb-6 space-y-5">
             <!-- Status & Confidence Bar -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 ch-hairline-b">
                 <div class="min-w-0">
-                    <span id="ocr-status"
-                        class="text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded bg-slate-100 text-slate-700"
+                    <span id="ocr-status" class="ch-pill ch-pill--muted ch-pill--uppercase"
                         x-text="'Status: ' + ocrStatus">Status: IDLE</span>
                     <p id="ocr-loading-hint" x-show="ocrStatus === 'LOADING' && initHintMessage"
-                        x-text="initHintMessage" class="mt-1 text-[11px] text-slate-500"></p>
+                        x-text="initHintMessage" class="ch-help"></p>
                 </div>
 
                 <div class="flex items-center gap-3">
-                    <span class="text-xs font-medium text-slate-600">
+                    <span class="ch-meta">
                         Confidence: <strong id="confidence" x-text="validation.confidence">0</strong>%
                     </span>
-                    <span id="is-valid" class="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                        :class="validation.isValid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                    <span id="is-valid" class="ch-pill"
+                        :class="validation.isValid ? 'ch-pill--success' : 'ch-pill--warning'"
                         x-text="validation.isValid ? 'Lead Ready' : 'Needs Review'">Needs Review</span>
                 </div>
             </div>
 
             <!-- Review Workflow Summary & Manual Review Flag -->
-            <div id="review-workflow-summary" class="rounded-lg border p-3 text-xs space-y-1.5"
-                :class="reviewState.requiresManualReview ? 'bg-amber-50/70 border-amber-200 text-amber-950' : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'">
+            <div id="review-workflow-summary" class="ch-panel space-y-1.5"
+                :class="reviewState.requiresManualReview ? 'ch-panel--warning' : 'ch-panel--success'">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="font-semibold" x-text="reviewState.summaryText"></span>
-                    <span id="manual-review-flag" class="px-2 py-0.5 rounded-full font-semibold"
-                        :class="reviewState.requiresManualReview ? 'bg-amber-200 text-amber-900' : 'bg-emerald-200 text-emerald-900'"
+                    <span id="manual-review-flag" class="ch-pill"
+                        :class="reviewState.requiresManualReview ? 'ch-pill--warning' : 'ch-pill--success'"
                         x-text="reviewState.requiresManualReview ? 'Manual Review Flagged' : 'Auto-Ready'"></span>
                 </div>
                 <ul x-show="reviewState.reasons.length > 0"
@@ -69,27 +68,27 @@
 
             <!-- Non-Blocking Backup Reminder Banner -->
             <div id="backup-reminder-banner" x-show="shouldShowBackupReminder()" x-cloak
-                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                class="ch-panel ch-panel--warning flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                     <p id="backup-reminder-text" class="font-semibold">
                         Offline Backup Reminder: You have <span x-text="savedLeads.length"></span> saved lead(s) in browser storage.
                     </p>
-                    <p class="text-[11px] text-amber-800">
+                    <p class="ch-help ch-help--warning">
                         <span x-text="lastBackupAt ? ('Last backup: ' + new Date(lastBackupAt).toLocaleString()) : 'No local JSON/CSV backup recorded yet.'"></span>
                         Export a copy so your data stays safe if browser site data is cleared.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button id="reminder-export-json-btn" type="button" @click="exportLeads('json')"
-                        class="inline-flex items-center px-2.5 py-1 rounded bg-amber-900 text-white font-semibold hover:bg-amber-800 cursor-pointer min-h-[44px] touch-manipulation">
+                        class="ch-btn ch-btn--primary min-h-[44px] touch-manipulation">
                         Export JSON
                     </button>
                     <button id="reminder-export-csv-btn" type="button" @click="exportLeads('csv')"
-                        class="inline-flex items-center px-2.5 py-1 rounded bg-white text-amber-900 border border-amber-300 font-semibold hover:bg-amber-100 cursor-pointer">
+                        class="ch-btn ch-btn--secondary">
                         Export CSV
                     </button>
                     <button id="dismiss-backup-reminder-btn" type="button" @click="dismissBackupReminder()"
-                        class="inline-flex items-center px-2.5 py-1 rounded text-amber-800 hover:bg-amber-100 font-medium cursor-pointer">
+                        class="ch-btn ch-btn--ghost">
                         Dismiss
                     </button>
                 </div>
@@ -97,23 +96,21 @@
 
 
 
-                <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="text-xs text-rose-600"></p>
+                <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="ch-help ch-help--danger"></p>
                 <p id="save-notice" x-show="saveNotice" x-text="saveNotice"
-                    class="text-xs text-emerald-700 font-medium"></p>
+                    class="ch-help ch-help--success"></p>
                 <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback"
-                    class="text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded px-2.5 py-1"></p>
+                    class="ch-panel ch-panel--info"></p>
 
             <!-- Workspace tabs: Capture / Leads / WhatsApp (collapsed to one panel on phones) -->
             <div id="workspace-tablist" role="tablist" aria-label="Workspace sections"
-                class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto">
+                class="ch-tabs overflow-x-auto">
                 <button id="tab-capture" type="button" role="tab" data-tab="capture"
                     aria-controls="tab-panel-capture" :aria-selected="activeTab === 'capture'"
                     @click="setActiveTab('capture')"
                     @keydown.arrow-right.prevent="setActiveTab('crm')"
                     @keydown.arrow-left.prevent="setActiveTab('whatsapp')"
-                    :class="activeTab === 'capture' ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-900/10' : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70'"
-                    class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
-                    style="min-height:44px">
+                    class="ch-tab">
                     Capture
                 </button>
                 <button id="tab-crm" type="button" role="tab" data-tab="crm"
@@ -121,9 +118,7 @@
                     @click="setActiveTab('crm')"
                     @keydown.arrow-right.prevent="setActiveTab('whatsapp')"
                     @keydown.arrow-left.prevent="setActiveTab('capture')"
-                    :class="activeTab === 'crm' ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-900/10' : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70'"
-                    class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
-                    style="min-height:44px">
+                    class="ch-tab">
                     Leads / CRM
                 </button>
                 <button id="tab-whatsapp" type="button" role="tab" data-tab="whatsapp"
@@ -131,93 +126,91 @@
                     @click="setActiveTab('whatsapp')"
                     @keydown.arrow-right.prevent="setActiveTab('capture')"
                     @keydown.arrow-left.prevent="setActiveTab('crm')"
-                    :class="activeTab === 'whatsapp' ? 'bg-slate-900 text-white shadow-sm ring-1 ring-slate-900/10' : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70'"
-                    class="flex-1 inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold cursor-pointer"
-                    style="min-height:44px">
+                    class="ch-tab">
                     WhatsApp Outreach
                 </button>
             </div>
 <!-- clienthub-crm-summary-pills -->
-<div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">Leads: <strong x-text="savedLeads.length">0</strong></span>
-    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Filtered: <strong x-text="filteredSavedLeads.length">0</strong></span>
-    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">Queued: <strong x-text="outreachQueueState && outreachQueueState.items ? outreachQueueState.items.length : 0">0</strong></span>
+<div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+    <span class="ch-pill ch-pill--muted">Leads: <strong x-text="savedLeads.length">0</strong></span>
+    <span class="ch-pill ch-pill--success">Filtered: <strong x-text="filteredSavedLeads.length">0</strong></span>
+    <span class="ch-pill ch-pill--info">Queued: <strong x-text="outreachQueueState && outreachQueueState.items ? outreachQueueState.items.length : 0">0</strong></span>
 </div>
 
             <!-- Tab panel: Capture (OCR upload + extracted lead fields) -->
             <div id="tab-panel-capture" role="tabpanel" aria-labelledby="tab-capture"
-                x-show="isTabVisible('capture')" class="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 sm:p-5 space-y-5">
+                x-show="isTabVisible('capture')" class="ch-panel space-y-5">
             <!-- Image Capture Controls -->
             <div id="ocr-capture-controls" class="flex flex-wrap items-center gap-2">
                 <button id="ocr-pick-image-btn" type="button" @click="triggerFilePicker()"
-                    class="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 min-h-[44px] touch-manipulation cursor-pointer">
+                    class="ch-btn ch-btn--primary min-h-[44px] touch-manipulation">
                     Camera / Choose Image
                 </button>
                 <input id="ocr-image-input" type="file" accept="image/*" class="sr-only"
                     @change="handleImageFile($event)" />
-                <span class="text-[11px] text-slate-500">or paste a screenshot (Ctrl+V)</span>
+                <span class="ch-help">or paste a screenshot (Ctrl+V)</span>
             </div>
 
             <!-- Extracted & CRM Lead Fields -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label for="lead-name" class="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+                    <label for="lead-name" class="ch-label">Full Name</label>
                     <input id="lead-name" type="text" x-model="lead.name" @input="markDirty('name')"
                         placeholder="e.g. Meera Nair"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm" />
-                    <small x-show="lead.name && !validation.fields.name" class="text-xs text-amber-600 mt-1 block">
+                        class="ch-field" />
+                    <small x-show="lead.name && !validation.fields.name" class="ch-help ch-help--warning">
                         Verify contact name format
                     </small>
                 </div>
 
                 <div>
-                    <label for="lead-email" class="block text-xs font-medium text-slate-700 mb-1">Email Address</label>
+                    <label for="lead-email" class="ch-label">Email Address</label>
                     <input id="lead-email" type="email" x-model="lead.email" @input="markDirty('email')"
                         placeholder="e.g. meera@company.in"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm" />
-                    <small x-show="lead.email && !validation.fields.email" class="text-xs text-amber-600 mt-1 block">
+                        class="ch-field" />
+                    <small x-show="lead.email && !validation.fields.email" class="ch-help ch-help--warning">
                         Verify email address format
                     </small>
                 </div>
 
                 <div>
-                    <label for="lead-phone" class="block text-xs font-medium text-slate-700 mb-1">Phone Number</label>
+                    <label for="lead-phone" class="ch-label">Phone Number</label>
                     <input id="lead-phone" type="text" x-model="lead.phone" @input="markDirty('phone')"
                         placeholder="e.g. +91 98204 77889"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm" />
-                    <small x-show="lead.phone && !validation.fields.phone" class="text-xs text-amber-600 mt-1 block">
+                        class="ch-field" />
+                    <small x-show="lead.phone && !validation.fields.phone" class="ch-help ch-help--warning">
                         Verify phone digits
                     </small>
                 </div>
 
                 <div>
-                    <label for="lead-company" class="block text-xs font-medium text-slate-700 mb-1">Business /
+                    <label for="lead-company" class="ch-label">Business /
                         Company</label>
                     <input id="lead-company" type="text" x-model="lead.company" @input="markDirty('company')"
                         placeholder="e.g. Nair Logistics"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm" />
+                        class="ch-field" />
                     <small x-show="lead.company && !validation.fields.company"
-                        class="text-xs text-amber-600 mt-1 block">
+                        class="ch-help ch-help--warning">
                         Verify company name
                     </small>
                 </div>
 
                 <div>
-                    <label for="lead-city" class="block text-xs font-medium text-slate-700 mb-1">City</label>
+                    <label for="lead-city" class="ch-label">City</label>
                     <input id="lead-city" type="text" x-model="crmFields.City" placeholder="e.g. Thane"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm" />
+                        class="ch-field" />
                 </div>
 
                 <div>
-                    <label for="lead-niche" class="block text-xs font-medium text-slate-700 mb-1">Niche</label>
+                    <label for="lead-niche" class="ch-label">Niche</label>
                     <input id="lead-niche" type="text" x-model="crmFields.Niche" placeholder="e.g. Logistics"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm" />
+                        class="ch-field" />
                 </div>
 
                 <div>
-                    <label for="lead-status" class="block text-xs font-medium text-slate-700 mb-1">Status</label>
+                    <label for="lead-status" class="ch-label">Status</label>
                     <select id="lead-status" x-model="crmFields.Status"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm">
+                        class="ch-field">
                         <option value="NEW">NEW</option>
                         <option value="CONTACTED">CONTACTED</option>
                         <option value="FOLLOW_UP">FOLLOW_UP</option>
@@ -228,17 +221,17 @@
                 </div>
 
                 <div>
-                    <label for="lead-followup-date" class="block text-xs font-medium text-slate-700 mb-1">Follow-Up
+                    <label for="lead-followup-date" class="ch-label">Follow-Up
                         Date</label>
                     <input id="lead-followup-date" type="date" x-model="crmFields.FollowUpDate"
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm" />
+                        class="ch-field" />
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label for="lead-notes" class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                    <label for="lead-notes" class="ch-label">Notes</label>
                     <textarea id="lead-notes" rows="2" x-model="crmFields.Notes"
                         placeholder="Follow-up context or meeting notes..."
-                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[44px] text-base sm:text-sm"></textarea>
+                        class="ch-field"></textarea>
                 </div>
             </div>
 
@@ -246,28 +239,28 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <div class="flex items-center gap-2">
                     <button id="voice-capture-btn" type="button" @click="toggleVoiceCapture()"
-    class="px-3 py-2 text-xs font-medium rounded border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+    class="ch-btn ch-btn--accent"
     x-text="voiceListening ? 'Stop Voice' : 'Voice Capture'">
     Voice Capture
 </button>
-<span id="voice-capture-status" class="text-xs text-slate-600 ml-2" x-show="voiceStatusText" x-text="voiceStatusText"></span>
+<span id="voice-capture-status" class="ch-help ch-help--info ml-2" x-show="voiceStatusText" x-text="voiceStatusText"></span>
 <button id="save-lead-btn" type="button" @click="saveCurrentLead()"
-                        class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
+                        class="ch-btn ch-btn--primary">
                         Save Lead
                     </button>
                     <button id="reset-lead-btn" type="button"
-                        class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50" onclick="window.clienthubResetLead(event)">Reset Lead</button>
+                        class="ch-btn ch-btn--secondary" onclick="window.clienthubResetLead(event)">Reset Lead</button>
                 </div>
-                <span class="text-xs text-slate-400" x-text="boxes.length + ' text regions detected'"></span>
+                <span class="ch-help" x-text="boxes.length + ' text regions detected'"></span>
             </div>
 
             <!-- Raw OCR Text Preview -->
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                <label class="ch-label">
                     Recognized OCR Text
                 </label>
                 <pre id="ocr-text"
-                    class="p-3 rounded-lg bg-slate-900 text-slate-100 text-xs font-mono whitespace-pre-wrap min-h-[4rem] overflow-auto"
+                    class="ch-code whitespace-pre-wrap overflow-auto"
                     x-text="ocrText || 'No OCR text recognized yet.'"></pre>
             </div>
 
@@ -551,13 +544,16 @@
 
             </div>
         <!-- clienthub-sticky-action-bar -->
-<div class="sticky bottom-2 z-20 mt-4 bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-md px-3 py-2 flex items-center justify-between gap-2">
-    <div class="flex items-center gap-1.5">
-        <button type="button" @click="setActiveTab('capture')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white min-h-[36px] cursor-pointer">Capture</button>
-        <button type="button" @click="setActiveTab('crm')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 min-h-[36px] cursor-pointer">CRM</button>
-        <button type="button" @click="setActiveTab('whatsapp')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 min-h-[36px] cursor-pointer">WhatsApp</button>
+<div class="ch-actionbar">
+    <div class="ch-actionbar__group">
+        <button type="button" @click="setActiveTab('capture')"
+            class="ch-btn" :class="activeTab === 'capture' ? 'ch-btn--primary' : 'ch-btn--secondary'">Capture</button>
+        <button type="button" @click="setActiveTab('crm')"
+            class="ch-btn" :class="activeTab === 'crm' ? 'ch-btn--primary' : 'ch-btn--secondary'">CRM</button>
+        <button type="button" @click="setActiveTab('whatsapp')"
+            class="ch-btn" :class="activeTab === 'whatsapp' ? 'ch-btn--primary' : 'ch-btn--secondary'">WhatsApp</button>
     </div>
-    <button type="button" @click="exportLeads('csv')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 min-h-[36px] cursor-pointer">Export CSV</button>
+    <button type="button" @click="exportLeads('csv')" class="ch-btn ch-btn--secondary">Export CSV</button>
 </div>
 </section>
     </main>

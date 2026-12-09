@@ -1,0 +1,588 @@
+/* =============================================================================
+   ClientHub — design tokens
+   Task 12.1 · see docs/TASK-12.1-SCAN-SCREEN-SPEC.md
+
+   Numeric values measured from a live rendered page (Chrome 158 / CDP) and
+   re-expressed as an original token set. No vendor stylesheet, logo, icon,
+   artwork or font is copied or linked here.
+
+   Contract:  --ch-*     custom properties on :root  (source of truth)
+              .ch-*      component classes (opt-in, no global element rules)
+
+   This file is inert until <link>ed. It adds no resets and no element
+   selectors, so it cannot perturb existing rendering.
+   ========================================================================== */
+
+:root {
+  /* ── Surfaces ──────────────────────────────────────────────────────────── */
+  --ch-canvas: #f5f5f7;
+  --ch-surface: #ffffff;
+  --ch-surface-subtle: rgba(0, 0, 0, 0.05);
+  --ch-surface-subtle-hover: rgba(0, 0, 0, 0.08);
+  --ch-surface-sunken: #0f172a;
+  --ch-surface-overlay: rgba(15, 23, 42, 0.55);
+
+  /* ── Ink ───────────────────────────────────────────────────────────────── */
+  --ch-ink: #1d1d1f;              /* 15.46:1 on canvas */
+  --ch-ink-2: #48484a;            /*  8.38:1 on canvas */
+  --ch-ink-3: #6e6e73;            /*  5.10:1 on canvas */
+  --ch-ink-invert: #ffffff;
+  --ch-ink-invert-dim: rgba(255, 255, 255, 0.72);
+  --ch-ink-code: #e6e8ee;
+  --ch-invert-border: rgba(255, 255, 255, 0.12);
+  --ch-invert-hover: rgba(255, 255, 255, 0.7);
+
+  /* ── Lines ─────────────────────────────────────────────────────────────── */
+  --ch-hairline: rgba(0, 0, 0, 0.15);
+  --ch-hairline-soft: #e8e8e8;
+  --ch-hairline-strong: #cfcfd4;
+
+  /* ── Accent ────────────────────────────────────────────────────────────── */
+  --ch-accent: #007aff;           /* graphics + focus ring only (4.02:1)   */
+  --ch-accent-ink: #0066cc;       /* accent TEXT — AA 5.57:1 on white       */
+  --ch-accent-tint: rgba(0, 122, 255, 0.06);
+  --ch-accent-tint-hover: rgba(0, 122, 255, 0.12);
+  --ch-accent-ring: 0 0 0 2px var(--ch-accent);
+
+  /* ── Semantic states ───────────────────────────────────────────────────── */
+  --ch-success-bg: #e7f5ec;
+  --ch-success-fg: #0a6b34;       /* 5.90:1 */
+  --ch-success-border: #b7e0c6;
+
+  --ch-warning-bg: #fdf3e2;
+  --ch-warning-fg: #7a4a05;       /* 6.80:1 */
+  --ch-warning-border: #f0d9ae;
+
+  --ch-danger-bg: #fdeceb;
+  --ch-danger-fg: #8f1d18;        /* 7.80:1 */
+  --ch-danger-border: #f3c9c5;
+
+  --ch-info-bg: #e8f1fd;
+  --ch-info-fg: #0b4a8f;          /* 7.71:1 */
+  --ch-info-border: #c6dcf8;
+
+  /* ── Radii ─────────────────────────────────────────────────────────────── */
+  --ch-radius-card: 24px;
+  --ch-radius-panel: 10px;
+  --ch-radius-control: 8px;
+  --ch-radius-inset: 6px;
+  --ch-radius-pill: 1000px;
+
+  /* ── Elevation: flat by design ─────────────────────────────────────────── */
+  --ch-shadow: none;
+
+  /* ── Type ──────────────────────────────────────────────────────────────── */
+  --ch-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  --ch-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --ch-text-display: 34px;
+  --ch-text-display-lh: 40px;
+  --ch-text-display-ls: -0.02em;
+
+  --ch-text-title: 22px;
+  --ch-text-title-lh: 26px;
+
+  --ch-text-heading: 17px;
+  --ch-text-heading-lh: 22px;
+
+  --ch-text-body: 13px;
+  --ch-text-body-lh: 16px;
+
+  --ch-text-input: 16px;          /* mobile: avoids iOS focus zoom */
+  --ch-text-input-lh: 22px;
+
+  --ch-text-label: 11px;
+  --ch-text-label-lh: 14px;
+  --ch-text-label-ls: 0.04em;
+
+  --ch-text-button: 13px;
+  --ch-text-button-lh: 18px;
+
+  /* ── Spacing ───────────────────────────────────────────────────────────── */
+  --ch-space-1: 4px;
+  --ch-space-2: 8px;
+  --ch-space-3: 13px;
+  --ch-space-4: 20px;
+  --ch-space-5: 32px;
+
+  --ch-gutter: 40px;
+  --ch-section-pt: 13px;
+  --ch-section-pb: 32px;
+  --ch-card-pad: 20px;
+  --ch-control-pad-y: 7px;
+  --ch-control-pad-x: 16px;
+  --ch-field-pad-y: 8px;
+  --ch-field-pad-x: 12px;
+
+  /* ── Controls ──────────────────────────────────────────────────────────── */
+  --ch-tap-target: 44px;
+  --ch-btn-height: 36px;
+  --ch-btn-height-touch: 44px;
+
+  /* ── Motion ────────────────────────────────────────────────────────────── */
+  --ch-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ch-duration: 120ms;
+}
+
+/* =============================================================================
+   Components
+   ========================================================================== */
+
+/* ── Card: outer surface ──────────────────────────────────────────────────── */
+.ch-card {
+  background-color: var(--ch-surface);
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-card);
+  padding: var(--ch-card-pad);
+  box-shadow: var(--ch-shadow);
+  color: var(--ch-ink);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-body);
+  line-height: var(--ch-text-body-lh);
+}
+
+/* ── Panel: inset group ───────────────────────────────────────────────────── */
+.ch-panel {
+  background-color: var(--ch-surface-subtle);
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  padding: var(--ch-space-3) var(--ch-space-3);
+  box-shadow: var(--ch-shadow);
+  color: var(--ch-ink);
+}
+
+.ch-panel--success {
+  background-color: var(--ch-success-bg);
+  border-color: var(--ch-success-border);
+  color: var(--ch-success-fg);
+}
+
+.ch-panel--warning {
+  background-color: var(--ch-warning-bg);
+  border-color: var(--ch-warning-border);
+  color: var(--ch-warning-fg);
+}
+
+.ch-panel--danger {
+  background-color: var(--ch-danger-bg);
+  border-color: var(--ch-danger-border);
+  color: var(--ch-danger-fg);
+}
+
+.ch-panel--info {
+  background-color: var(--ch-info-bg);
+  border-color: var(--ch-info-border);
+  color: var(--ch-info-fg);
+}
+
+/* ── Pills / chips ────────────────────────────────────────────────────────── */
+.ch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ch-space-1);
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid var(--ch-hairline);
+  border-radius: var(--ch-radius-pill);
+  background-color: var(--ch-surface-subtle);
+  color: var(--ch-ink);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-label);
+  line-height: var(--ch-text-label-lh);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ch-pill--uppercase {
+  letter-spacing: var(--ch-text-label-ls);
+  text-transform: uppercase;
+}
+
+.ch-pill--muted {
+  color: var(--ch-ink-2);
+}
+
+.ch-pill--success {
+  background-color: var(--ch-success-bg);
+  border-color: var(--ch-success-border);
+  color: var(--ch-success-fg);
+}
+
+.ch-pill--warning {
+  background-color: var(--ch-warning-bg);
+  border-color: var(--ch-warning-border);
+  color: var(--ch-warning-fg);
+}
+
+.ch-pill--danger {
+  background-color: var(--ch-danger-bg);
+  border-color: var(--ch-danger-border);
+  color: var(--ch-danger-fg);
+}
+
+.ch-pill--info {
+  background-color: var(--ch-info-bg);
+  border-color: var(--ch-info-border);
+  color: var(--ch-info-fg);
+}
+
+.ch-pill--on-dark {
+  background-color: var(--ch-invert-border);
+  border-color: var(--ch-invert-border);
+  color: var(--ch-success-border);
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+.ch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ch-space-2);
+  min-height: var(--ch-btn-height);
+  padding: var(--ch-control-pad-y) var(--ch-control-pad-x);
+  border: 1px solid transparent;
+  border-radius: var(--ch-radius-pill);
+  background-color: transparent;
+  color: var(--ch-ink);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-button);
+  line-height: var(--ch-text-button-lh);
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--ch-shadow);
+  transition: background-color var(--ch-duration) var(--ch-ease),
+    border-color var(--ch-duration) var(--ch-ease),
+    color var(--ch-duration) var(--ch-ease);
+}
+
+.ch-btn:disabled,
+.ch-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ch-btn--primary {
+  background-color: var(--ch-accent-ink);
+  color: var(--ch-ink-invert);
+}
+
+.ch-btn--primary:hover:not(:disabled) {
+  background-color: #0055ad;
+}
+
+.ch-btn--secondary {
+  background-color: var(--ch-surface);
+  border-color: var(--ch-hairline-strong);
+  color: var(--ch-ink);
+}
+
+.ch-btn--secondary:hover:not(:disabled) {
+  background-color: var(--ch-surface-subtle);
+}
+
+.ch-btn--accent {
+  background-color: var(--ch-accent-tint);
+  border-color: transparent;
+  color: var(--ch-accent-ink);
+}
+
+.ch-btn--accent:hover:not(:disabled) {
+  background-color: var(--ch-accent-tint-hover);
+}
+
+.ch-btn--ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--ch-ink-2);
+}
+
+.ch-btn--ghost:hover:not(:disabled) {
+  background-color: var(--ch-surface-subtle);
+  color: var(--ch-ink);
+}
+
+/* ── Form field ───────────────────────────────────────────────────────────── */
+.ch-label {
+  display: block;
+  margin-bottom: var(--ch-space-1);
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-label);
+  line-height: var(--ch-text-label-lh);
+  font-weight: 600;
+  letter-spacing: var(--ch-text-label-ls);
+  text-transform: uppercase;
+}
+
+.ch-field {
+  display: block;
+  width: 100%;
+  min-height: var(--ch-tap-target);
+  padding: var(--ch-field-pad-y) var(--ch-field-pad-x);
+  border: 1px solid var(--ch-hairline-strong);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface);
+  color: var(--ch-ink);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-input);
+  line-height: var(--ch-text-input-lh);
+  box-shadow: var(--ch-shadow);
+}
+
+.ch-field::placeholder {
+  color: var(--ch-ink-3);
+}
+
+.ch-field:focus-visible {
+  outline: var(--ch-accent) solid 2px;
+  outline-offset: 1px;
+  border-color: var(--ch-accent);
+}
+
+.ch-field[aria-invalid="true"] {
+  border-color: var(--ch-warning-border);
+}
+
+.ch-help {
+  display: block;
+  margin-top: var(--ch-space-1);
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-label);
+  line-height: var(--ch-text-label-lh);
+}
+
+.ch-meta {
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-body);
+  line-height: var(--ch-text-body-lh);
+}
+
+.ch-help--warning {
+  color: var(--ch-warning-fg);
+}
+
+.ch-help--danger {
+  color: var(--ch-danger-fg);
+}
+
+.ch-help--success {
+  color: var(--ch-success-fg);
+}
+
+.ch-help--info {
+  color: var(--ch-info-fg);
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+.ch-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ch-hairline);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface-subtle);
+}
+
+.ch-tab {
+  flex: 1 1 0%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ch-btn-height-touch);
+  padding: var(--ch-space-2) var(--ch-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--ch-radius-control);
+  background-color: transparent;
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-button);
+  line-height: var(--ch-text-button-lh);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--ch-shadow);
+  transition: background-color var(--ch-duration) var(--ch-ease),
+    color var(--ch-duration) var(--ch-ease);
+}
+
+.ch-tab:hover {
+  background-color: var(--ch-invert-hover);
+  color: var(--ch-ink);
+}
+
+.ch-tab[aria-selected="true"],
+.ch-tab--active {
+  background-color: var(--ch-surface-sunken);
+  border-color: var(--ch-invert-border);
+  color: var(--ch-ink-invert);
+}
+
+/* ── Code / OCR output ────────────────────────────────────────────────────── */
+.ch-code {
+  display: block;
+  min-height: 64px;
+  padding: var(--ch-space-4);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface-sunken);
+  color: var(--ch-ink-code);
+  font-family: var(--ch-font-mono);
+  font-size: var(--ch-text-body);
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+
+/* ── Stat tile ────────────────────────────────────────────────────────────── */
+.ch-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--ch-space-2) var(--ch-space-3);
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface-subtle);
+}
+
+.ch-stat__label {
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-label);
+  line-height: var(--ch-text-label-lh);
+  font-weight: 600;
+  letter-spacing: var(--ch-text-label-ls);
+  text-transform: uppercase;
+}
+
+.ch-stat__value {
+  color: var(--ch-ink);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-heading);
+  line-height: var(--ch-text-heading-lh);
+  font-weight: 700;
+}
+
+/* ── Divider ──────────────────────────────────────────────────────────────── */
+.ch-divider {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background-color: var(--ch-hairline-soft);
+}
+
+.ch-hairline-b {
+  border-bottom: 1px solid var(--ch-hairline-soft);
+}
+
+.ch-hairline-t {
+  border-top: 1px solid var(--ch-hairline-soft);
+}
+
+/* ── Page shell ───────────────────────────────────────────────────────────── */
+.ch-page {
+  background-color: var(--ch-canvas);
+  color: var(--ch-ink);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-body);
+  line-height: var(--ch-text-body-lh);
+}
+
+.ch-header {
+  background-color: var(--ch-surface-sunken);
+  color: var(--ch-ink-invert);
+  border-radius: var(--ch-radius-card);
+  padding: var(--ch-space-4);
+}
+
+.ch-header__title {
+  margin: 0;
+  color: var(--ch-ink-invert);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-heading);
+  line-height: var(--ch-text-heading-lh);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ch-header__subtitle {
+  margin: 0;
+  color: var(--ch-ink-invert-dim);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-body);
+  line-height: var(--ch-text-body-lh);
+  font-weight: 400;
+}
+
+/* ── Section rhythm ───────────────────────────────────────────────────────── */
+.ch-section {
+  padding-top: var(--ch-section-pt);
+  padding-bottom: var(--ch-section-pb);
+}
+
+/* ── Sticky action bar ────────────────────────────────────────────────────── */
+.ch-actionbar {
+  position: sticky;
+  bottom: var(--ch-space-2);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ch-space-2);
+  margin-top: var(--ch-space-4);
+  padding: var(--ch-space-2) var(--ch-space-3);
+  border: 1px solid var(--ch-hairline-strong);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface);
+  box-shadow: var(--ch-shadow);
+}
+
+.ch-actionbar__group {
+  display: flex;
+  align-items: center;
+  gap: var(--ch-space-1);
+}
+
+/* =============================================================================
+   Interaction and adaptation
+   ========================================================================== */
+
+.ch-btn:focus-visible,
+.ch-tab:focus-visible,
+.ch-pill:focus-visible {
+  outline: var(--ch-accent) solid 2px;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .ch-btn {
+    min-height: var(--ch-btn-height-touch);
+  }
+}
+
+@media (min-width: 640px) {
+  :root {
+    --ch-text-input: 14px;
+    --ch-text-input-lh: 20px;
+    --ch-card-pad: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-btn,
+  .ch-tab {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ch-card,
+  .ch-panel,
+  .ch-field,
+  .ch-btn {
+    border-color: CanvasText;
+  }
+}

@@ -113,7 +113,7 @@ test.describe('Phase 7.5.1 - Header Modernization', () => {
 
     // index.html is a core precached asset, so its change must ship under a new cache name.
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    expect(sw).toContain("const CACHE_NAME = 'clienthub-v16-cache';");
+    expect(sw).toContain("const CACHE_NAME = 'clienthub-v17-cache';");
     expect(sw).toContain('"./index.html"');
     expect(sw).not.toContain('clienthub-v13-cache');
   });

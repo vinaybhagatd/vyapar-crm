@@ -1,11 +1,12 @@
 // sw.js - Resilient Offline-First Service Worker
-const CACHE_NAME = 'clienthub-v16-cache';
+const CACHE_NAME = 'clienthub-v17-cache';
 const CORE_ASSETS = [
     "./",
     "./index.html",
     "./manifest.json",
     "./Icon-ClientHub-v1.1.png",
     "./vendor/tailwind.css",
+    "./src/styles/tokens.css",
     "./vendor/alpine.min.js",
     "./vendor/ort/ort-wasm-simd-threaded.asyncify.mjs",
     "./vendor/ort/ort-wasm-simd-threaded.jsep.mjs",
