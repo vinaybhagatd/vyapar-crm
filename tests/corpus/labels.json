@@ -1,0 +1,123 @@
+{
+  "meta": {
+    "name": "ClientHub visiting-card corpus",
+    "createdOn": "2026-12-10",
+    "labelledBy": "human visual review of each photograph (not engine output)",
+    "engine": "PP-OCRv4 det_ppocr_v4.onnx + rec_ppocr_v4_int8.onnx, max side 1280",
+    "notes": [
+      "Ground truth is what a person reads on the card, including the card's own typos.",
+      "phone accepts any printed number; digits-only comparison, min 7 digits.",
+      "email accepts any printed address; exact match after normalisation.",
+      "name matches when every significant token appears in the extracted name; team cards have no name.",
+      "company is recorded for reporting but only required where a rep needs it to disambiguate the lead.",
+      "Four fields only (name, phone, email, company): the MVP contract."
+    ]
+  },
+  "gate": {
+    "minCardPassRate": 0.14,
+    "measuredOn": "2026-12-10",
+    "baseline": "1 of 7 cards (14.3 %): munnar-queen only",
+    "rationale": "Floor is set from a measured baseline, never from aspiration. The four cards photographed at 90 degrees return no fields because the preprocessor only corrects +/-15 degrees of skew; that is fixed by the crop/flatten task, which must raise this number deliberately.",
+    "raisePolicy": "Raise only after a measured improvement; never lower to make a run pass."
+  },
+  "cards": [
+    {
+      "id": "munnar-queen",
+      "file": "Visiting-Card-1.jpg",
+      "source": "photograph",
+      "orientation": "upright",
+      "fields": {
+        "name": "Balsankar P. B.",
+        "phones": ["+91 9809450603"],
+        "emails": ["bookings@themunnarqueen.in"],
+        "company": "The Munnar Queen Resort & Spa"
+      },
+      "required": ["name", "phone", "email"],
+      "notes": "Clean, well-lit landscape card; thumb visible bottom-left."
+    },
+    {
+      "id": "luxurious-trips",
+      "file": "Visiting-Card-2.jpg",
+      "source": "photograph",
+      "orientation": "upright",
+      "fields": {
+        "name": "",
+        "phones": ["+91-94038 92313", "+91-96501 86182", "+91 870 069 5618"],
+        "emails": ["enquiry@luxurioustrips.com"],
+        "company": "Luxurious Trips DMC"
+      },
+      "required": ["phone", "email"],
+      "notes": "Team card: header is 'Sales Team', no person name printed."
+    },
+    {
+      "id": "hope-tours",
+      "file": "Visiting-Card-HOPE.jpg",
+      "source": "photograph",
+      "orientation": "rotated-90",
+      "fields": {
+        "name": "",
+        "phones": ["+91 8111925661", "+91 8589925661"],
+        "emails": ["info@thehopetours.com"],
+        "company": "HOPE Tours and Travels"
+      },
+      "required": ["phone", "email"],
+      "notes": "Card runs vertically in the frame; QR block occupies the lower third."
+    },
+    {
+      "id": "aditya-electricals",
+      "file": "Visiting card Aditya Electricals.jpg",
+      "source": "photograph",
+      "orientation": "rotated-90",
+      "fields": {
+        "name": "Chandrakant W. Kadam",
+        "phones": ["+91 98210 47426"],
+        "emails": [],
+        "company": "Aditya Electricals"
+      },
+      "required": ["name", "phone"],
+      "notes": "Dark blue stock, card runs vertically; no email printed."
+    },
+    {
+      "id": "hill-paradise",
+      "file": "Visiting-Card-Hill Paradise.jpg",
+      "source": "photograph",
+      "orientation": "rotated-90",
+      "fields": {
+        "name": "Raj Kumar Pawar",
+        "phones": ["+94 77 013 0790", "+91 9028664240"],
+        "emails": ["raj@hillparadisehanthana.com"],
+        "company": "Himalayan Hotel and Hospitality Pvt. Ltd"
+      },
+      "required": ["name", "phone", "email"],
+      "notes": "Two numbers (Sri Lanka hotline + Indian mobile); script logo 'Beyond the Infinity'."
+    },
+    {
+      "id": "india-travel-planner",
+      "file": "Visiting-Card-India-Travel-Planner.jpg",
+      "source": "photograph",
+      "orientation": "upright",
+      "fields": {
+        "name": "Anil Tripathi",
+        "phones": ["+91 88588 67770"],
+        "emails": ["itpvns@gmail.com"],
+        "company": "India Travel Planner"
+      },
+      "required": ["name", "phone", "email"],
+      "notes": "Orange/black geometric design with QR block; upright."
+    },
+    {
+      "id": "travel-kutir",
+      "file": "Visiting-Card-Travel Kutir.jpg",
+      "source": "photograph",
+      "orientation": "rotated-90",
+      "fields": {
+        "name": "Ankit Singh Maurya",
+        "phones": ["+91 8052577700", "+91 9451089008"],
+        "emails": ["travelkutir@gmail.com", "info.travelkutir@gmail.com"],
+        "company": "Travel Kutir"
+      },
+      "required": ["name", "phone", "email"],
+      "notes": "Dark charcoal card, card runs vertically; two emails printed."
+    }
+  ]
+}
