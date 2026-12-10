@@ -159,11 +159,15 @@ Then **Task 12.4 — rebuild `vendor/tailwind.css`** → **done**, see
 and `tests/phase12.task12.4.tailwind-build.spec.js` now fails if any class in the markup stops
 resolving.
 
-Next: **Task 12.5 — one fixed bottom nav** → **done**, see
+Next: **Task 12.5 - one fixed bottom nav** → **done**, see
 `docs/TASK-12.5-BOTTOM-NAV.md`. The quick bar is retired, the nav is a fixed 4-item
 `.ch-bottomnav` below 640 px, and `tests/phase12.task12.5.bottom-nav.spec.js` guards it.
 
-Remaining from the 12.4 audit: **Task 12.6 — make the outreach progress bar real** (its track has
-no height and its fill has no colour), and **Task 12.7 — activate the intended desktop spacing**
-(`max-w-4xl`, `sm:py-7`, tinted CRM/WhatsApp panels).
+Then **Task 12.6 - the outreach progress meter** → **done**, see
+`docs/TASK-12.6-OUTREACH-PROGRESS.md`. The 0 px transparent divs are now a 6 px
+`.ch-progress` track with a `--ch-success-fg` fill and real `progressbar` semantics; the queue
+also drops leads opened this session, so the meter completes instead of stalling.
+
+Remaining from the 12.4 audit: **Task 12.7 - activate the intended desktop spacing**
+(`max-w-4xl`, `sm:py-7`, tinted CRM/WhatsApp panels) and **Task 12.8 - nav icons**.
 

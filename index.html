@@ -482,8 +482,8 @@
                                     x-text="outreachQueueState.eligibleCount">0</strong>
                                 <span x-show="outreachQueueState.ineligibleCount > 0"
                                     x-text="' (' + outreachQueueState.ineligibleCount + ' missing valid phone)'"></span>
-                                <span x-show="outreachQueueState.items && outreachQueueState.items.length > 0"
-                                    x-text="(outreachQueueState.items && outreachQueueState.items[0]) ? (' · Next: ' + (outreachQueueState.items[0].Name || outreachQueueState.items[0].Business || outreachQueueState.items[0].ID || '')) : ''"></span>
+                                <span id="queue-next-lead" x-show="outreachQueueState.items && outreachQueueState.items.length > 0"
+                                    x-text="(outreachQueueState.items && outreachQueueState.items[0]) ? (' · Next: ' + (outreachQueueState.items[0].name || outreachQueueState.items[0].business || outreachQueueState.items[0].id || '')) : ''"></span>
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
@@ -504,8 +504,12 @@
                     </div>
 
                     <!-- Outreach Progress Bar -->
-                    <div class="w-full rounded-full" aria-hidden="true">
-                        <div :style="'width: ' + getOutreachProgressPercent() + '%'"></div>
+                    <div id="outreach-progress" class="ch-progress" role="progressbar"
+                        aria-label="Outreach queue progress" aria-valuemin="0" aria-valuemax="100"
+                        :aria-valuenow="getOutreachProgressPercent()"
+                        :aria-valuetext="queuedContactedIds.length + ' of ' + (queuedContactedIds.length + outreachQueueState.eligibleCount) + ' opened'">
+                        <div class="ch-progress__fill"
+                            :style="'width: ' + getOutreachProgressPercent() + '%'"></div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -535,7 +539,7 @@
                                 class="rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
                             <span>Mark NEW leads as CONTACTED when opened</span>
                         </label>
-                        <button x-show="queuedContactedIds.length > 0" type="button" @click="resetOutreachSession()"
+                        <button id="reset-outreach-session-btn" x-show="queuedContactedIds.length > 0" type="button" @click="resetOutreachSession()"
                             class="font-semibold text-slate-700 hover:underline"
                             x-text="'Reset session (' + queuedContactedIds.length + ' opened)'"></button>
                     </div>

@@ -264,7 +264,7 @@ test.describe('Phase 10.8 - Workspace tabs', () => {
 
         // index.html is a precached core asset, so its change must ship under a new cache name.
         const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v19-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v20-cache';");
         expect(sw).not.toContain('clienthub-v14-cache');
     });
 });

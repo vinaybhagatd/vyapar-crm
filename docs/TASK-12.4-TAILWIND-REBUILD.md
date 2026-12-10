@@ -130,7 +130,7 @@ so a rebuild that changed a single padding or border colour fails the diff.
 | # | Task | Detail |
 | :-- | :--- | :--- |
 | 12.5 | Restyle the bottom nav | **Done** — see `docs/TASK-12.5-BOTTOM-NAV.md`. One fixed 4-item `.ch-bottomnav` replaces both the inert nav and the quick-action bar. |
-| 12.6 | Make the outreach progress bar real | The track has no height and the fill has no colour; the markup intended a 6 px grey track with a green fill. |
+| 12.6 | Make the outreach progress bar real | **Done** - see `docs/TASK-12.6-OUTREACH-PROGRESS.md`. A 6 px `<div class="ch-progress">` track with a semantic green fill, real `role="progressbar"` semantics, and the queue now drops opened leads so the meter can reach 100 %. |
 | 12.7 | Activate the intended desktop spacing | `max-w-4xl`, `sm:py-7`, `sm:grid-cols-3` for the queue stats, tinted CRM/WhatsApp panels — all deleted here so 12.4 stayed neutral. |
 
 ## 7. Verification results (2026-12-10)

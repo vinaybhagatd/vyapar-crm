@@ -102,6 +102,8 @@ Both are the single source of truth; hexes must not be hard-coded in markup agai
 | `--ch-accent-tint` | `rgba(0,122,255,.06)` | accent button fill |
 | `--ch-hairline` | `rgba(0,0,0,.15)` | 1 px separators |
 | `--ch-hairline-soft` | `#e8e8e8` | panel borders |
+| `--ch-progress-height` | `6px` | outreach meter thickness (Task 12.6) |
+| `--ch-progress-track` | `rgba(0,0,0,.08)` | meter recess; visible at 0 % |
 
 ### 3.2 Semantic state colours (authored, not copied)
 
@@ -221,6 +223,21 @@ Both are the single source of truth; hexes must not be hard-coded in markup agai
 - The retired `.ch-actionbar` (Task 12.3) lived inside the card and duplicated the three tab
   shortcuts; it and its Export-CSV note are gone. `#export-csv-btn` and
   `#reminder-export-csv-btn` remain the entry points for `exportLeads('csv')`.
+
+### O. Outreach progress meter
+- `.ch-progress`: full-width track, `height: var(--ch-progress-height)` (6 px),
+  `border-radius: var(--ch-radius-pill)`, `background: var(--ch-progress-track)` (8 % black),
+  `overflow: hidden`, `box-shadow: none`. The track is drawn at 0 % — an empty meter is data.
+- `.ch-progress__fill`: semantic success fill (`--ch-success-fg`, 6.56:1 on white), width set
+  inline by Alpine from `getOutreachProgressPercent()`, `transition: width 120ms var(--ch-ease)`
+  and `transition: none` under `prefers-reduced-motion: reduce`.
+- Real meter semantics, not decoration: `role="progressbar"`, `aria-valuemin="0"`,
+  `aria-valuemax="100"`, `:aria-valuenow` bound to the same percentage that drives the fill, and
+  `aria-valuetext` spelling "N of M opened". The text pill (`#queue-session-progress`) stays the
+  primary readout.
+- The denominator is the *current filtered queue* (`query`, `status`, `dueOnTodayOnly`) minus leads
+  already opened this session (`excludeIds`), so the bar and the "N opened · M left" pill cannot
+  disagree.
 
 ---
 

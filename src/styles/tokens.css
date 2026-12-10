@@ -130,6 +130,10 @@
     var(--ch-tap-target) + var(--ch-space-1) * 2 + 1px + var(--ch-safe-bottom)
   );
 
+  /* ── Progress meter ────────────────────────────────────────────────────── */
+  --ch-progress-height: 6px;
+  --ch-progress-track: rgba(0, 0, 0, 0.08);
+
   /* ── Motion ────────────────────────────────────────────────────────────── */
   --ch-ease: cubic-bezier(0.2, 0, 0, 1);
   --ch-duration: 120ms;
@@ -612,6 +616,26 @@
   }
 }
 
+/* ── Progress meter ──────────────────────────────────────────────────────── */
+/* Thin recessed track with a semantic success fill. The fill is the only
+   coloured part; the track stays visible at 0 % so an empty meter still reads
+   as a meter. Flat by design: no shadow, no gradient, no border. */
+.ch-progress {
+  height: var(--ch-progress-height);
+  border-radius: var(--ch-radius-pill);
+  background-color: var(--ch-progress-track);
+  overflow: hidden;
+  box-shadow: var(--ch-shadow);
+}
+
+.ch-progress__fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background-color: var(--ch-success-fg);
+  transition: width var(--ch-duration) var(--ch-ease);
+}
+
 /* =============================================================================
    Interaction and adaptation
    ========================================================================== */
@@ -640,7 +664,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ch-btn,
-  .ch-tab {
+  .ch-tab,
+  .ch-progress__fill {
     transition: none;
   }
 }

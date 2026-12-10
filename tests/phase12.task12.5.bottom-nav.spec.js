@@ -133,7 +133,7 @@ test.describe('Phase 12.5 - Fixed bottom navigation', () => {
         expect(css).toMatch(/@media\s*\(max-width:\s*639px\)\s*\{\s*\.ch-page\s*\{\s*padding-bottom:\s*var\(--ch-bottomnav-space\)/);
 
         // The changed shell must reach offline clients.
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v19-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v20-cache';");
         expect(sw).not.toContain('clienthub-v18-cache');
         expect(sw).toContain('"./src/styles/tokens.css"');
         expect(sw).toContain('"./vendor/tailwind.css"');

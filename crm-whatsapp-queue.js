@@ -16,6 +16,17 @@
         const rec = lead && typeof lead === 'object' ? lead : {};
         const crit = criteria && typeof criteria === 'object' ? criteria : {};
 
+        // Leads already opened this session must leave the queue, otherwise
+        // "Open Next" keeps returning the same lead and the session counter
+        // (and the progress meter that reads it) can never reach the end.
+        const excludeIds = Array.isArray(crit.excludeIds) ? crit.excludeIds : [];
+        if (excludeIds.length > 0) {
+            const id = cleanText(rec.ID || rec.id || '');
+            if (id && excludeIds.some((candidate) => cleanText(candidate || '') === id)) {
+                return false;
+            }
+        }
+
         const statusFilter = cleanText(crit.status || 'ALL').toUpperCase();
         if (statusFilter && statusFilter !== 'ALL' && normalizeStatus(rec.Status) !== statusFilter) {
             return false;
