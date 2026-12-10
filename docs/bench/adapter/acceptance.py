@@ -30,6 +30,7 @@ from harness2.benchmarks.clienthub import HEAVY_SPECS, ClientHubAdapter  # noqa:
 from harness2.core import tree as HT  # noqa: E402
 
 import ladder as L  # noqa: E402
+import loop as LP  # noqa: E402
 import sensitivity as S  # noqa: E402
 
 GIT = ["git", "-c", "safe.directory=*", "-C", str(REPO)]
@@ -135,8 +136,15 @@ def main() -> int:
         text=True,
     ).stdout
 
-    # Every measurement below must be produced now, not read from a cached rollout.
-    shutil.rmtree(ROOT / "runs" / "rollouts", ignore_errors=True)
+    # Every measurement below must be produced now, not read from a cached rollout. The loop
+    # smoke run is the exception: it owns its recorded evidence, test 16 re-grades one of its
+    # cells live, and rebuilding it here would add ten minutes to every acceptance pass.
+    rollouts = ROOT / "runs" / "rollouts"
+    if rollouts.is_dir():
+        for p in rollouts.iterdir():
+            if "-loop" in p.name:
+                continue
+            shutil.rmtree(p, ignore_errors=True)
 
     # 1 ---------------------------------------------------------------- dry run
     env = {
@@ -416,6 +424,118 @@ def main() -> int:
         and again["n_criteria"] == live["n_criteria"],
         f"{live['n_passed']}/{live['n_criteria']} twice "
         f"(second {again['n_passed']}/{again['n_criteria']})" if again else "second grade is None",
+    )
+
+    # 13 --------------------------------------------------------------- the loop improves
+    if LP.main([]) != 0:
+        raise SystemExit("loop run failed")
+    # The loop writes its own generated report under docs/; snapshot the tree *after* that, so
+    # test 16 measures the re-grade and the re-proposal, not the expected generated write.
+    status_after_loop = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", str(REPO), "status", "--porcelain"],
+        capture_output=True,
+        text=True,
+    ).stdout
+    loop_data = json.loads(LP.JSON_OUT.read_text(encoding="utf-8"))
+    first, carry = loop_data["first"], loop_data["carry"]
+    base, round1, round2 = first["base"], first["round1"], first["round2"]
+
+    def _score(item: dict) -> str:
+        return f"{item['n_passed']}/{item['n_criteria']}"
+
+    grew = base["n_passed"] < round1["n_passed"]
+    held = (
+        round2["n_passed"] >= round1["n_passed"]
+        and round2["n_criteria"] == round1["n_criteria"]
+    )
+    moved = base["harness_fingerprint"] != round1["harness_fingerprint"]
+    check(
+        13,
+        "the loop improves",
+        first["status"] == "ok"
+        and carry["status"] == "ok"
+        and grew
+        and held
+        and moved,
+        f"{first['task']}: base {_score(base)} -> round 1 {_score(round1)} -> "
+        f"round 2 {_score(round2)}; harness moved={moved}; "
+        f"{carry['task']}: base {_score(carry['base'])} -> round 1 {_score(carry['round1'])}",
+    )
+
+    # 14 --------------------------------------------------------------- the edit moved it
+    cue = 'role="tablist"'
+    base_agents = (Path(base["run_dir"]) / "work" / "AGENTS.md").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    round1_agents = (Path(round1["run_dir"]) / "work" / "AGENTS.md").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    recorded = "workspace-tabs" in base["gaps"]
+    withheld = "index.html" not in base["changed_files"]
+    applied = "index.html" in round1["changed_files"]
+    reached = cue.lower() not in base_agents.lower() and cue.lower() in round1_agents.lower()
+    check(
+        14,
+        "the edit reaches the rollout",
+        recorded and withheld and applied and reached,
+        f"base recorded the gap={recorded}, withheld index.html={withheld}; "
+        f"round 1 applied index.html={applied}; cue absent from base AGENTS.md and "
+        f"present in round 1={reached}",
+    )
+
+    # 15 --------------------------------------------------------------- the library carries it
+    entries = loop_data["library"]["entries"]
+    carry_base = (Path(carry["base"]["run_dir"]) / "work" / "AGENTS.md").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    carry_round1 = (Path(carry["round1"]["run_dir"]) / "work" / "AGENTS.md").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    notes = " ".join(str(s.get("notes") or "") for s in carry.get("stages") or [])
+    carried = (
+        "ui__10.8-workspace-tabs" in entries
+        and cue.lower() not in carry_base.lower()
+        and cue.lower() in carry_round1.lower()
+        and "library:ui__10.8-workspace-tabs:workspace-tabs" in notes
+    )
+    check(
+        15,
+        "the library carries the lesson",
+        carried,
+        f"entries={len(entries)}; task-1 entry={('ui__10.8-workspace-tabs' in entries)}; "
+        f"cue absent from carry base and present after='{cue in carry_round1}' "
+        f"(base present={cue in carry_base}); stage notes cite library="
+        f"{'library:ui__10.8-workspace-tabs:workspace-tabs' in notes}",
+    )
+
+    # 16 --------------------------------------------------------------- determinism and isolation
+    regrade = ClientHubAdapter().score(Path(round1["run_dir"]), first["task"])
+    stable = (
+        regrade is not None
+        and regrade["n_passed"] == round1["n_passed"]
+        and regrade["n_criteria"] == round1["n_criteria"]
+    )
+    evidence = Path(loop_data["evidence"]["c1"])
+    scratch = Path(tempfile.mkdtemp(prefix="ch-loop-check-"))
+    try:
+        copied = scratch / "ctx"
+        shutil.copytree(evidence, copied)
+        LP.ScriptedProposer(capabilities=LP.CAPABILITIES).call("", copied, "c1.a1")
+        re_sha = LP._tree_sha(copied / "_proposal")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    same_proposal = re_sha == loop_data["harness"]["c1_proposal_sha"] and bool(re_sha)
+    status_now = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", str(REPO), "status", "--porcelain"],
+        capture_output=True,
+        text=True,
+    ).stdout
+    check(
+        16,
+        "determinism and isolation",
+        stable and same_proposal and status_now == status_after_loop,
+        f"re-graded {_score(round1)} twice={stable}; proposal {re_sha[:12]} reproduced="
+        f"{same_proposal}; repo status identical={status_now == status_after_loop}",
     )
 
     print(f"\nall {len(RESULTS)} acceptance tests passed", flush=True)

@@ -5,6 +5,8 @@
 spec in `docs/TASK-11.1-HARNESS2-CLIENTHUB-ADAPTER.md`
 **Sensitivity:** measured 2026-12-08 — all four tasks are informative, 0 doc false positives;
 spec in `docs/TASK-11.2-HARNESS-SENSITIVITY.md`, matrix in `docs/bench/SENSITIVITY-REPORT.md`
+**Loop smoke:** passed 2026-12-08 — evidence → harness → rollout → score, no model;
+spec in `docs/TASK-11.3-LOOP-SMOKE.md`, record in `docs/bench/LOOP-REPORT.md`
 **Owner:** ClientHubDevAgent
 **Upstream:** `google-research/harness2` @ `6868817`, Apache-2.0, paper `arXiv:2610.14224`
 
@@ -157,7 +159,7 @@ harnesses cannot quietly produce the same workspace.
 | `ui/7.5.1-header` | `62282dc` | `phase7.task7.5.1` |
 | `ocr/10.9-init-budgets` | `c487c6a` | `phase10.task10.9` |
 
-Install and run: `docs/bench/README.md`. Acceptance tests 1–12 pass, measured on 2026-12-08:
+Install and run: `docs/bench/README.md`. Acceptance tests 1–16 pass, measured on 2026-12-08:
 
 | # | Check | Measured |
 | :-- | :--- | :--- |
@@ -169,6 +171,10 @@ Install and run: `docs/bench/README.md`. Acceptance tests 1–12 pass, measured 
 | 10 | degraded harness | no skill dir, mission absent, different fingerprint |
 | 11 | sensitivity floor | every task informative, 0 doc false positives |
 | 12 | ablation determinism | same ablation graded twice, identical |
+| 13 | the loop improves | `ui/10.8`: 7/11 → 11/11 → 11/11 |
+| 14 | the edit reaches the rollout | base withheld `index.html`; round 1 applied it, cue in `AGENTS.md` |
+| 15 | the library carries the lesson | task-1 entry present in `ui/7.5.1`'s harness, absent from its base |
+| 16 | determinism and isolation | same grade twice, same proposal hash, clean repo |
 
 ### Does the score move when the harness does?
 
@@ -190,6 +196,25 @@ on `ui/10.8`), so harness comparisons must use `n_passed`, not a fixed denominat
 These numbers describe **harness behaviour on a pinned model**, not ClientHub quality. The
 first model-backed sweep is a separate decision: LM Studio's server is off and the local 7B
 model lacks reliable `tool_calls` (see `opencode.jsonc`).
+
+### Does the loop move the score?
+
+The ladder shows the instrument moves when a hunk is removed. `docs/bench/LOOP-REPORT.md`
+shows the loop that is supposed to *produce* harness edits: a sequential recursion pass with
+a scripted solver and a scripted proposer, no model call.
+
+| Rollout | Score | What changed |
+| :--- | ---: | :--- |
+| `ui/10.8` base | 7/11 | harness silent on the tab pattern; solver withheld `index.html` |
+| `ui/10.8` round 1 | 11/11 | evidence recorded the gap; proposer added the rule and the skill |
+| `ui/10.8` round 2 | 11/11 | harness already documented it; proposer declined to edit |
+| `ui/7.5.1` base | 9/9 | no withheld capability |
+| `ui/7.5.1` round 1 | 9/9 | adopted the task-1 lesson from the domain library |
+
+Two limits are load-bearing. The lesson text is fixed in the policy table — the loop decides
+whether and where to write it, not what it says — so this proves the plumbing, not learning.
+And the carry task's score does not move: it shows the library entry reached the next
+harness, not that the entry helped there.
 
 ---
 

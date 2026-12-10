@@ -29,6 +29,7 @@
 
         <section id="clienthub-lead-panel" x-data="leadBindingApp()" x-init="initApp()"
             @paste="handlePasteImage($event)"
+            @keydown.escape.window="stopLiveCamera()"
             class="ch-card max-w-3xl mx-auto w-full space-y-5">
             <!-- Status & Confidence Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 ch-hairline-b">
@@ -148,7 +149,27 @@
                 </button>
                 <input id="ocr-image-input" type="file" accept="image/*" class="sr-only"
                     @change="handleImageFile($event)" />
+                <button id="ocr-live-camera-btn" type="button" x-show="cameraSupported" x-cloak
+                    class="ch-btn ch-btn--secondary touch-manipulation"
+                    :aria-expanded="cameraActive ? 'true' : 'false'"
+                    @click="toggleLiveCamera()">
+                    <span x-text="cameraActive ? 'Stop camera' : 'Scan with camera'">Scan with camera</span>
+                </button>
                 <span class="ch-help">or paste a screenshot (Ctrl+V)</span>
+            </div>
+
+            <!-- Live scanner (only mounted while the camera is on) -->
+            <div id="ocr-scanner" class="ch-scanner" x-show="cameraActive" x-cloak
+                role="group" aria-label="Live card scanner">
+                <video id="ocr-camera" x-ref="cameraVideo" class="ch-scanner__video"
+                    autoplay playsinline muted aria-label="Live camera preview"></video>
+                <div class="ch-scanner__actions">
+                    <button id="ocr-capture-frame-btn" type="button" class="ch-btn ch-btn--primary"
+                        @click="captureCameraFrame()">Capture card</button>
+                    <button id="ocr-cancel-camera-btn" type="button" class="ch-btn ch-btn--secondary"
+                        @click="stopLiveCamera()">Cancel</button>
+                </div>
+                <p class="ch-help">Fill the frame with the card, then capture. The photo is processed on this device.</p>
             </div>
 
             <!-- Extracted & CRM Lead Fields -->

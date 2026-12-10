@@ -134,6 +134,9 @@
   --ch-progress-height: 6px;
   --ch-progress-track: rgba(0, 0, 0, 0.08);
 
+  /* ── Scanner ───────────────────────────────────────────────────────────── */
+  --ch-scanner-aspect: 4 / 3;
+
   /* ── Motion ────────────────────────────────────────────────────────────── */
   --ch-ease: cubic-bezier(0.2, 0, 0, 1);
   --ch-duration: 120ms;
@@ -634,6 +637,42 @@
   border-radius: inherit;
   background-color: var(--ch-success-fg);
   transition: width var(--ch-duration) var(--ch-ease);
+}
+
+/* ── Live scanner ────────────────────────────────────────────────────────── */
+/* The viewfinder is a 4:3 window on the camera. It is flat (hairline + 5 %
+   fill) and letterboxes with the dark surface token, so a portrait phone
+   camera does not introduce white bars that OCR would read as paper. */
+[x-cloak] {
+  display: none !important;
+}
+
+.ch-scanner {
+  display: grid;
+  gap: var(--ch-space-3);
+  padding: var(--ch-space-3);
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface-subtle);
+}
+
+.ch-scanner__video {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ch-scanner-aspect);
+  object-fit: cover;
+  border-radius: var(--ch-radius-control);
+  background-color: var(--ch-surface-sunken);
+}
+
+.ch-scanner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ch-space-2);
+}
+
+.ch-scanner__actions .ch-btn {
+  flex: 1 1 140px;
 }
 
 /* =============================================================================

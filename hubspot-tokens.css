@@ -1,0 +1,323 @@
+:root {
+  /* Surfaces & Canvas */
+  --hs-canvas-bg: #F5F8FA;
+  /* Gypsophila - main app background */
+  --hs-surface-card: #FFFFFF;
+  /* Olav - elevated card & queue surface */
+  --hs-surface-subtle: #EAF0F6;
+  /* Koala - subtle header / token chip fill */
+
+  /* Borders & Dividers */
+  --hs-border-default: #CBD6E2;
+  /* Great White - 1px card & input border */
+  --hs-border-strong: #99ACC2;
+  /* Flint - hover border & active divider */
+
+  /* Typography */
+  --hs-text-primary: #33475B;
+  /* Obsidian - headings & primary values */
+  --hs-text-secondary: #516F90;
+  /* Heffalump - labels & metadata */
+  --hs-text-muted: #7C98B6;
+  /* Battleship - timestamps & placeholders */
+
+  /* Brand & Interactive Accents */
+  --hs-accent-coral: #FF7A59;
+  /* Primary CTA (Save Lead, Add to Queue) */
+  --hs-accent-coral-hover: #FF8F73;
+  --hs-accent-teal: #00A4BD;
+  /* Lorax - active tabs, focus rings, links */
+  --hs-accent-teal-bg: #E5F5F8;
+  /* Soft teal tint for selected card/row */
+
+  /* Status & Channel Semantics */
+  --hs-status-success: #00BDA5;
+  /* Norm - sent / verified / exported */
+  --hs-status-warning: #F5C26B;
+  /* Marigold - backup reminder banner */
+  --hs-status-danger: #F2545B;
+  /* Candy Apple - validation / failed state */
+  --hs-whatsapp-green: #25D366;
+  /* Reserved for WhatsApp launch action */
+  --hs-whatsapp-green-dark: #1EBE5D;
+
+  /* Elevation, Radius & Spacing */
+  --hs-radius-card: 8px;
+  --hs-radius-control: 4px;
+  --hs-radius-pill: 9999px;
+  --hs-shadow-card: 0 1px 3px rgba(51, 71, 91, 0.08);
+  --hs-shadow-card-hover: 0 4px 12px rgba(51, 71, 91, 0.12);
+  --hs-focus-ring: 0 0 0 3px rgba(0, 164, 189, 0.22);
+}
+
+body {
+  background-color: var(--hs-canvas-bg);
+  color: var(--hs-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* CRM Lead Card */
+.ch-crm-card {
+  background: var(--hs-surface-card);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+  box-shadow: var(--hs-shadow-card);
+  padding: 16px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ch-crm-card:hover {
+  border-color: var(--hs-border-strong);
+  box-shadow: var(--hs-shadow-card-hover);
+}
+
+.ch-crm-card.is-selected {
+  border-color: var(--hs-accent-teal);
+  background: linear-gradient(to right, var(--hs-accent-teal-bg) 0%, var(--hs-surface-card) 12%);
+}
+
+.ch-crm-card__title {
+  color: var(--hs-text-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ch-crm-card__meta {
+  color: var(--hs-text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--hs-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--hs-surface-subtle);
+  color: var(--hs-text-secondary);
+}
+
+.ch-badge--ready {
+  background: rgba(0, 189, 165, 0.14);
+  color: #007A6B;
+}
+
+.ch-btn-primary {
+  background: var(--hs-accent-coral);
+  color: #FFFFFF;
+  border: none;
+  border-radius: var(--hs-radius-control);
+  font-weight: 600;
+  padding: 8px 14px;
+}
+
+.ch-btn-primary:hover {
+  background: var(--hs-accent-coral-hover);
+}
+
+/* WhatsApp Outreach Queue & Token Preview */
+.ch-queue-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--hs-surface-card);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+}
+
+.ch-input {
+  background: var(--hs-surface-card);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-control);
+  color: var(--hs-text-primary);
+  padding: 8px 12px;
+  font-size: 0.875rem;
+}
+
+.ch-input:focus {
+  outline: none;
+  border-color: var(--hs-accent-teal);
+  box-shadow: var(--hs-focus-ring);
+}
+
+.ch-session-counter {
+  background: var(--hs-surface-subtle);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-token-preview {
+  background: var(--hs-canvas-bg);
+  border: 1px solid var(--hs-border-default);
+  border-left: 3px solid var(--hs-accent-teal);
+  border-radius: var(--hs-radius-control);
+  color: var(--hs-text-primary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  padding: 12px 14px;
+}
+
+.ch-token-resolved {
+  background: var(--hs-accent-teal-bg);
+  color: #007A8C;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.ch-btn-whatsapp {
+  background: var(--hs-whatsapp-green);
+  color: #FFFFFF;
+  border: none;
+  border-radius: var(--hs-radius-control);
+  font-weight: 600;
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ch-btn-whatsapp:hover {
+  background: var(--hs-whatsapp-green-dark);
+}
+
+
+
+/* Business Card Scanner Viewfinder */
+.ch-scanner-stage {
+  background: var(--hs-surface-card);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+  box-shadow: var(--hs-shadow-card);
+  overflow: hidden;
+}
+
+.ch-scanner-viewport {
+  position: relative;
+  background: #1E2B37;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ch-scanner-guide {
+  position: relative;
+  width: 82%;
+  max-width: 420px;
+  aspect-ratio: 1.75 / 1;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(30, 43, 55, 0.48);
+  pointer-events: none;
+}
+
+/* HubSpot Lorax Teal Corner Reticles */
+.ch-scanner-guide::before,
+.ch-scanner-guide::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid var(--hs-accent-teal);
+  border-radius: 10px;
+  clip-path: polygon(0 0, 22% 0, 22% 100%, 0 100%,
+      0 72%, 100% 72%, 100% 100%, 78% 100%,
+      78% 0, 100% 0, 100% 28%, 0 28%);
+}
+
+.ch-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--hs-accent-teal), transparent);
+  box-shadow: 0 0 12px var(--hs-accent-teal);
+  animation: chScanSweep 1.6s ease-in-out infinite;
+}
+
+@keyframes chScanSweep {
+
+  0%,
+  100% {
+    top: 8%;
+  }
+
+  50% {
+    top: 88%;
+  }
+}
+
+/* Split-Screen Field Mapping Review */
+.ch-review-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .ch-review-grid {
+    grid-template-columns: 280px 1fr;
+    align-items: start;
+  }
+}
+
+.ch-card-preview-pane {
+  position: sticky;
+  top: 12px;
+  background: var(--hs-canvas-bg);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+  padding: 10px;
+}
+
+.ch-confidence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--hs-radius-pill);
+}
+
+.ch-confidence-pill--high {
+  background: rgba(0, 189, 165, 0.14);
+  color: #007A6B;
+}
+
+.ch-confidence-pill--warn {
+  background: rgba(245, 194, 107, 0.28);
+  color: #7A5200;
+}
+
+/* Unmapped OCR Token Chips */
+.ch-ocr-chip {
+  background: var(--hs-surface-subtle);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-text-primary);
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.ch-ocr-chip:hover,
+.ch-ocr-chip.is-active {
+  background: var(--hs-accent-teal-bg);
+  border-color: var(--hs-accent-teal);
+  color: #006D7E;
+}

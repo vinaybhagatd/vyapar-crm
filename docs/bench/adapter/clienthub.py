@@ -20,8 +20,10 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable
 
 from .. import config
 from ..core import runmark as RM
@@ -47,6 +49,23 @@ HEAVY_SPECS = (
 )
 
 DEFAULT_MODEL = "lmstudio/qwen2.5-coder-7b-instruct"
+
+
+@dataclass
+class RolloutPlan:
+    """What a scripted solver decided to do in one installed workspace.
+
+    A planner is how the loop smoke test (Task 11.3) drives a rollout without a model: it
+    sees the workspace *after* the harness is installed, so its decision can depend on the
+    harness that will actually be read. The adapter stays policy-free; it only applies the
+    plan and records it.
+    """
+
+    patch: Path | None = None
+    changed: tuple[str, ...] = ()
+    gaps: tuple[tuple[str, str], ...] = ()
+    documents: tuple[str, ...] = field(default_factory=tuple)
+
 
 
 def clienthub_prompts() -> BenchPrompts:
@@ -132,11 +151,13 @@ class ClientHubAdapter:
         substrate: str = "oc",
         model: str | None = None,
         patch_plan: dict[str, str] | None = None,
+        planner: Callable[[dict, Path, str], RolloutPlan] | None = None,
     ):
         self.root = Path(root)
         self.repo = Path(repo)
         self.manifest = json.loads((self.root / "manifest.json").read_text(encoding="utf-8"))
         self.patch_plan = dict(patch_plan or {})
+        self.planner = planner
         self._by_id = {t["id"]: t for t in self.manifest["tasks"]}
         channel = ChannelSpec(
             "opencode", model or config.SOLVER_MODEL_OC or DEFAULT_MODEL
@@ -379,30 +400,43 @@ class ClientHubAdapter:
         harness_fingerprint = self._install_harness(work, harness_dir, task)
 
         patch_src = self.patch_plan.get(task_id)
-        changed: list[str] = []
-        if patch_src:
-            patch_path = Path(patch_src)
+        plan = self.planner(task, work, harness_fingerprint) if self.planner else None
+        if plan is not None:
+            # A planner returns a plan even when it applies nothing, so an empty plan never
+            # silently falls back to a fixed patch.
+            patch_path = Path(plan.patch) if plan.patch else None
+            source = str(patch_path) if patch_path else ""
+            changed: list[str] = list(plan.changed)
+        else:
+            source = patch_src or ""
+            patch_path = Path(source) if source else None
+            changed = []
+        if patch_path is not None:
             self._apply(work, patch_path)
             text = patch_path.read_text(encoding="utf-8", errors="replace")
-            changed = _patch_paths(text)
+            changed = changed or _patch_paths(text)
             (run_dir / "diff.patch").write_text(text, encoding="utf-8")
 
+        lines = [
+            f"[ACTION] materialise {task['base_rev'][:12]} into a fresh workspace",
+            f"[OBSERVATION] {len(list(work.iterdir()))} top-level entries",
+            f"[ACTION] install harness {harness_fingerprint}",
+        ]
+        if plan is not None:
+            lines.extend(f"[DOCUMENTED] {key}" for key in plan.documents)
+            lines.extend(f"[GAP] {key}: {why}" for key, why in plan.gaps)
+        lines.extend(
+            [
+                (
+                    f"[ACTION] apply the planned change ({source})"
+                    if patch_path is not None
+                    else "[ACTION] no change planned (empty rollout)"
+                ),
+                f"[OBSERVATION] {len(changed)} files touched",
+            ]
+        )
         (run_dir / "trajectory.md").write_text(
-            "\n".join(
-                [
-                    f"[ACTION] materialise {task['base_rev'][:12]} into a fresh workspace",
-                    f"[OBSERVATION] {len(list(work.iterdir()))} top-level entries",
-                    f"[ACTION] install harness {harness_fingerprint}",
-                    (
-                        f"[ACTION] apply the planned change ({patch_src})"
-                        if patch_src
-                        else "[ACTION] no change planned (empty rollout)"
-                    ),
-                    f"[OBSERVATION] {len(changed)} files touched",
-                ]
-            )
-            + "\n",
-            encoding="utf-8",
+            "\n".join(lines) + "\n", encoding="utf-8"
         )
         (run_dir / "done.json").write_text(
             json.dumps(
@@ -413,6 +447,11 @@ class ClientHubAdapter:
                     "harness": str(harness_dir) if harness_dir else str(self.base_harness()),
                     "harness_fingerprint": harness_fingerprint,
                     "changed_files": changed,
+                    "gaps": [
+                        {"capability": key, "why": why}
+                        for key, why in (plan.gaps if plan else ())
+                    ],
+                    "documents": list(plan.documents) if plan else [],
                     "lfs_filled": lfs_filled,
                 },
                 indent=1,
