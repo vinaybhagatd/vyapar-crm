@@ -68,13 +68,14 @@ re-architect them.
 | K | Lead form grid | `#lead-name/-email/-phone/-company/-city/-niche/-status/-followup-date/-notes` |
 | L | Form actions | `#voice-capture-btn`, `#voice-capture-status`, `#save-lead-btn`, `#reset-lead-btn`, regions counter |
 | M | OCR preview | `#ocr-text` |
-| N | Sticky action bar | `.ch-actionbar`, Capture / CRM / WhatsApp shortcuts, Export CSV |
+| N | Bottom navigation | `#clienthub-bottom-nav` (`.ch-bottomnav`): Capture / Leads / WhatsApp / Voice |
 
-> **Region N was added in Task 12.2.** It sits after the three tab panels but inside
-> `#clienthub-lead-panel`, so it was missed by the first inventory pass and caught by the
-> palette-regression test. It owns the only `shadow-md` in the shell; under the flat rule it
-> becomes a 1 px-bordered white bar with no shadow, and its three shortcuts bind
-> `ch-btn--primary` / `ch-btn--secondary` to `activeTab` instead of hardcoded colours.
+> **Region N was added in Task 12.2 and rebuilt in Task 12.5.** It sits after
+> `#clienthub-lead-panel`, at the end of the document, so it was missed by the first inventory
+> pass and caught by the palette-regression test. Task 12.3 first fixed the duplicate sticky bar
+> that lived inside the card; Task 12.5 retired that bar and promoted this region to the single
+> navigation surface: fixed to the viewport bottom below 640 px, four 44 px targets, active state
+> projected from `activeTab`, and `.ch-page` reserving the bar's exact 53 px footprint.
 
 ---
 
@@ -200,16 +201,25 @@ Both are the single source of truth; hexes must not be hard-coded in markup agai
   `padding 16px`, `min-height 64px`.
 - Label 11 px uppercase `--ch-ink-2` above.
 
-### N. Sticky action bar
-- `.ch-actionbar`: `--ch-surface` fill, 1 px `--ch-hairline-strong`, radius 10 px,
-  `padding 8px 13px`, `box-shadow: none`, `position: sticky; bottom: 8px; z-index: 20`.
-- **Only rendered below 640 px** (Task 12.3): above that every panel is stacked and the tab
-  list is on screen, so the bar would just cover the form. The media query mirrors
-  `isCompactViewport` (`max-width: 639px`) in `index.html`.
-- Navigation only: the three shortcuts (`Capture` / `CRM` / `WhatsApp`) share one 62 px row as
-  an equal-width segmented control and bind `ch-btn--primary` when `activeTab` matches, else
-  `ch-btn--secondary`. No hardcoded `bg-slate-900` / `bg-emerald-600`.
-- The old `Export CSV` button was removed from the bar; `#export-csv-btn` and
+### N. Bottom navigation
+- `.ch-bottomnav`: `--ch-surface` fill, 1 px `--ch-hairline` top border, `box-shadow: none`,
+  `position: fixed; inset-inline: 0; bottom: 0; z-index: 30`; 4 equal `1fr` columns, 4 px gap,
+  4 px padding plus `--ch-safe-bottom` (`env(safe-area-inset-bottom, 0px)`).
+- **Only rendered below 640 px.** Above that every panel is stacked and `#workspace-tablist` is
+  on screen, so the bar is `display: none` and `.ch-page` drops its reservation. The media query
+  mirrors `isCompactViewport` (`max-width: 639px`) in `index.html`.
+- Four items: `Capture` / `Leads` / `WhatsApp` (anchors, `data-ch-nav-tab`) and `Voice` (button,
+  `.ch-bottomnav__item--action`). Every item is at least 44 px tall; at 320 px each column is
+  75 px wide, enough for the 61 px `WhatsApp` label at 13 px/600 with 4 px inline padding.
+- Active state: `[aria-current="page"]` (or `.ch-bottomnav__item--active`) paints
+  `--ch-accent-tint` with `--ch-accent-ink` text (5.57:1). `Voice` never becomes current.
+- `aria-current` is a **projection**: `initApp()` watches `activeTab` and calls
+  `window.clienthubSyncBottomNav(tab)`. Clicking `#workspace-tablist` or the nav both end up in
+  the same Alpine state.
+- `--ch-bottomnav-space` (53 px + safe-area inset) is the bar's exact height; below 640 px
+  `.ch-page` reserves it as bottom padding so the last field can scroll clear of the bar.
+- The retired `.ch-actionbar` (Task 12.3) lived inside the card and duplicated the three tab
+  shortcuts; it and its Export-CSV note are gone. `#export-csv-btn` and
   `#reminder-export-csv-btn` remain the entry points for `exportLeads('csv')`.
 
 ---
@@ -360,13 +370,19 @@ mid-transition. Fixed by declaring `background-color: transparent` and
 linked and precached, and `tests/phase12.task12.2.capture-tokens.spec.js` guards it.
 
 **Task 12.3 — Fix the sticky action bar overlay** → **done**, see
-`docs/TASK-12.3-QUICK-ACTIONS.md`. The bar is now hidden from 640 px up (the app's real
-breakpoint, not 1024 px), reduced to the three tab shortcuts so it stays one 62 px row on a
-phone, and guarded by `tests/phase12.task12.3.actionbar.spec.js`.
+`docs/TASK-12.3-QUICK-ACTIONS.md`. The bar was hidden from 640 px up (the app's real
+breakpoint, not 1024 px) and reduced to the three tab shortcuts. Its spec was retired in 12.5
+when the bar itself was retired.
 
-**Task 12.4 — Rebuild `vendor/tailwind.css` from `tailwind.config.js`.** The vendored
-sheet is a prebuilt 16 KB JIT artefact and still contains every retired palette
-utility. Rebuilding it is what finally lets the config's token utilities
-(`bg-canvas`, `text-ink`, `rounded-card`, …) be used safely and shrinks the artefact.
-Must be its own reviewed step: it is a binary-ish build output, it changes what the
-service worker caches, and the whole suite has to be re-run.
+**Task 12.4 — Rebuild `vendor/tailwind.css`** → **done**, see
+`docs/TASK-12.4-TAILWIND-REBUILD.md`. The artefact is regenerated from
+`src/styles/tailwind.input.css` (13.8 KB, was 16.2 KB) and no class in the markup is unresolved.
+
+**Task 12.5 — One fixed bottom nav** → **done**, see `docs/TASK-12.5-BOTTOM-NAV.md`. The
+duplicated quick bar is gone, `#clienthub-bottom-nav` is a fixed 53 px, 4-item
+`.ch-bottomnav` below 640 px, and `tests/phase12.task12.5.bottom-nav.spec.js` guards geometry,
+active state and the no-overlay contract.
+
+Next: **Task 12.6 — make the outreach progress bar real** (its track has no height and its fill
+has no colour) and **Task 12.7 — activate the intended desktop spacing** (`max-w-4xl`,
+`sm:py-7`, tinted CRM/WhatsApp panels), both unmasked by the dead-class audit in 12.4.

@@ -159,8 +159,11 @@ Then **Task 12.4 — rebuild `vendor/tailwind.css`** → **done**, see
 and `tests/phase12.task12.4.tailwind-build.spec.js` now fails if any class in the markup stops
 resolving.
 
-Next: **Task 12.5 — restyle the bottom nav** with a `.ch-*` component (it is currently an inert
-block whose Voice button paints white on the page canvas), and **Task 12.6 — make the outreach
-progress bar real** (its track has no height and its fill has no colour). Both were unmasked by the
-dead-class audit in 12.4.
+Next: **Task 12.5 — one fixed bottom nav** → **done**, see
+`docs/TASK-12.5-BOTTOM-NAV.md`. The quick bar is retired, the nav is a fixed 4-item
+`.ch-bottomnav` below 640 px, and `tests/phase12.task12.5.bottom-nav.spec.js` guards it.
+
+Remaining from the 12.4 audit: **Task 12.6 — make the outreach progress bar real** (its track has
+no height and its fill has no colour), and **Task 12.7 — activate the intended desktop spacing**
+(`max-w-4xl`, `sm:py-7`, tinted CRM/WhatsApp panels).
 

@@ -80,7 +80,7 @@ test.describe('Phase 12.2 - Capture panel design tokens', () => {
 
         const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
         expect(sw).toContain('"./src/styles/tokens.css"');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v18-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v19-cache';");
     });
 
     test('renders a flat capture surface whose values match the token set', async ({ page }) => {

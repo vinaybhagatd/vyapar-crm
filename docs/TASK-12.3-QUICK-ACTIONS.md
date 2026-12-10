@@ -113,10 +113,13 @@ npx playwright test --reporter=line
 
 | # | Finding | Why deferred |
 | :-- | :--- | :--- |
-| 12.5 | `#clienthub-bottom-nav` carries `fixed` / `z-30` / `backdrop-blur` / `bg-white/95` and `body` carries `pb-24`, none of which exist in the vendored sheet, so the nav renders as an in-flow block at the document end. Either those utilities must be built for real or the nav must be restyled with `.ch-*`. It also duplicates the three tab shortcuts the quick bar now provides. | A real `fixed` nav changes mobile layout end to end (safe-area insets, panel padding, the sticky bar's `bottom` offset) and it needs a decision on whether both nav affordances should survive. |
+| 12.5 | `#clienthub-bottom-nav` was an inert in-flow block at the document end that duplicated the three tab shortcuts, and its Voice button painted white on the canvas. | **Done** — see `docs/TASK-12.5-BOTTOM-NAV.md`. The quick bar was retired in favour of one fixed 4-item `.ch-bottomnav`; this spec was replaced by `tests/phase12.task12.5.bottom-nav.spec.js`. |
 | 12.4 | `vendor/tailwind.css` is missing utilities the markup references (`fixed`, `sticky`, `hidden`, `pb-24`, `shadow-md`, `z-*`, `backdrop-blur`, `hover:`), so dead classes keep accumulating. | **Done** — see `docs/TASK-12.4-TAILWIND-REBUILD.md`. The artefact is regenerated from `src/styles/tailwind.input.css`, the dead classes are gone, and the sheet now resolves every class in the markup. |
 
 ## 8. Verification results (2026-12-09)
+
+> Historical: `tests/phase12.task12.3.actionbar.spec.js` was deleted in Task 12.5 together with
+> the bar it guarded. The current guard is `tests/phase12.task12.5.bottom-nav.spec.js`.
 
 | Check | Result |
 | :--- | :--- |

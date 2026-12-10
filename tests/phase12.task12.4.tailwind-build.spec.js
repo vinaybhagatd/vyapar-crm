@@ -107,7 +107,7 @@ test.describe('Phase 12.4 - Tailwind artefact rebuild', () => {
     });
 
     test('ships the rebuilt sheet under a bumped cache version', () => {
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v18-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v19-cache';");
         expect(sw).not.toContain('clienthub-v17-cache');
         expect(sw).toContain('"./vendor/tailwind.css"');
         expect(sw).toContain('"./src/styles/tokens.css"');

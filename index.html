@@ -542,17 +542,6 @@
                 </div>
 
             </div>
-        <!-- clienthub-sticky-action-bar -->
-<div id="clienthub-quick-actions" class="ch-actionbar" role="group" aria-label="Workspace quick actions">
-    <div class="ch-actionbar__group">
-        <button id="quick-capture" type="button" @click="setActiveTab('capture')"
-            class="ch-btn" :class="activeTab === 'capture' ? 'ch-btn--primary' : 'ch-btn--secondary'">Capture</button>
-        <button id="quick-crm" type="button" @click="setActiveTab('crm')"
-            class="ch-btn" :class="activeTab === 'crm' ? 'ch-btn--primary' : 'ch-btn--secondary'">CRM</button>
-        <button id="quick-whatsapp" type="button" @click="setActiveTab('whatsapp')"
-            class="ch-btn" :class="activeTab === 'whatsapp' ? 'ch-btn--primary' : 'ch-btn--secondary'">WhatsApp</button>
-    </div>
-</div>
 </section>
     </main>
 
@@ -842,6 +831,16 @@
                 },
                 async initApp(modelConfig) {
                     this.syncViewportMode();
+                    if (typeof this.$watch === 'function') {
+                        this.$watch('activeTab', (tab) => {
+                            if (typeof window.clienthubSyncBottomNav === 'function') {
+                                window.clienthubSyncBottomNav(tab);
+                            }
+                        });
+                    }
+                    if (typeof window.clienthubSyncBottomNav === 'function') {
+                        window.clienthubSyncBottomNav(this.activeTab);
+                    }
                     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
                         const compactQuery = window.matchMedia('(max-width: 639px)');
                         const handleViewportChange = () => this.syncViewportMode();
@@ -1399,20 +1398,40 @@
 </script>
 <script defer src="vendor/alpine.min.js"></script>
 
-<nav id="clienthub-bottom-nav" aria-label="Primary mobile navigation" class="border-t px-3 py-1.5">
-  <div class="max-w-3xl mx-auto grid">
-    <a href="#tab-panel-capture" id="bottom-nav-capture" onclick="window.clienthubSetTab('capture')" class="flex items-center rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50" style="min-height:44px">
-      <span>Capture</span>
-    </a>
-    <a href="#tab-panel-crm" id="bottom-nav-leads" onclick="window.clienthubSetTab('crm')" class="flex items-center rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100" style="min-height:44px">
-      <span>Leads</span>
-    </a>
-    <button type="button" onclick="document.getElementById('voice-capture-btn')?.click()" class="flex items-center rounded-lg text-xs font-semibold text-white touch-manipulation">
-      <span>Voice</span>
-    </button>
-  </div>
+<nav id="clienthub-bottom-nav" class="ch-bottomnav" aria-label="Primary mobile navigation">
+  <a href="#tab-panel-capture" id="bottom-nav-capture" data-ch-nav-tab="capture" aria-current="page"
+    onclick="window.clienthubSetTab('capture')" class="ch-bottomnav__item">
+    <span class="ch-bottomnav__label">Capture</span>
+  </a>
+  <a href="#tab-panel-crm" id="bottom-nav-leads" data-ch-nav-tab="crm"
+    onclick="window.clienthubSetTab('crm')" class="ch-bottomnav__item">
+    <span class="ch-bottomnav__label">Leads</span>
+  </a>
+  <a href="#tab-panel-whatsapp" id="bottom-nav-whatsapp" data-ch-nav-tab="whatsapp"
+    onclick="window.clienthubSetTab('whatsapp')" class="ch-bottomnav__item">
+    <span class="ch-bottomnav__label">WhatsApp</span>
+  </a>
+  <button type="button" id="bottom-nav-voice"
+    onclick="document.getElementById('voice-capture-btn')?.click()"
+    class="ch-bottomnav__item ch-bottomnav__item--action">
+    <span class="ch-bottomnav__label">Voice</span>
+  </button>
 </nav>
 <script>
+/* The nav lives outside the Alpine root, so it is a projection of `activeTab`,
+   never a second source of truth. The component calls this from a watcher. */
+window.clienthubSyncBottomNav = function (tab) {
+  const items = document.querySelectorAll('#clienthub-bottom-nav [data-ch-nav-tab]');
+  let matched = false;
+  items.forEach((el) => {
+    const active = el.getAttribute('data-ch-nav-tab') === tab;
+    if (active) matched = true;
+    el.classList.toggle('ch-bottomnav__item--active', active);
+    if (active) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  });
+  return matched;
+};
 window.clienthubSetTab = function (tab) {
   const panel = document.getElementById("clienthub-lead-panel");
   const scope = (window.Alpine && window.Alpine.$data && panel) ? window.Alpine.$data(panel) : null;
