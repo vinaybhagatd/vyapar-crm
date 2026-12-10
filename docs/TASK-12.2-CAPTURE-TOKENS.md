@@ -153,8 +153,14 @@ subpath — not just from the repo root.
 The bar is hidden above the app's real 640 px breakpoint and reduced to the three tab
 shortcuts, so it no longer floats over the form.
 
-Then **Task 12.4 — rebuild `vendor/tailwind.css`** from `tailwind.config.js`, which is the point
-at which the token utilities actually become usable in markup and the dead classes (`fixed`,
-`sticky`, `hidden`, `pb-24`, `shadow-md`, `z-*`, `backdrop-blur`) can either be built for real or
-be deleted.
+Then **Task 12.4 — rebuild `vendor/tailwind.css`** → **done**, see
+`docs/TASK-12.4-TAILWIND-REBUILD.md`. The sheet is regenerated from
+`src/styles/tailwind.input.css` (13.8 KB, was 16.2 KB), renders byte-identically at 320/390/700/1280 px,
+and `tests/phase12.task12.4.tailwind-build.spec.js` now fails if any class in the markup stops
+resolving.
+
+Next: **Task 12.5 — restyle the bottom nav** with a `.ch-*` component (it is currently an inert
+block whose Voice button paints white on the page canvas), and **Task 12.6 — make the outreach
+progress bar real** (its track has no height and its fill has no colour). Both were unmasked by the
+dead-class audit in 12.4.
 

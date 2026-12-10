@@ -1,0 +1,14 @@
+/*
+ * ClientHub — Tailwind build entry (Task 12.4)
+ *
+ * This file exists only to be consumed by the Tailwind CLI; it is not shipped and
+ * not precached. Regenerate the artefact that the app actually loads with:
+ *
+ *   npx tailwindcss -c .\tailwind.config.js -i .\src\styles\tailwind.input.css -o .\vendor\tailwind.css --minify
+ *
+ * The design tokens live in src/styles/tokens.css, which is hand-authored CSS and
+ * always loads after the generated sheet. Do not put component styles here.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

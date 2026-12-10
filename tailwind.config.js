@@ -19,10 +19,12 @@
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  // Markup is fully static: every class lives in index.html. JS never builds a
+  // class name (no className / classList usage), so scanning *.js only produced
+  // false positives such as `.shadow` from a code comment in
+  // ocr-image-preprocess.js - which is exactly what the flat-design rule forbids.
   content: [
     "./index.html",
-    "./*.js",
-    "./src/**/*.{html,js,css}",
   ],
 
   theme: {

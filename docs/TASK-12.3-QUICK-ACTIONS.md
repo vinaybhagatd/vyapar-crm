@@ -114,7 +114,7 @@ npx playwright test --reporter=line
 | # | Finding | Why deferred |
 | :-- | :--- | :--- |
 | 12.5 | `#clienthub-bottom-nav` carries `fixed` / `z-30` / `backdrop-blur` / `bg-white/95` and `body` carries `pb-24`, none of which exist in the vendored sheet, so the nav renders as an in-flow block at the document end. Either those utilities must be built for real or the nav must be restyled with `.ch-*`. It also duplicates the three tab shortcuts the quick bar now provides. | A real `fixed` nav changes mobile layout end to end (safe-area insets, panel padding, the sticky bar's `bottom` offset) and it needs a decision on whether both nav affordances should survive. |
-| 12.4 | `vendor/tailwind.css` is missing utilities the markup references (`fixed`, `sticky`, `hidden`, `pb-24`, `shadow-md`, `z-*`, `backdrop-blur`, `hover:`), so dead classes keep accumulating. | Build output must be its own reviewed step. |
+| 12.4 | `vendor/tailwind.css` is missing utilities the markup references (`fixed`, `sticky`, `hidden`, `pb-24`, `shadow-md`, `z-*`, `backdrop-blur`, `hover:`), so dead classes keep accumulating. | **Done** — see `docs/TASK-12.4-TAILWIND-REBUILD.md`. The artefact is regenerated from `src/styles/tailwind.input.css`, the dead classes are gone, and the sheet now resolves every class in the markup. |
 
 ## 8. Verification results (2026-12-09)
 

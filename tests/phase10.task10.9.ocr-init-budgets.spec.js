@@ -222,7 +222,7 @@ test.describe('Phase 10.9 - OCR init budgets', () => {
             expect(fs.existsSync(path.join(PROJECT_ROOT, 'vendor', 'ort', name)), `${name} must remain on disk`).toBe(true);
         }
 
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v17-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v18-cache';");
         expect(sw).not.toContain('clienthub-v15-cache');
     });
 
