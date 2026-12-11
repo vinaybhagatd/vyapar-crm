@@ -46,6 +46,75 @@ function startStaticServer(rootDir) {
 
 test.describe('Phase 6.4 - CRM Lead Save, List & Delete Wiring', () => {
 
+    test('Business Card Scanner exposes a Scan Card button', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+
+        try {
+            await page.goto(`${url}/index.html`, { waitUntil: 'load' });
+            await page.waitForFunction(() => {
+                const scanner = document.querySelector('#ch-card-scanner');
+                return Boolean(window.Alpine && window.Alpine.$data && scanner && window.Alpine.$data(scanner));
+            });
+
+            await expect(page.locator('#scan-card-btn')).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Scan Card' }).first()).toBeEnabled();
+            await expect(page.locator('#ch-card-scanner')).toHaveCount(1);
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
+    test('Camera / Choose Image clears the previous card and missing fields stay empty', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+
+        try {
+            await page.goto(`${url}/index.html`, { waitUntil: 'load' });
+            await page.waitForFunction(() => {
+                const panel = document.querySelector('#clienthub-lead-panel');
+                return Boolean(window.Alpine && window.Alpine.$data && panel && window.Alpine.$data(panel));
+            });
+
+            await page.fill('#lead-name', 'Old Contact');
+            await page.fill('#lead-email', 'old@example.com');
+            await page.fill('#lead-phone', '+91 90000 00001');
+            await page.fill('#lead-company', 'Old Company');
+
+            await page.click('#ocr-pick-image-btn');
+
+            await expect(page.locator('#lead-name')).toHaveValue('');
+            await expect(page.locator('#lead-email')).toHaveValue('');
+            await expect(page.locator('#lead-phone')).toHaveValue('');
+            await expect(page.locator('#lead-company')).toHaveValue('');
+            await expect(page.locator('#ocr-status')).toContainText('IDLE');
+
+            await page.evaluate(() => {
+                const app = window.Alpine.$data(document.querySelector('#clienthub-lead-panel'));
+                window.applyWorkerCompletePayload(app, {
+                    text: 'New Contact\nNew Company\n+91 90000 00002',
+                    lead: {
+                        name: 'New Contact',
+                        email: '',
+                        phone: '+91 90000 00002',
+                        company: 'New Company',
+                        rawText: 'New Contact\nNew Company\n+91 90000 00002'
+                    },
+                    validation: {
+                        isValid: false,
+                        confidence: 0,
+                        fields: { name: true, email: false, phone: true, company: true }
+                    }
+                });
+            });
+
+            await expect(page.locator('#lead-name')).toHaveValue('New Contact');
+            await expect(page.locator('#lead-email')).toHaveValue('');
+            await expect(page.locator('#lead-phone')).toHaveValue('+91 90000 00002');
+            await expect(page.locator('#lead-company')).toHaveValue('New Company');
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
     test('saves, lists across reload, and deletes a CRM lead in index.html', async ({ page }) => {
         const { server, url } = await startStaticServer(PROJECT_ROOT);
 

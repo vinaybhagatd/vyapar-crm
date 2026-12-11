@@ -188,6 +188,45 @@ test.describe('Phase 12.2 - Capture panel design tokens', () => {
         }
     });
 
+    test('applies the ClientHub workspace theme without duplicate scanners or mobile overflow', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+        try {
+            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.goto(`${url}/index.html`, { waitUntil: 'load' });
+            await waitForAlpine(page);
+
+            const desktop = await page.evaluate(() => ({
+                scannerCount: document.querySelectorAll('#ch-card-scanner').length,
+                headerColor: getComputedStyle(document.querySelector('.ch-header')).backgroundColor,
+                scannerRadius: getComputedStyle(document.querySelector('#ch-card-scanner')).borderRadius,
+                crmRadius: getComputedStyle(document.querySelector('#tab-panel-crm')).borderRadius,
+                outreachRadius: getComputedStyle(document.querySelector('#tab-panel-whatsapp')).borderRadius,
+                pickerDisplay: getComputedStyle(document.querySelector('#ch-card-scanner input[type="file"]')).display,
+                scanButtonColor: getComputedStyle(document.querySelector('#scan-card-btn')).backgroundColor
+            }));
+
+            expect(desktop.scannerCount).toBe(1);
+            expect(desktop.headerColor).toBe('rgb(15, 23, 42)');
+            expect(desktop.scannerRadius).toBe('16px');
+            expect(desktop.crmRadius).toBe('16px');
+            expect(desktop.outreachRadius).toBe('16px');
+            expect(desktop.pickerDisplay).toBe('none');
+            expect(desktop.scanButtonColor).toBe('rgb(0, 102, 204)');
+
+            await page.setViewportSize({ width: 390, height: 844 });
+            const mobile = await page.evaluate(() => ({
+                overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+                fieldHeight: document.querySelector('#lead-name').getBoundingClientRect().height,
+                bottomNavDisplay: getComputedStyle(document.querySelector('#clienthub-bottom-nav')).display
+            }));
+            expect(mobile.overflow).toBe(false);
+            expect(mobile.fieldHeight).toBeGreaterThanOrEqual(44);
+            expect(mobile.bottomNavDisplay).toBe('grid');
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
     test('leaves no ad-hoc slate palette inside the capture slice', async ({ page }) => {
         const { server, url } = await startStaticServer(PROJECT_ROOT);
         try {

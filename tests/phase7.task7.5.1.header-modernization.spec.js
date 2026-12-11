@@ -61,7 +61,7 @@ test.describe('Phase 7.5.1 - Header Modernization', () => {
       // 2. Content is intact.
       const header = page.locator('header');
       await expect(header.locator('h1')).toHaveText('ClientHub');
-      await expect(header.locator('p')).toHaveText('Offline-First Business Card & Lead OCR');
+      await expect(header.locator('p')).toHaveText('Scan contacts and turn high-conversion WhatsApp pitches into a closed deal');
       await expect(header.locator('img')).toHaveAttribute('src', 'Icon-ClientHub-v1.1.png');
       await expect(header).toContainText('Offline Ready');
 

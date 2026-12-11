@@ -54,7 +54,7 @@ Verified **absent** and therefore avoided: `max-w-4xl`, `max-w-7xl`, `sticky`, `
         <img src="/Icon-ClientHub-v1.1.png" alt="ClientHub" class="w-9 h-9 rounded-lg object-cover" />
         <div>
             <h1 class="text-lg font-bold tracking-tight text-white">ClientHub</h1>
-            <p class="text-xs text-slate-400">Offline-First Business Card &amp; Lead OCR</p>
+            <p class="text-xs text-slate-400">Scan contacts and turn high-conversion WhatsApp pitches into a closed deal</p>
         </div>
     </div>
     <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">

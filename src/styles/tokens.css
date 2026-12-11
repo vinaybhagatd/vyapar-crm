@@ -717,3 +717,404 @@
     border-color: CanvasText;
   }
 }
+
+/* =============================================================================
+   ClientHub workspace theme
+   ========================================================================== */
+
+.hidden {
+  display: none !important;
+}
+
+.ch-page {
+  min-width: 320px;
+  background:
+    radial-gradient(ellipse at 50% -18rem, rgba(0, 122, 255, 0.08), transparent 38rem),
+    var(--ch-canvas);
+}
+
+.ch-page > main {
+  width: min(100%, 1320px);
+  margin-inline: auto;
+  padding: 20px clamp(12px, 3vw, 36px) 36px;
+}
+
+.ch-header {
+  min-height: 76px;
+  padding: 16px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background-color: #0f172a;
+  background-image: linear-gradient(112deg, #101c34 0%, #162b4c 68%, #123951 100%);
+}
+
+.ch-header img {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.ch-header__title {
+  font-size: 21px;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+}
+
+.ch-header__subtitle {
+  margin-top: 2px;
+}
+
+#clienthub-lead-panel {
+  width: 100%;
+  max-width: 1180px;
+  margin-top: 20px;
+  padding: clamp(16px, 2.4vw, 28px);
+  border-radius: var(--ch-radius-card);
+}
+
+#clienthub-lead-panel > .flex:first-child {
+  padding-bottom: 16px;
+}
+
+#clienthub-lead-panel > .ch-panel {
+  margin-block: 4px;
+}
+
+#ch-card-scanner {
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+  box-shadow: none;
+}
+
+.ch-crm-card__title {
+  color: var(--ch-ink);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ch-crm-card__meta {
+  color: var(--ch-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ch-badge {
+  min-height: 28px;
+  padding: 4px 11px;
+  border: 1px solid var(--ch-hairline-soft);
+  background: var(--ch-surface-subtle);
+  color: var(--ch-ink-2);
+}
+
+.ch-badge--ready {
+  border-color: var(--ch-success-border);
+  background: var(--ch-success-bg);
+  color: var(--ch-success-fg);
+}
+
+.ch-scanner-viewport {
+  min-height: 220px;
+  border: 1px solid #263b59;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at center, rgba(36, 82, 125, 0.45), transparent 65%),
+    #101c34;
+}
+
+.ch-scanner-guide {
+  border-color: rgba(255, 255, 255, 0.48);
+  border-radius: 12px;
+}
+
+.ch-scanner-guide::before,
+.ch-scanner-guide::after {
+  border-color: #54c2c7;
+  border-radius: 12px;
+}
+
+.ch-scan-beam {
+  background: linear-gradient(90deg, transparent, #65d0d2, transparent);
+}
+
+.ch-btn-primary,
+.ch-btn-whatsapp {
+  display: inline-flex;
+  min-height: var(--ch-btn-height-touch);
+  align-items: center;
+  justify-content: center;
+  gap: var(--ch-space-2);
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--ch-radius-pill);
+  font-family: var(--ch-font);
+  font-size: var(--ch-text-button);
+  font-weight: 700;
+  line-height: var(--ch-text-button-lh);
+  box-shadow: none;
+  transition: background-color var(--ch-duration) var(--ch-ease),
+    border-color var(--ch-duration) var(--ch-ease),
+    color var(--ch-duration) var(--ch-ease),
+    transform var(--ch-duration) var(--ch-ease);
+}
+
+.ch-btn-primary {
+  background: var(--ch-accent-ink);
+  color: var(--ch-ink-invert);
+}
+
+.ch-btn-primary:hover {
+  background: #0055ad;
+  color: var(--ch-ink-invert);
+}
+
+.ch-btn-whatsapp {
+  background: #16834b;
+  color: var(--ch-ink-invert);
+}
+
+.ch-btn-whatsapp:hover {
+  background: #116c3e;
+  color: var(--ch-ink-invert);
+}
+
+.ch-btn-primary:focus-visible,
+.ch-btn-whatsapp:focus-visible,
+.ch-ocr-chip:focus-visible {
+  outline: var(--ch-accent) solid 2px;
+  outline-offset: 2px;
+}
+
+.ch-review-grid {
+  gap: 20px;
+}
+
+.ch-card-preview-pane {
+  border-color: var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  background: var(--ch-surface-subtle);
+}
+
+.ch-confidence-pill {
+  min-height: 24px;
+  align-items: center;
+  padding-inline: 9px;
+  font-size: 11px;
+}
+
+.ch-confidence-pill--high {
+  background: var(--ch-success-bg);
+  color: var(--ch-success-fg);
+}
+
+.ch-confidence-pill--warn {
+  background: var(--ch-warning-bg);
+  color: var(--ch-warning-fg);
+}
+
+.ch-ocr-chip {
+  min-height: 32px;
+  border-color: var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-pill);
+  background: var(--ch-surface);
+  color: var(--ch-ink-2);
+}
+
+.ch-ocr-chip:hover,
+.ch-ocr-chip.is-active {
+  border-color: var(--ch-accent);
+  background: var(--ch-accent-tint);
+  color: var(--ch-accent-ink);
+}
+
+#workspace-tablist {
+  margin-top: 24px;
+}
+
+#clienthub-lead-panel > .flex.flex-wrap.items-center.gap-1\.5 {
+  gap: 8px;
+  padding-block: 2px 6px;
+}
+
+#tab-panel-capture,
+#tab-panel-crm,
+#tab-panel-whatsapp {
+  margin-top: 14px;
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: 16px;
+  background-color: var(--ch-surface);
+  box-shadow: none;
+}
+
+#tab-panel-capture {
+  border-radius: var(--ch-radius-panel);
+  background-color: #fbfcff;
+}
+
+#ocr-capture-controls {
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  background: var(--ch-surface-subtle);
+}
+
+.ch-field,
+#tab-panel-crm input:not([type="checkbox"]),
+#tab-panel-crm select,
+#tab-panel-whatsapp input:not([type="checkbox"]),
+#tab-panel-whatsapp select {
+  min-height: var(--ch-tap-target);
+  border: 1px solid var(--ch-hairline-strong);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface);
+  color: var(--ch-ink);
+  box-shadow: none;
+}
+
+.ch-field:focus-visible,
+#tab-panel-crm input:focus-visible,
+#tab-panel-crm select:focus-visible,
+#tab-panel-whatsapp input:focus-visible,
+#tab-panel-whatsapp select:focus-visible {
+  outline: var(--ch-accent) solid 2px;
+  outline-offset: 1px;
+  border-color: var(--ch-accent);
+  box-shadow: none;
+}
+
+#tab-panel-crm h2,
+#tab-panel-whatsapp h3 {
+  color: var(--ch-ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+#tab-panel-crm > div,
+#tab-panel-whatsapp > div {
+  border-color: var(--ch-hairline-soft);
+}
+
+#crm-summary-counters > * {
+  min-height: 76px;
+  border-color: var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  background: var(--ch-surface-subtle);
+  color: var(--ch-ink);
+}
+
+#saved-leads-filters {
+  padding: 12px;
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  background: #fbfcff;
+}
+
+#saved-leads-list {
+  overflow: hidden;
+  border-color: var(--ch-hairline-soft);
+  border-radius: 14px;
+}
+
+#saved-leads-list > div {
+  min-height: 72px;
+  padding: 14px 16px;
+  background-color: var(--ch-surface);
+  transition: background-color var(--ch-duration) var(--ch-ease);
+}
+
+#saved-leads-list > div:hover {
+  background-color: #f7faff;
+}
+
+#whatsapp-preset-select,
+#whatsapp-message-template,
+#whatsapp-outreach-queue {
+  border-color: var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+}
+
+#whatsapp-outreach-queue {
+  background: #f8fafc;
+}
+
+#whatsapp-template-preview {
+  display: block;
+  margin-top: 8px;
+  padding: 12px;
+  border-left: 3px solid var(--ch-accent-ink);
+  border-radius: var(--ch-radius-inset);
+  background: var(--ch-surface);
+  color: var(--ch-ink-2);
+  line-height: 1.5;
+}
+
+#tab-panel-whatsapp button:focus-visible,
+#tab-panel-crm button:focus-visible,
+#tab-panel-crm a:focus-visible {
+  outline: var(--ch-accent) solid 2px;
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .ch-page > main {
+    padding-top: 28px;
+  }
+
+  #tab-panel-capture,
+  #tab-panel-crm,
+  #tab-panel-whatsapp {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 639px) {
+  .ch-page > main {
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+
+  .ch-header {
+    min-height: 68px;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+
+  .ch-header__title {
+    font-size: 18px;
+  }
+
+  #clienthub-lead-panel {
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 18px;
+  }
+
+  #ch-card-scanner {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .ch-scanner-viewport {
+    min-height: 180px;
+  }
+
+  #tab-panel-capture,
+  #tab-panel-crm,
+  #tab-panel-whatsapp {
+    padding: 14px;
+  }
+
+  #crm-summary-counters > * {
+    min-height: 68px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-btn-primary,
+  .ch-btn-whatsapp,
+  #saved-leads-list > div {
+    transition: none;
+  }
+}
