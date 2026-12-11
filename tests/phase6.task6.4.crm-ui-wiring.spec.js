@@ -96,4 +96,133 @@ page.on('console', (msg) => {
         }
     });
 
+    test('saves a scanned lead through the scanner button without overwriting an active edit', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+
+        try {
+            await page.goto(`${url}/index.html`, { waitUntil: 'load' });
+            await page.waitForFunction(() => {
+                const panel = document.querySelector('#clienthub-lead-panel');
+                const scanner = document.querySelector('#ch-card-scanner');
+                return Boolean(window.Alpine && window.Alpine.$data && panel && scanner &&
+                    window.Alpine.$data(panel) && window.Alpine.$data(scanner));
+            });
+
+            await page.evaluate(() => {
+                const app = window.Alpine.$data(document.querySelector('#clienthub-lead-panel'));
+                app.activeLeadId = 'lead_existing_record';
+                const scanner = window.Alpine.$data(document.querySelector('#ch-card-scanner'));
+                scanner.stage = 'review';
+                scanner.mappedLead = {
+                    name: 'Mira Shah',
+                    phone: '+91 98765 43210',
+                    email: 'mira@example.com',
+                    company: 'Northstar Studio',
+                    jobTitle: 'Founder'
+                };
+                scanner.ocrText = 'Mira Shah\nFounder\nNorthstar Studio\n+91 98765 43210\nmira@example.com';
+            });
+
+            await page.locator('#ch-card-scanner').getByRole('button', { name: 'Save Lead to CRM' }).click();
+            await expect(page.locator('#save-notice')).toContainText('Mira Shah');
+
+            const records = await page.evaluate(() => window.ClientHubLeadStore.listLeads());
+            expect(records).toHaveLength(1);
+            expect(records[0]).toMatchObject({
+                Name: 'Mira Shah',
+                Business: 'Northstar Studio',
+                Phone: '+919876543210',
+                Email: 'mira@example.com',
+                Source: 'OCR_SCAN'
+            });
+            expect(records[0].Notes).toContain('Mira Shah');
+            expect(records[0].ID).not.toBe('lead_existing_record');
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
+    test('saves and queues a scanned lead in WhatsApp Outreach', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+
+        try {
+            await page.goto(`${url}/index.html`, { waitUntil: 'load' });
+            await page.waitForFunction(() => {
+                const panel = document.querySelector('#clienthub-lead-panel');
+                const scanner = document.querySelector('#ch-card-scanner');
+                return Boolean(window.Alpine && window.Alpine.$data && panel && scanner &&
+                    window.Alpine.$data(panel) && window.Alpine.$data(scanner));
+            });
+
+            await page.evaluate(() => {
+                const scanner = window.Alpine.$data(document.querySelector('#ch-card-scanner'));
+                scanner.stage = 'review';
+                scanner.mappedLead = {
+                    name: 'Arjun Mehta',
+                    phone: '+91 91234 56789',
+                    email: 'arjun@example.com',
+                    company: 'Mehta Consulting',
+                    jobTitle: 'Director'
+                };
+                scanner.ocrText = 'Arjun Mehta\nDirector\nMehta Consulting\n+91 91234 56789\narjun@example.com';
+            });
+
+            await page.locator('#ch-card-scanner').getByRole('button', { name: 'Save & Queue WhatsApp' }).click();
+            await expect(page.locator('#tab-whatsapp')).toHaveAttribute('aria-selected', 'true');
+            await expect(page.locator('#queue-eligible-count')).toHaveText('1');
+            await expect(page.locator('#save-notice')).toContainText('added it to the WhatsApp outreach queue');
+
+            const appState = await page.evaluate(() => {
+                const app = window.Alpine.$data(document.querySelector('#clienthub-lead-panel'));
+                return {
+                    leads: app.savedLeads,
+                    queue: app.outreachQueueState.items
+                };
+            });
+            expect(appState.leads).toHaveLength(1);
+            expect(appState.queue).toHaveLength(1);
+            expect(appState.queue[0]).toMatchObject({ name: 'Arjun Mehta', eligible: true });
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
+    test('saves a scanned lead without a phone and explains why it is not WhatsApp-eligible', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+
+        try {
+            await page.goto(`${url}/index.html`, { waitUntil: 'load' });
+            await page.waitForFunction(() => {
+                const panel = document.querySelector('#clienthub-lead-panel');
+                const scanner = document.querySelector('#ch-card-scanner');
+                return Boolean(window.Alpine && window.Alpine.$data && panel && scanner &&
+                    window.Alpine.$data(panel) && window.Alpine.$data(scanner));
+            });
+
+            await page.evaluate(() => {
+                const scanner = window.Alpine.$data(document.querySelector('#ch-card-scanner'));
+                scanner.stage = 'review';
+                scanner.mappedLead = {
+                    name: 'Leena Rao',
+                    phone: '',
+                    email: 'leena@example.com',
+                    company: 'Rao Design',
+                    jobTitle: 'Owner'
+                };
+                scanner.ocrText = 'Leena Rao\nOwner\nRao Design\nleena@example.com';
+            });
+
+            await page.locator('#ch-card-scanner').getByRole('button', { name: 'Save & Queue WhatsApp' }).click();
+            await expect(page.locator('#tab-whatsapp')).toHaveAttribute('aria-selected', 'true');
+            await expect(page.locator('#queue-eligible-count')).toHaveText('0');
+            await expect(page.locator('#save-notice')).toContainText('a valid phone number is required');
+
+            const records = await page.evaluate(() => window.ClientHubLeadStore.listLeads());
+            expect(records).toHaveLength(1);
+            expect(records[0]).toMatchObject({ Name: 'Leena Rao', Phone: '' });
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
 });

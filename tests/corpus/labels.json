@@ -3,7 +3,7 @@
     "name": "ClientHub visiting-card corpus",
     "createdOn": "2026-12-10",
     "labelledBy": "human visual review of each photograph (not engine output)",
-    "engine": "PP-OCRv4 det_ppocr_v4.onnx + rec_ppocr_v4_int8.onnx, max side 1280",
+    "engine": "PP-OCRv4 det_ppocr_v4.onnx + rec_ppocr_v4_int8.onnx, 960px detector input, source-resolution recognition crops",
     "notes": [
       "Ground truth is what a person reads on the card, including the card's own typos.",
       "phone accepts any printed number; digits-only comparison, min 7 digits.",
@@ -14,10 +14,11 @@
     ]
   },
   "gate": {
-    "minCardPassRate": 0.14,
-    "measuredOn": "2026-12-10",
-    "baseline": "1 of 7 cards (14.3 %): munnar-queen only",
-    "rationale": "Floor is set from a measured baseline, never from aspiration. The four cards photographed at 90 degrees return no fields because the preprocessor only corrects +/-15 degrees of skew; that is fixed by the crop/flatten task, which must raise this number deliberately.",
+    "minCardPassRate": 1.0,
+    "measuredOn": "2026-12-11",
+    "baseline": "7 of 7 cards (100 %), with 18 of 18 required fields matched",
+    "previousBaseline": "1 of 7 cards (14.3 %) on 2026-12-10",
+    "rationale": "The skew estimator selected its +/-15 degree search boundary on upright card photos and rotated them incorrectly. Boundary-saturated estimates are now rejected; keeping the detector input at 960px also outperformed 1280px on this corpus.",
     "raisePolicy": "Raise only after a measured improvement; never lower to make a run pass."
   },
   "cards": [

@@ -321,3 +321,257 @@ body {
   border-color: var(--hs-accent-teal);
   color: #006D7E;
 }
+
+/* Business Card Scanner Viewfinder */
+.ch-scanner-stage {
+  background: var(--hs-surface-card);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+  box-shadow: var(--hs-shadow-card);
+  overflow: hidden;
+}
+
+.ch-scanner-viewport {
+  position: relative;
+  background: #1E2B37;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ch-scanner-guide {
+  position: relative;
+  width: 82%;
+  max-width: 420px;
+  aspect-ratio: 1.75 / 1;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(30, 43, 55, 0.48);
+  pointer-events: none;
+}
+
+/* HubSpot Lorax Teal Corner Reticles */
+.ch-scanner-guide::before,
+.ch-scanner-guide::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid var(--hs-accent-teal);
+  border-radius: 10px;
+  clip-path: polygon(0 0, 22% 0, 22% 100%, 0 100%,
+      0 72%, 100% 72%, 100% 100%, 78% 100%,
+      78% 0, 100% 0, 100% 28%, 0 28%);
+}
+
+.ch-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--hs-accent-teal), transparent);
+  box-shadow: 0 0 12px var(--hs-accent-teal);
+  animation: chScanSweep 1.6s ease-in-out infinite;
+}
+
+@keyframes chScanSweep {
+
+  0%,
+  100% {
+    top: 8%;
+  }
+
+  50% {
+    top: 88%;
+  }
+}
+
+/* Split-Screen Field Mapping Review */
+.ch-review-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .ch-review-grid {
+    grid-template-columns: 280px 1fr;
+    align-items: start;
+  }
+}
+
+.ch-card-preview-pane {
+  position: sticky;
+  top: 12px;
+  background: var(--hs-canvas-bg);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+  padding: 10px;
+}
+
+.ch-confidence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--hs-radius-pill);
+}
+
+.ch-confidence-pill--high {
+  background: rgba(0, 189, 165, 0.14);
+  color: #007A6B;
+}
+
+.ch-confidence-pill--warn {
+  background: rgba(245, 194, 107, 0.28);
+  color: #7A5200;
+}
+
+/* Unmapped OCR Token Chips */
+.ch-ocr-chip {
+  background: var(--hs-surface-subtle);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-text-primary);
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.ch-ocr-chip:hover,
+.ch-ocr-chip.is-active {
+  background: var(--hs-accent-teal-bg);
+  border-color: var(--hs-accent-teal);
+  color: #006D7E;
+}
+
+/* Business Card Scanner Viewfinder */
+.ch-scanner-stage {
+  background: var(--hs-surface-card);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+  box-shadow: var(--hs-shadow-card);
+  overflow: hidden;
+}
+
+.ch-scanner-viewport {
+  position: relative;
+  background: #1E2B37;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ch-scanner-guide {
+  position: relative;
+  width: 82%;
+  max-width: 420px;
+  aspect-ratio: 1.75 / 1;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(30, 43, 55, 0.48);
+  pointer-events: none;
+}
+
+/* HubSpot Lorax Teal Corner Reticles */
+.ch-scanner-guide::before,
+.ch-scanner-guide::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 3px solid var(--hs-accent-teal);
+  border-radius: 10px;
+  clip-path: polygon(0 0, 22% 0, 22% 100%, 0 100%,
+      0 72%, 100% 72%, 100% 100%, 78% 100%,
+      78% 0, 100% 0, 100% 28%, 0 28%);
+}
+
+.ch-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--hs-accent-teal), transparent);
+  box-shadow: 0 0 12px var(--hs-accent-teal);
+  animation: chScanSweep 1.6s ease-in-out infinite;
+}
+
+@keyframes chScanSweep {
+
+  0%,
+  100% {
+    top: 8%;
+  }
+
+  50% {
+    top: 88%;
+  }
+}
+
+/* Split-Screen Field Mapping Review */
+.ch-review-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .ch-review-grid {
+    grid-template-columns: 280px 1fr;
+    align-items: start;
+  }
+}
+
+.ch-card-preview-pane {
+  position: sticky;
+  top: 12px;
+  background: var(--hs-canvas-bg);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-card);
+  padding: 10px;
+}
+
+.ch-confidence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: var(--hs-radius-pill);
+}
+
+.ch-confidence-pill--high {
+  background: rgba(0, 189, 165, 0.14);
+  color: #007A6B;
+}
+
+.ch-confidence-pill--warn {
+  background: rgba(245, 194, 107, 0.28);
+  color: #7A5200;
+}
+
+/* Unmapped OCR Token Chips */
+.ch-ocr-chip {
+  background: var(--hs-surface-subtle);
+  border: 1px solid var(--hs-border-default);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-text-primary);
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.ch-ocr-chip:hover,
+.ch-ocr-chip.is-active {
+  background: var(--hs-accent-teal-bg);
+  border-color: var(--hs-accent-teal);
+  color: #006D7E;
+}

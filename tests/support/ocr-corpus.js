@@ -249,24 +249,25 @@ async function startOcrSession(page, url, initTimeoutMs = 180000) {
 
         window.__ocrInit = () => window.__ocrCall({ type: 'INIT', payload: {} });
 
-        // Same conditioning path as index.html: decode, downscale to 1280 px,
-        // read pixels, hand the ImageData to the worker.
-        window.__ocrCardUrl = async (imageUrl, maxSide = 1280) => {
+        // Match cardScannerComponent: pass source-resolution pixels to the worker,
+        // which scales only detector input and keeps recognition crops sharp.
+        window.__ocrCardUrl = async (imageUrl) => {
             const response = await fetch(imageUrl);
             if (!response.ok) throw new Error(`Image fetch failed: ${response.status} ${imageUrl}`);
             const bitmap = await createImageBitmap(await response.blob());
-            const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-            const width = Math.max(1, Math.round(bitmap.width * scale));
-            const height = Math.max(1, Math.round(bitmap.height * scale));
 
             const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(bitmap, 0, 0, width, height);
-            if (typeof bitmap.close === 'function') bitmap.close();
-
-            const imageData = ctx.getImageData(0, 0, width, height);
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            let imageData;
+            try {
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('Could not prepare card pixels for OCR');
+                ctx.drawImage(bitmap, 0, 0);
+                imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            } finally {
+                if (typeof bitmap.close === 'function') bitmap.close();
+            }
             return window.__ocrCall({ type: 'RUN_OCR', payload: { imageData } });
         };
     });

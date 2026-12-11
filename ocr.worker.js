@@ -155,6 +155,139 @@ function calculateTargetDimensions(width, height, maxSideLen = 960) {
     return { targetWidth, targetHeight, ratio };
 }
 
+
+
+function cardScannerComponent() {
+  return {
+    stage: 'capture', // 'capture' | 'scanning' | 'review'
+    worker: null,
+    workerReady: false,
+    previewDataUrl: '',
+    activeTargetField: 'company',
+    unmappedLines: [],
+    mappedLead: {
+      name: '',
+      jobTitle: '',
+      company: '',
+      phone: '',
+      email: '',
+      website: '',
+      notes: ''
+    },
+    confidence: {
+      name: 'high',
+      phone: 'high',
+      email: 'high',
+      company: 'warn'
+    },
+
+    initScanner() {
+      this.worker = new Worker('./ocr.worker.js');
+      this.worker.onmessage = (e) => {
+        const { type, lines, error } = e.data || {};
+        if (type === 'READY') {
+          this.workerReady = true;
+        } else if (type === 'OCR_RESULT') {
+          this.mapOcrLinesToLead(lines || []);
+          this.stage = 'review';
+        } else if (type === 'OCR_ERROR') {
+          console.error('PaddleOCR error:', error);
+          this.stage = 'review';
+        }
+      };
+    },
+
+    async handleCardFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      this.previewDataUrl = URL.createObjectURL(file);
+      this.stage = 'scanning';
+
+      const bitmap = await createImageBitmap(file);
+      this.worker.postMessage({ type: 'RECOGNIZE', image: bitmap }, [bitmap]);
+    },
+
+    mapOcrLinesToLead(rawLines) {
+      const lines = rawLines
+        .map((item) => (typeof item === 'string' ? item : item.text || '').trim())
+        .filter(Boolean);
+
+      const used = new Set();
+      const lead = { name: '', jobTitle: '', company: '', phone: '', email: '', website: '', notes: '' };
+
+      lines.forEach((line, idx) => {
+        // Email
+        const emailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+        if (emailMatch && !lead.email) {
+          lead.email = emailMatch[0].toLowerCase();
+          used.add(idx);
+          return;
+        }
+
+        // Phone (supports +91, spaces, hyphens, 10-digit Indian mobile numbers)
+        const phoneMatch = line.match(/(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|\+?\d[\d\s()-]{8,}\d/);
+        if (phoneMatch && !lead.phone) {
+          lead.phone = phoneMatch[0].replace(/\s+/g, ' ').trim();
+          used.add(idx);
+          return;
+        }
+
+        // Website
+        const webMatch = line.match(/(?:https?:\/\/|www\.)[^\s]+/i);
+        if (webMatch && !lead.website) {
+          lead.website = webMatch[0].toLowerCase();
+          used.add(idx);
+          return;
+        }
+
+        // Company heuristic (Pvt Ltd, LLP, Solutions, Enterprises, Technologies, etc.)
+        if (!lead.company && /\b(pvt|ltd|llp|inc|corp|solutions|technologies|enterprises|studio|systems)\b/i.test(line)) {
+          lead.company = line;
+          used.add(idx);
+          return;
+        }
+
+        // Job title heuristic
+        if (!lead.jobTitle && /\b(founder|director|manager|head|lead|ceo|cto|vp|consultant|engineer|architect|owner)\b/i.test(line)) {
+          lead.jobTitle = line;
+          used.add(idx);
+          return;
+        }
+      });
+
+      // First remaining short alphabetic line defaults to Contact Name
+      lines.forEach((line, idx) => {
+        if (!used.has(idx) && !lead.name && /^[A-Za-z.\s]{3,40}$/.test(line)) {
+          lead.name = line;
+          used.add(idx);
+        }
+      });
+
+      this.mappedLead = lead;
+      this.confidence.name = lead.name ? 'high' : 'warn';
+      this.confidence.phone = lead.phone.replace(/\D/g, '').length >= 10 ? 'high' : 'warn';
+      this.confidence.email = lead.email.includes('@') ? 'high' : 'warn';
+      this.confidence.company = lead.company ? 'high' : 'warn';
+      this.unmappedLines = lines.filter((_, idx) => !used.has(idx));
+    },
+
+    assignChipToFocusedField(text, chipIndex) {
+      const target = this.activeTargetField || 'notes';
+      this.mappedLead[target] = this.mappedLead[target]
+        ? `${this.mappedLead[target]} ${text}`.trim()
+        : text;
+      this.unmappedLines.splice(chipIndex, 1);
+    },
+
+    resetScanner() {
+      this.stage = 'capture';
+      this.unmappedLines = [];
+    }
+  };
+}
+
+
 function preprocessImage(imageData, targetWidth, targetHeight) {
     const { data, width: srcWidth, height: srcHeight } = imageData;
 
@@ -596,9 +729,9 @@ const GENERIC_EMAIL_DOMAINS = new Set([
     'msn.com'
 ]);
 
-const COMPANY_SUFFIX_REGEX = /\b(?:pvt\.?\s*ltd\.?|private\s+limited|ltd\.?|limited|llc|l\.l\.c\.|inc\.?|incorporated|corp\.?|corporation|co\.?|company|llp|solutions|technologies|technology|tech|enterprises|enterprise|systems|services|consulting|studio|studios|agency|group|ventures|industries|international|global|labs|software|digital|logistics|traders|associates|builders|infra|infotech)\b/i;
+const COMPANY_SUFFIX_REGEX = /\b(?:pvt\.?\s*ltd\.?|private\s+limited|ltd\.?|limited|llc|l\.l\.c\.|inc\.?|incorporated|corp\.?|corporation|co\.?|company|llp|solutions|technologies|technology|tech|enterprises|enterprise|systems|services|consulting|studio|studios|agency|group|ventures|industries|international|global|labs|software|digital|logistics|traders|associates|builders|infra|infotech|travel|trips|tours|planner)\b/i;
 
-const TITLE_OR_NOISE_REGEX = /\b(?:manager|director|engineer|developer|founder|co-founder|ceo|cto|cfo|coo|vp|president|head|lead|executive|officer|consultant|specialist|analyst|coordinator|admin|sales|marketing|support|hr|human\s+resources|address|street|road|rd|ave|avenue|floor|flr|suite|ste|bldg|building|block|sector|phase|opp|near|nagar|marg|city|state|pin|pincode|zip|tel|mob|mobile|ph|phone|fax|email|mail|web|website)\b/i;
+const TITLE_OR_NOISE_REGEX = /\b(?:manager|director|engineer|developer|founder|co-founder|ceo|cto|cfo|coo|vp|president|head|lead|executive|officer|consultant|specialist|analyst|coordinator|admin|sales|marketing|support|hr|human\s+resources|explore|discover|experience|welcome|world|power|people|address|street|road|rd|ave|avenue|floor|flr|suite|ste|bldg|building|block|sector|phase|opp|near|nagar|marg|city|state|pin|pincode|zip|tel|mob|mobile|ph|phone|fax|email|mail|web|website)\b/i;
 
 function extractEmail(text) {
     if (typeof text !== 'string' || !text.trim()) {

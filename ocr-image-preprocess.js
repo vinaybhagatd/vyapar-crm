@@ -191,6 +191,7 @@
         }
 
         if (Math.abs(bestAngle) < MIN_SKEW_DEGREES) return 0;
+        if (Math.abs(bestAngle) >= MAX_SKEW_DEGREES) return 0;
         if (bestScore < zeroScore * MIN_SCORE_GAIN) return 0;
 
         return Math.round(bestAngle * 4) / 4;

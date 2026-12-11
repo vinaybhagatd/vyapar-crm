@@ -105,6 +105,53 @@ test.describe('Phase 13.1 - OCR corpus and accuracy gate', () => {
         expect(partial.passed).toBe(false);
     });
 
+    test('upright labelled photographs do not receive a saturated skew correction', async ({ page }) => {
+        const { server, url } = await startStaticServer();
+
+        try {
+            await page.goto(`${url}/manifest.json`, { waitUntil: 'load' });
+            await page.addScriptTag({ url: `${url}/ocr-image-preprocess.js` });
+
+            const angles = await page.evaluate(async () => {
+                const files = [
+                    'Visiting-Card-2.jpg',
+                    'Visiting-Card-India-Travel-Planner.jpg'
+                ];
+
+                const results = [];
+                for (const file of files) {
+                    const response = await fetch(`tests/${encodeURIComponent(file)}`);
+                    if (!response.ok) throw new Error(`Could not load ${file}: ${response.status}`);
+                    const bitmap = await createImageBitmap(await response.blob());
+                    const canvas = document.createElement('canvas');
+                    canvas.width = bitmap.width;
+                    canvas.height = bitmap.height;
+                    const context = canvas.getContext('2d');
+                    if (!context) throw new Error('Could not prepare card pixels');
+                    context.drawImage(bitmap, 0, 0);
+                    bitmap.close();
+
+                    results.push({
+                        file,
+                        angle: window.ClientHubImagePreprocess.estimateSkewAngle(
+                            context.getImageData(0, 0, canvas.width, canvas.height)
+                        )
+                    });
+                }
+                return results;
+            });
+
+            for (const result of angles) {
+                expect(
+                    result.angle,
+                    `${result.file} should not receive a false skew correction`
+                ).toBe(0);
+            }
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
     test('the real worker recognises the corpus at or above the recorded floor', async ({ page }) => {
         test.setTimeout(600000);
 
@@ -128,7 +175,15 @@ test.describe('Phase 13.1 - OCR corpus and accuracy gate', () => {
             }
 
             const summary = summarise(results);
+            const requiredFieldStats = results.reduce((stats, entry) => ({
+                passed: stats.passed + entry.evaluation.required.length - entry.evaluation.failed.length,
+                total: stats.total + entry.evaluation.required.length
+            }), { passed: 0, total: 0 });
+            const requiredFieldAccuracy = requiredFieldStats.total > 0
+                ? requiredFieldStats.passed / requiredFieldStats.total
+                : 0;
             console.log(`[corpus] ${summary.passed}/${summary.cards} cards (${(summary.cardPassRate * 100).toFixed(1)} %), init ${session.initMs} ms`);
+            console.log(`[corpus] required-field accuracy ${requiredFieldStats.passed}/${requiredFieldStats.total} (${(requiredFieldAccuracy * 100).toFixed(1)} %)`);
             for (const [field, stats] of Object.entries(summary.perField)) {
                 if (stats.scored > 0) {
                     console.log(`[corpus]   ${field}: ${stats.hit}/${stats.scored}`);
@@ -140,6 +195,8 @@ test.describe('Phase 13.1 - OCR corpus and accuracy gate', () => {
                     measuredOn: new Date().toISOString(),
                     initMs: session.initMs,
                     summary,
+                    requiredFieldStats,
+                    requiredFieldAccuracy,
                     cards: results.map((entry) => ({
                         id: entry.card.id,
                         orientation: entry.card.orientation,

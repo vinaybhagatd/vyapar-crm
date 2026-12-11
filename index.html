@@ -9,11 +9,11 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="Icon-ClientHub-v1.1.png" />
     <link rel="stylesheet" href="vendor/tailwind.css" />
-    <link rel="stylesheet" href="src/styles/tokens.css" />
+    <link rel="stylesheet" href="./hubspot-tokens.css" />
 </head>
 
 <body class="ch-page min-h-screen antialiased">
-<main class="mx-auto px-4 space-y-5">
+    <main class="mx-auto px-4 space-y-5">
         <header class="ch-header flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <img src="Icon-ClientHub-v1.1.png" alt="ClientHub" class="w-9 h-9 rounded-lg object-cover" />
@@ -27,9 +27,8 @@
             </span>
         </header>
 
-        <section id="clienthub-lead-panel" x-data="leadBindingApp()" x-init="initApp()"
-            @paste="handlePasteImage($event)"
-            @keydown.escape.window="stopLiveCamera()"
+        <section id="clienthub-lead-panel" x-data="leadBindingApp()" @save-scanned-lead.window="handleScannedLead($event.detail, false)" @save-and-queue-whatsapp.window="handleScannedLead($event.detail, true)" x-init="initApp()"
+            @paste="handlePasteImage($event)" @keydown.escape.window="stopLiveCamera()"
             class="ch-card max-w-3xl mx-auto w-full space-y-5">
             <!-- Status & Confidence Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 ch-hairline-b">
@@ -72,10 +71,12 @@
                 class="ch-panel ch-panel--warning flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                     <p id="backup-reminder-text" class="font-semibold">
-                        Offline Backup Reminder: You have <span x-text="savedLeads.length"></span> saved lead(s) in browser storage.
+                        Offline Backup Reminder: You have <span x-text="savedLeads.length"></span> saved lead(s) in
+                        browser storage.
                     </p>
                     <p class="ch-help ch-help--warning">
-                        <span x-text="lastBackupAt ? ('Last backup: ' + new Date(lastBackupAt).toLocaleString()) : 'No local JSON/CSV backup recorded yet.'"></span>
+                        <span
+                            x-text="lastBackupAt ? ('Last backup: ' + new Date(lastBackupAt).toLocaleString()) : 'No local JSON/CSV backup recorded yet.'"></span>
                         Export a copy so your data stays safe if browser site data is cleared.
                     </p>
                 </div>
@@ -97,199 +98,310 @@
 
 
 
-                <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="ch-help ch-help--danger"></p>
-                <p id="save-notice" x-show="saveNotice" x-text="saveNotice"
-                    class="ch-help ch-help--success"></p>
-                <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback"
-                    class="ch-panel ch-panel--info"></p>
+            <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="ch-help ch-help--danger"></p>
+            <p id="save-notice" x-show="saveNotice" x-text="saveNotice" class="ch-help ch-help--success"></p>
+            <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback" class="ch-panel ch-panel--info">
+            </p>
+
+            <section x-data="cardScannerComponent()" x-init="initScanner()" class="ch-scanner-stage p-4">
+                <!-- Header Bar -->
+                <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b"
+                    style="border-color: var(--hs-border-default);">
+                    <div>
+                        <h2 class="ch-crm-card__title">Business Card Scanner</h2>
+                        <p class="ch-crm-card__meta">100% offline PaddleOCR extraction into ClientHub CRM</p>
+                    </div>
+                    <span class="ch-badge" :class="workerReady ? 'ch-badge--ready' : ''"
+                        x-text="workerReady ? 'OCR Engine Ready' : 'Loading OCR...'"></span>
+                </div>
+
+                <!-- Stage 1 & 2: Viewfinder + Scanning Overlay -->
+                <div x-show="stage !== 'review'">
+                    <div class="ch-scanner-viewport rounded-md">
+                        <template x-if="previewDataUrl">
+                            <img :src="previewDataUrl" alt="Captured business card"
+                                class="max-h-full max-w-full object-contain" />
+                        </template>
+                        <div class="ch-scanner-guide"></div>
+                        <div x-show="stage === 'scanning'" class="ch-scan-beam"></div>
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <label class="ch-btn-primary cursor-pointer inline-flex items-center gap-2">
+                            <span>Scan or Upload Card</span>
+                            <input type="file" accept="image/*" capture="environment" class="hidden"
+                                @change="handleCardFile($event)" />
+                        </label>
+                        <span class="ch-crm-card__meta" x-show="stage === 'scanning'">Extracting contact fields
+                            locally...</span>
+                    </div>
+                </div>
+
+                <!-- Stage 3: Split-Screen Review & Field Mapping -->
+                <div x-show="stage === 'review'" class="ch-review-grid">
+                    <!-- Pinned Card Thumbnail -->
+                    <div class="ch-card-preview-pane">
+                        <img :src="previewDataUrl" alt="Scanned business card reference" class="w-full rounded border"
+                            style="border-color: var(--hs-border-default);" />
+                        <button type="button" class="mt-2 w-full text-xs font-semibold py-1.5 rounded border"
+                            style="border-color: var(--hs-border-default); color: var(--hs-text-secondary);"
+                            @click="resetScanner()">
+                            Rescan Card
+                        </button>
+                    </div>
+
+                    <!-- Mapped Fields Form -->
+                    <div class="space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="text-xs font-semibold" style="color: var(--hs-text-secondary);">Full
+                                        Name</label>
+                                    <span class="ch-confidence-pill"
+                                        :class="confidence.name === 'high' ? 'ch-confidence-pill--high' : 'ch-confidence-pill--warn'"
+                                        x-text="confidence.name === 'high' ? 'Matched' : 'Verify'"></span>
+                                </div>
+                                <input type="text" class="ch-input w-full" x-model="mappedLead.name"
+                                    @focus="activeTargetField = 'name'" />
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="text-xs font-semibold" style="color: var(--hs-text-secondary);">Phone
+                                        / WhatsApp</label>
+                                    <span class="ch-confidence-pill"
+                                        :class="confidence.phone === 'high' ? 'ch-confidence-pill--high' : 'ch-confidence-pill--warn'"
+                                        x-text="confidence.phone === 'high' ? '10+ digits' : 'Check digits'"></span>
+                                </div>
+                                <input type="tel" class="ch-input w-full" x-model="mappedLead.phone"
+                                    @focus="activeTargetField = 'phone'" />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold mb-1"
+                                    style="color: var(--hs-text-secondary);">Company</label>
+                                <input type="text" class="ch-input w-full" x-model="mappedLead.company"
+                                    @focus="activeTargetField = 'company'" />
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold mb-1"
+                                    style="color: var(--hs-text-secondary);">Job Title</label>
+                                <input type="text" class="ch-input w-full" x-model="mappedLead.jobTitle"
+                                    @focus="activeTargetField = 'jobTitle'" />
+                            </div>
+
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold mb-1"
+                                    style="color: var(--hs-text-secondary);">Email</label>
+                                <input type="email" class="ch-input w-full" x-model="mappedLead.email"
+                                    @focus="activeTargetField = 'email'" />
+                            </div>
+                        </div>
+
+                        <!-- Unmapped OCR Lines Tray -->
+                        <div x-show="unmappedLines.length > 0" class="p-2.5 rounded"
+                            style="background: var(--hs-canvas-bg); border: 1px solid var(--hs-border-default);">
+                            <p class="text-xs font-semibold mb-1.5" style="color: var(--hs-text-secondary);">
+                                Tap an unmapped OCR line to insert into <span class="underline"
+                                    x-text="activeTargetField"></span>:
+                            </p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="(line, idx) in unmappedLines" :key="idx">
+                                    <button type="button" class="ch-ocr-chip"
+                                        @click="assignChipToFocusedField(line, idx)" x-text="line"></button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Save & Handoff Actions -->
+                        <div class="pt-2 flex flex-wrap items-center gap-2">
+                            <button type="button" class="ch-btn-primary"
+                                @click="$dispatch('save-scanned-lead', { ...mappedLead, rawText: ocrText })">
+                                Save Lead to CRM
+                            </button>
+                            <button type="button" class="ch-btn-whatsapp"
+                                @click="$dispatch('save-and-queue-whatsapp', { ...mappedLead, rawText: ocrText })">
+                                Save &amp; Queue WhatsApp
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             <!-- Workspace tabs: Capture / Leads / WhatsApp (collapsed to one panel on phones) -->
-            <div id="workspace-tablist" role="tablist" aria-label="Workspace sections"
-                class="ch-tabs overflow-x-auto">
-                <button id="tab-capture" type="button" role="tab" data-tab="capture"
-                    aria-controls="tab-panel-capture" :aria-selected="activeTab === 'capture'"
-                    @click="setActiveTab('capture')"
+            <div id="workspace-tablist" role="tablist" aria-label="Workspace sections" class="ch-tabs overflow-x-auto">
+                <button id="tab-capture" type="button" role="tab" data-tab="capture" aria-controls="tab-panel-capture"
+                    :aria-selected="activeTab === 'capture'" @click="setActiveTab('capture')"
                     @keydown.arrow-right.prevent="setActiveTab('crm')"
-                    @keydown.arrow-left.prevent="setActiveTab('whatsapp')"
-                    class="ch-tab">
+                    @keydown.arrow-left.prevent="setActiveTab('whatsapp')" class="ch-tab">
                     Capture
                 </button>
-                <button id="tab-crm" type="button" role="tab" data-tab="crm"
-                    aria-controls="tab-panel-crm" :aria-selected="activeTab === 'crm'"
-                    @click="setActiveTab('crm')"
+                <button id="tab-crm" type="button" role="tab" data-tab="crm" aria-controls="tab-panel-crm"
+                    :aria-selected="activeTab === 'crm'" @click="setActiveTab('crm')"
                     @keydown.arrow-right.prevent="setActiveTab('whatsapp')"
-                    @keydown.arrow-left.prevent="setActiveTab('capture')"
-                    class="ch-tab">
+                    @keydown.arrow-left.prevent="setActiveTab('capture')" class="ch-tab">
                     Leads / CRM
                 </button>
                 <button id="tab-whatsapp" type="button" role="tab" data-tab="whatsapp"
                     aria-controls="tab-panel-whatsapp" :aria-selected="activeTab === 'whatsapp'"
-                    @click="setActiveTab('whatsapp')"
-                    @keydown.arrow-right.prevent="setActiveTab('capture')"
-                    @keydown.arrow-left.prevent="setActiveTab('crm')"
-                    class="ch-tab">
+                    @click="setActiveTab('whatsapp')" @keydown.arrow-right.prevent="setActiveTab('capture')"
+                    @keydown.arrow-left.prevent="setActiveTab('crm')" class="ch-tab">
                     WhatsApp Outreach
                 </button>
             </div>
-<!-- clienthub-crm-summary-pills -->
-<div class="flex flex-wrap items-center gap-1.5">
-    <span class="ch-pill ch-pill--muted">Leads: <strong x-text="savedLeads.length">0</strong></span>
-    <span class="ch-pill ch-pill--success">Filtered: <strong x-text="filteredSavedLeads.length">0</strong></span>
-    <span class="ch-pill ch-pill--info">Queued: <strong x-text="outreachQueueState && outreachQueueState.items ? outreachQueueState.items.length : 0">0</strong></span>
-</div>
+            <!-- clienthub-crm-summary-pills -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="ch-pill ch-pill--muted">Leads: <strong x-text="savedLeads.length">0</strong></span>
+                <span class="ch-pill ch-pill--success">Filtered: <strong
+                        x-text="filteredSavedLeads.length">0</strong></span>
+                <span class="ch-pill ch-pill--info">Queued: <strong
+                        x-text="outreachQueueState && outreachQueueState.items ? outreachQueueState.items.length : 0">0</strong></span>
+            </div>
 
             <!-- Tab panel: Capture (OCR upload + extracted lead fields) -->
-            <div id="tab-panel-capture" role="tabpanel" aria-labelledby="tab-capture"
-                x-show="isTabVisible('capture')" class="ch-panel space-y-5">
-            <!-- Image Capture Controls -->
-            <div id="ocr-capture-controls" class="flex flex-wrap items-center gap-2">
-                <button id="ocr-pick-image-btn" type="button" @click="triggerFilePicker()"
-                    class="ch-btn ch-btn--primary touch-manipulation">
-                    Camera / Choose Image
-                </button>
-                <input id="ocr-image-input" type="file" accept="image/*" class="sr-only"
-                    @change="handleImageFile($event)" />
-                <button id="ocr-live-camera-btn" type="button" x-show="cameraSupported" x-cloak
-                    class="ch-btn ch-btn--secondary touch-manipulation"
-                    :aria-expanded="cameraActive ? 'true' : 'false'"
-                    @click="toggleLiveCamera()">
-                    <span x-text="cameraActive ? 'Stop camera' : 'Scan with camera'">Scan with camera</span>
-                </button>
-                <span class="ch-help">or paste a screenshot (Ctrl+V)</span>
-            </div>
-
-            <!-- Live scanner (only mounted while the camera is on) -->
-            <div id="ocr-scanner" class="ch-scanner" x-show="cameraActive" x-cloak
-                role="group" aria-label="Live card scanner">
-                <video id="ocr-camera" x-ref="cameraVideo" class="ch-scanner__video"
-                    autoplay playsinline muted aria-label="Live camera preview"></video>
-                <div class="ch-scanner__actions">
-                    <button id="ocr-capture-frame-btn" type="button" class="ch-btn ch-btn--primary"
-                        @click="captureCameraFrame()">Capture card</button>
-                    <button id="ocr-cancel-camera-btn" type="button" class="ch-btn ch-btn--secondary"
-                        @click="stopLiveCamera()">Cancel</button>
-                </div>
-                <p class="ch-help">Fill the frame with the card, then capture. The photo is processed on this device.</p>
-            </div>
-
-            <!-- Extracted & CRM Lead Fields -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="lead-name" class="ch-label">Full Name</label>
-                    <input id="lead-name" type="text" x-model="lead.name" @input="markDirty('name')"
-                        placeholder="e.g. Meera Nair"
-                        class="ch-field" />
-                    <small x-show="lead.name && !validation.fields.name" class="ch-help ch-help--warning">
-                        Verify contact name format
-                    </small>
-                </div>
-
-                <div>
-                    <label for="lead-email" class="ch-label">Email Address</label>
-                    <input id="lead-email" type="email" x-model="lead.email" @input="markDirty('email')"
-                        placeholder="e.g. meera@company.in"
-                        class="ch-field" />
-                    <small x-show="lead.email && !validation.fields.email" class="ch-help ch-help--warning">
-                        Verify email address format
-                    </small>
-                </div>
-
-                <div>
-                    <label for="lead-phone" class="ch-label">Phone Number</label>
-                    <input id="lead-phone" type="text" x-model="lead.phone" @input="markDirty('phone')"
-                        placeholder="e.g. +91 98204 77889"
-                        class="ch-field" />
-                    <small x-show="lead.phone && !validation.fields.phone" class="ch-help ch-help--warning">
-                        Verify phone digits
-                    </small>
-                </div>
-
-                <div>
-                    <label for="lead-company" class="ch-label">Business /
-                        Company</label>
-                    <input id="lead-company" type="text" x-model="lead.company" @input="markDirty('company')"
-                        placeholder="e.g. Nair Logistics"
-                        class="ch-field" />
-                    <small x-show="lead.company && !validation.fields.company"
-                        class="ch-help ch-help--warning">
-                        Verify company name
-                    </small>
-                </div>
-
-                <div>
-                    <label for="lead-city" class="ch-label">City</label>
-                    <input id="lead-city" type="text" x-model="crmFields.City" placeholder="e.g. Thane"
-                        class="ch-field" />
-                </div>
-
-                <div>
-                    <label for="lead-niche" class="ch-label">Niche</label>
-                    <input id="lead-niche" type="text" x-model="crmFields.Niche" placeholder="e.g. Logistics"
-                        class="ch-field" />
-                </div>
-
-                <div>
-                    <label for="lead-status" class="ch-label">Status</label>
-                    <select id="lead-status" x-model="crmFields.Status"
-                        class="ch-field">
-                        <option value="NEW">NEW</option>
-                        <option value="CONTACTED">CONTACTED</option>
-                        <option value="FOLLOW_UP">FOLLOW_UP</option>
-                        <option value="QUALIFIED">QUALIFIED</option>
-                        <option value="WON">WON</option>
-                        <option value="LOST">LOST</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="lead-followup-date" class="ch-label">Follow-Up
-                        Date</label>
-                    <input id="lead-followup-date" type="date" x-model="crmFields.FollowUpDate"
-                        class="ch-field" />
-                </div>
-
-                <div class="sm:col-span-2">
-                    <label for="lead-notes" class="ch-label">Notes</label>
-                    <textarea id="lead-notes" rows="2" x-model="crmFields.Notes"
-                        placeholder="Follow-up context or meeting notes..."
-                        class="ch-field"></textarea>
-                </div>
-            </div>
-
-            <!-- Form Actions -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-                <div class="flex items-center gap-2">
-                    <button id="voice-capture-btn" type="button" @click="toggleVoiceCapture()"
-    class="ch-btn ch-btn--accent"
-    x-text="voiceListening ? 'Stop Voice' : 'Voice Capture'">
-    Voice Capture
-</button>
-<span id="voice-capture-status" class="ch-help ch-help--info" x-show="voiceStatusText" x-text="voiceStatusText"></span>
-<button id="save-lead-btn" type="button" @click="saveCurrentLead()"
-                        class="ch-btn ch-btn--primary">
-                        Save Lead
+            <div id="tab-panel-capture" role="tabpanel" aria-labelledby="tab-capture" x-show="isTabVisible('capture')"
+                class="ch-panel space-y-5">
+                <!-- Image Capture Controls -->
+                <div id="ocr-capture-controls" class="flex flex-wrap items-center gap-2">
+                    <button id="ocr-pick-image-btn" type="button" @click="triggerFilePicker()"
+                        class="ch-btn ch-btn--primary touch-manipulation">
+                        Camera / Choose Image
                     </button>
-                    <button id="reset-lead-btn" type="button"
-                        class="ch-btn ch-btn--secondary" onclick="window.clienthubResetLead(event)">Reset Lead</button>
+                    <input id="ocr-image-input" type="file" accept="image/*" class="sr-only"
+                        @change="handleImageFile($event)" />
+                    <button id="ocr-live-camera-btn" type="button" x-show="cameraSupported" x-cloak
+                        class="ch-btn ch-btn--secondary touch-manipulation"
+                        :aria-expanded="cameraActive ? 'true' : 'false'" @click="toggleLiveCamera()">
+                        <span x-text="cameraActive ? 'Stop camera' : 'Scan with camera'">Scan with camera</span>
+                    </button>
+                    <span class="ch-help">or paste a screenshot (Ctrl+V)</span>
                 </div>
-                <span class="ch-help" x-text="boxes.length + ' text regions detected'"></span>
-            </div>
 
-            <!-- Raw OCR Text Preview -->
-            <div>
-                <label class="ch-label">
-                    Recognized OCR Text
-                </label>
-                <pre id="ocr-text"
-                    class="ch-code whitespace-pre-wrap overflow-auto"
-                    x-text="ocrText || 'No OCR text recognized yet.'"></pre>
-            </div>
+                <!-- Live scanner (only mounted while the camera is on) -->
+                <div id="ocr-scanner" class="ch-scanner" x-show="cameraActive" x-cloak role="group"
+                    aria-label="Live card scanner">
+                    <video id="ocr-camera" x-ref="cameraVideo" class="ch-scanner__video" autoplay playsinline muted
+                        aria-label="Live camera preview"></video>
+                    <div class="ch-scanner__actions">
+                        <button id="ocr-capture-frame-btn" type="button" class="ch-btn ch-btn--primary"
+                            @click="captureCameraFrame()">Capture card</button>
+                        <button id="ocr-cancel-camera-btn" type="button" class="ch-btn ch-btn--secondary"
+                            @click="stopLiveCamera()">Cancel</button>
+                    </div>
+                    <p class="ch-help">Fill the frame with the card, then capture. The photo is processed on this
+                        device.</p>
+                </div>
+
+                <!-- Extracted & CRM Lead Fields -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="lead-name" class="ch-label">Full Name</label>
+                        <input id="lead-name" type="text" x-model="lead.name" @input="markDirty('name')"
+                            placeholder="e.g. Meera Nair" class="ch-field" />
+                        <small x-show="lead.name && !validation.fields.name" class="ch-help ch-help--warning">
+                            Verify contact name format
+                        </small>
+                    </div>
+
+                    <div>
+                        <label for="lead-email" class="ch-label">Email Address</label>
+                        <input id="lead-email" type="email" x-model="lead.email" @input="markDirty('email')"
+                            placeholder="e.g. meera@company.in" class="ch-field" />
+                        <small x-show="lead.email && !validation.fields.email" class="ch-help ch-help--warning">
+                            Verify email address format
+                        </small>
+                    </div>
+
+                    <div>
+                        <label for="lead-phone" class="ch-label">Phone Number</label>
+                        <input id="lead-phone" type="text" x-model="lead.phone" @input="markDirty('phone')"
+                            placeholder="e.g. +91 98204 77889" class="ch-field" />
+                        <small x-show="lead.phone && !validation.fields.phone" class="ch-help ch-help--warning">
+                            Verify phone digits
+                        </small>
+                    </div>
+
+                    <div>
+                        <label for="lead-company" class="ch-label">Business /
+                            Company</label>
+                        <input id="lead-company" type="text" x-model="lead.company" @input="markDirty('company')"
+                            placeholder="e.g. Nair Logistics" class="ch-field" />
+                        <small x-show="lead.company && !validation.fields.company" class="ch-help ch-help--warning">
+                            Verify company name
+                        </small>
+                    </div>
+
+                    <div>
+                        <label for="lead-city" class="ch-label">City</label>
+                        <input id="lead-city" type="text" x-model="crmFields.City" placeholder="e.g. Thane"
+                            class="ch-field" />
+                    </div>
+
+                    <div>
+                        <label for="lead-niche" class="ch-label">Niche</label>
+                        <input id="lead-niche" type="text" x-model="crmFields.Niche" placeholder="e.g. Logistics"
+                            class="ch-field" />
+                    </div>
+
+                    <div>
+                        <label for="lead-status" class="ch-label">Status</label>
+                        <select id="lead-status" x-model="crmFields.Status" class="ch-field">
+                            <option value="NEW">NEW</option>
+                            <option value="CONTACTED">CONTACTED</option>
+                            <option value="FOLLOW_UP">FOLLOW_UP</option>
+                            <option value="QUALIFIED">QUALIFIED</option>
+                            <option value="WON">WON</option>
+                            <option value="LOST">LOST</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="lead-followup-date" class="ch-label">Follow-Up
+                            Date</label>
+                        <input id="lead-followup-date" type="date" x-model="crmFields.FollowUpDate" class="ch-field" />
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="lead-notes" class="ch-label">Notes</label>
+                        <textarea id="lead-notes" rows="2" x-model="crmFields.Notes"
+                            placeholder="Follow-up context or meeting notes..." class="ch-field"></textarea>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <div class="flex items-center gap-2">
+                        <button id="voice-capture-btn" type="button" @click="toggleVoiceCapture()"
+                            class="ch-btn ch-btn--accent" x-text="voiceListening ? 'Stop Voice' : 'Voice Capture'">
+                            Voice Capture
+                        </button>
+                        <span id="voice-capture-status" class="ch-help ch-help--info" x-show="voiceStatusText"
+                            x-text="voiceStatusText"></span>
+                        <button id="save-lead-btn" type="button" @click="saveCurrentLead()"
+                            class="ch-btn ch-btn--primary">
+                            Save Lead
+                        </button>
+                        <button id="reset-lead-btn" type="button" class="ch-btn ch-btn--secondary"
+                            onclick="window.clienthubResetLead(event)">Reset Lead</button>
+                    </div>
+                    <span class="ch-help" x-text="boxes.length + ' text regions detected'"></span>
+                </div>
+
+                <!-- Raw OCR Text Preview -->
+                <div>
+                    <label class="ch-label">
+                        Recognized OCR Text
+                    </label>
+                    <pre id="ocr-text" class="ch-code whitespace-pre-wrap overflow-auto"
+                        x-text="ocrText || 'No OCR text recognized yet.'"></pre>
+                </div>
 
             </div>
 
             <!-- Tab panel: Leads / CRM (saved leads, import, pipeline, lead list) -->
-            <div id="tab-panel-crm" role="tabpanel" aria-labelledby="tab-crm"
-                x-show="isTabVisible('crm')" class="border rounded-xl p-4">
+            <div id="tab-panel-crm" role="tabpanel" aria-labelledby="tab-crm" x-show="isTabVisible('crm')"
+                class="border rounded-xl p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-slate-800">
                         Saved CRM Leads (<span id="saved-leads-filtered-count"
@@ -447,7 +559,7 @@
                 </div>
             </div>
             <div id="tab-panel-whatsapp" role="tabpanel" aria-labelledby="tab-whatsapp"
-                 x-show="isTabVisible('whatsapp')" class="border rounded-xl p-4 space-y-3">
+                x-show="isTabVisible('whatsapp')" class="border rounded-xl p-4 space-y-3">
                 <!-- WhatsApp Outreach Preset & Template Controls -->
                 <div class="bg-emerald-50/50 border border-emerald-200/80 rounded-lg p-3 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -503,7 +615,8 @@
                                     x-text="outreachQueueState.eligibleCount">0</strong>
                                 <span x-show="outreachQueueState.ineligibleCount > 0"
                                     x-text="' (' + outreachQueueState.ineligibleCount + ' missing valid phone)'"></span>
-                                <span id="queue-next-lead" x-show="outreachQueueState.items && outreachQueueState.items.length > 0"
+                                <span id="queue-next-lead"
+                                    x-show="outreachQueueState.items && outreachQueueState.items.length > 0"
                                     x-text="(outreachQueueState.items && outreachQueueState.items[0]) ? (' · Next: ' + (outreachQueueState.items[0].name || outreachQueueState.items[0].business || outreachQueueState.items[0].id || '')) : ''"></span>
                             </p>
                         </div>
@@ -529,8 +642,7 @@
                         aria-label="Outreach queue progress" aria-valuemin="0" aria-valuemax="100"
                         :aria-valuenow="getOutreachProgressPercent()"
                         :aria-valuetext="queuedContactedIds.length + ' of ' + (queuedContactedIds.length + outreachQueueState.eligibleCount) + ' opened'">
-                        <div class="ch-progress__fill"
-                            :style="'width: ' + getOutreachProgressPercent() + '%'"></div>
+                        <div class="ch-progress__fill" :style="'width: ' + getOutreachProgressPercent() + '%'"></div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -560,15 +672,100 @@
                                 class="rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
                             <span>Mark NEW leads as CONTACTED when opened</span>
                         </label>
-                        <button id="reset-outreach-session-btn" x-show="queuedContactedIds.length > 0" type="button" @click="resetOutreachSession()"
-                            class="font-semibold text-slate-700 hover:underline"
+                        <button id="reset-outreach-session-btn" x-show="queuedContactedIds.length > 0" type="button"
+                            @click="resetOutreachSession()" class="font-semibold text-slate-700 hover:underline"
                             x-text="'Reset session (' + queuedContactedIds.length + ' opened)'"></button>
                     </div>
                 </div>
 
             </div>
+        </section>
+    <!-- HubSpot-Styled Offline Business Card Scanner -->
+<section id="ch-card-scanner" x-data="cardScannerComponent()" x-init="initScanner()" class="ch-scanner-stage p-4 my-4 max-w-5xl mx-auto">
+  <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b" style="border-color: var(--hs-border-default, #CBD6E2);">
+    <div>
+      <h2 class="ch-crm-card__title">Business Card Scanner</h2>
+      <p class="ch-crm-card__meta">100% offline PaddleOCR extraction into ClientHub CRM</p>
+    </div>
+    <span class="ch-badge" :class="workerReady ? 'ch-badge--ready' : ''"
+          x-text="workerReady ? 'OCR Engine Ready' : 'Loading OCR...'"></span>
+  </div>
+  <p x-show="error" role="alert" class="mb-2 text-sm text-red-700" x-text="error"></p>
+
+  <div x-show="stage !== 'review'">
+    <div class="ch-scanner-viewport rounded-md">
+      <template x-if="previewDataUrl">
+        <img :src="previewDataUrl" alt="Captured business card" class="max-h-full max-w-full object-contain" />
+      </template>
+      <div class="ch-scanner-guide"></div>
+      <div x-show="stage === 'scanning'" class="ch-scan-beam"></div>
+    </div>
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <label class="ch-btn-primary cursor-pointer inline-flex items-center gap-2">
+        <span>Scan or Upload Card</span>
+        <input type="file" accept="image/*" capture="environment" class="hidden" @change="handleCardFile($event)" />
+      </label>
+      <span class="ch-crm-card__meta" x-show="stage === 'scanning'">Extracting contact fields locally...</span>
+    </div>
+  </div>
+
+  <div x-show="stage === 'review'" class="ch-review-grid">
+    <div class="ch-card-preview-pane">
+      <img :src="previewDataUrl" alt="Scanned business card reference" class="w-full rounded border" style="border-color: var(--hs-border-default, #CBD6E2);" />
+      <button type="button" class="mt-2 w-full text-xs font-semibold py-1.5 rounded border"
+              style="border-color: var(--hs-border-default, #CBD6E2); color: var(--hs-text-secondary, #516F90);"
+              @click="resetScanner()">Rescan Card</button>
+    </div>
+
+    <div class="space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold">Full Name</label>
+            <span class="ch-confidence-pill" :class="confidence.name === 'high' ? 'ch-confidence-pill--high' : 'ch-confidence-pill--warn'"
+                  x-text="confidence.name === 'high' ? 'Matched' : 'Verify'"></span>
+          </div>
+          <input type="text" class="ch-input w-full" x-model="mappedLead.name" @focus="activeTargetField = 'name'" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold">Phone / WhatsApp</label>
+            <span class="ch-confidence-pill" :class="confidence.phone === 'high' ? 'ch-confidence-pill--high' : 'ch-confidence-pill--warn'"
+                  x-text="confidence.phone === 'high' ? '10+ digits' : 'Check digits'"></span>
+          </div>
+          <input type="tel" class="ch-input w-full" x-model="mappedLead.phone" @focus="activeTargetField = 'phone'" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Company</label>
+          <input type="text" class="ch-input w-full" x-model="mappedLead.company" @focus="activeTargetField = 'company'" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Job Title</label>
+          <input type="text" class="ch-input w-full" x-model="mappedLead.jobTitle" @focus="activeTargetField = 'jobTitle'" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold mb-1">Email</label>
+          <input type="email" class="ch-input w-full" x-model="mappedLead.email" @focus="activeTargetField = 'email'" />
+        </div>
+      </div>
+
+      <div x-show="unmappedLines.length > 0" class="p-2.5 rounded" style="background: var(--hs-canvas-bg, #F5F8FA); border: 1px solid var(--hs-border-default, #CBD6E2);">
+        <p class="text-xs font-semibold mb-1.5">Tap an unmapped OCR line to insert into <span class="underline" x-text="activeTargetField"></span>:</p>
+        <div class="flex flex-wrap gap-1.5">
+          <template x-for="(line, idx) in unmappedLines" :key="idx">
+            <button type="button" class="ch-ocr-chip" @click="assignChipToFocusedField(line, idx)" x-text="line"></button>
+          </template>
+        </div>
+      </div>
+
+      <div class="pt-2 flex flex-wrap items-center gap-2">
+        <button type="button" class="ch-btn-primary" @click="$dispatch('save-scanned-lead', { ...mappedLead, rawText: ocrText })">Save Lead to CRM</button>
+        <button type="button" class="ch-btn-whatsapp" @click="$dispatch('save-and-queue-whatsapp', { ...mappedLead, rawText: ocrText })">Save &amp; Queue WhatsApp</button>
+      </div>
+    </div>
+  </div>
 </section>
-    </main>
+</main>
 
     <script src="ocr-review-workflow.js"></script>
     <script src="crm-lead-schema.js"></script>
@@ -622,11 +819,14 @@
                 isCompactViewport: (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
                     ? window.matchMedia('(max-width: 639px)').matches
                     : false,
+                cameraSupported: typeof navigator !== 'undefined' &&
+                    Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function'),
                 cameraActive: false,
                 _cameraStream: null,
                 errorMessage: '',
                 saveNotice: '',
                 dedupFeedback: '',
+                _savingScannedLead: false,
                 initHintMessage: '',
                 ocrText: '',
                 boxes: [],
@@ -1023,6 +1223,81 @@
                         this.dirtyFields[field] = true;
                     }
                 },
+                async handleScannedLead(scanned, queueAfterSave) {
+                    if (this._savingScannedLead) return null;
+                    if (!scanned || typeof scanned !== 'object' || Array.isArray(scanned)) {
+                        this.errorMessage = 'No scanned lead data was provided.';
+                        return null;
+                    }
+
+                    this._savingScannedLead = true;
+                    this.errorMessage = '';
+                    this.saveNotice = '';
+                    this.dedupFeedback = '';
+
+                    const cleanText = (value) => typeof value === 'string' ? value.trim() : '';
+                    const incomingValidation = scanned.validation && typeof scanned.validation === 'object'
+                        ? scanned.validation
+                        : {};
+                    const incomingFields = incomingValidation.fields && typeof incomingValidation.fields === 'object'
+                        ? incomingValidation.fields
+                        : {};
+                    const rawText = cleanText(scanned.rawText);
+
+                    this.activeLeadId = '';
+                    this.lead = {
+                        name: cleanText(scanned.name),
+                        email: cleanText(scanned.email).toLowerCase(),
+                        phone: cleanText(scanned.phone),
+                        company: cleanText(scanned.company),
+                        rawText
+                    };
+                    this.ocrText = rawText;
+                    this.boxes = Array.isArray(scanned.boxes) ? scanned.boxes : [];
+                    this.crmFields = {
+                        City: '',
+                        Niche: '',
+                        Status: 'NEW',
+                        FollowUpDate: '',
+                        Notes: cleanText(scanned.notes)
+                    };
+                    this.dirtyFields = { name: false, email: false, phone: false, company: false };
+                    this.validation = {
+                        isValid: Boolean(incomingValidation.isValid),
+                        confidence: Number.isFinite(incomingValidation.confidence) ? incomingValidation.confidence : 0,
+                        fields: {
+                            name: Boolean(incomingFields.name),
+                            email: Boolean(incomingFields.email),
+                            phone: Boolean(incomingFields.phone),
+                            company: Boolean(incomingFields.company)
+                        }
+                    };
+
+                    try {
+                        const saved = await this.saveCurrentLead();
+                        if (!saved) return null;
+
+                        if (queueAfterSave) {
+                            this.queueSearchQuery = '';
+                            this.queueStatusFilter = 'ALL';
+                            this.queueDueTodayOnly = false;
+                            this.setActiveTab('whatsapp');
+
+                            const queueEntry = this.outreachQueueState.items.find((item) => item.id === saved.ID);
+                            if (queueEntry && queueEntry.eligible) {
+                                this.saveNotice = `Saved lead "${saved.Name || saved.ID}" and added it to the WhatsApp outreach queue.`;
+                            } else if (queueEntry) {
+                                this.saveNotice = `Saved lead "${saved.Name || saved.ID}", but a valid phone number is required for WhatsApp.`;
+                            } else {
+                                this.saveNotice = `Saved lead "${saved.Name || saved.ID}", but the WhatsApp queue could not be refreshed.`;
+                            }
+                        }
+
+                        return saved;
+                    } finally {
+                        this._savingScannedLead = false;
+                    }
+                },
                 async saveCurrentLead() {
                     this.errorMessage = '';
                     this.saveNotice = '';
@@ -1168,7 +1443,7 @@
                         this.backupReminderDismissed = false;
                         try {
                             localStorage.setItem('clienthub_last_backup_at', String(now));
-                        } catch (e) {}
+                        } catch (e) { }
                     }
                     return result;
                 },
@@ -1360,168 +1635,512 @@
                 navigator.serviceWorker.register('./sw.js').catch(() => { });
             });
         }
-</script>
+    </script>
     <script type="module">
-    import { isVoiceCaptureSupported, startVoiceCapture, parseVoiceLeadTranscript } from './voice-capture.js';
-    window.ClientHubVoice = {
-        isSupported: isVoiceCaptureSupported,
-        start: startVoiceCapture,
-        parse: parseVoiceLeadTranscript
-    };
-    window.dispatchEvent(new CustomEvent('clienthub:voice-ready'));
+        import { isVoiceCaptureSupported, startVoiceCapture, parseVoiceLeadTranscript } from './voice-capture.js';
+        window.ClientHubVoice = {
+            isSupported: isVoiceCaptureSupported,
+            start: startVoiceCapture,
+            parse: parseVoiceLeadTranscript
+        };
+        window.dispatchEvent(new CustomEvent('clienthub:voice-ready'));
 
-(function attachVoiceDefaultsToLeadBindingApp() {
-    if (typeof window.leadBindingApp !== 'function') return;
-    const originalLeadBindingApp = window.leadBindingApp;
-    window.leadBindingApp = function (...args) {
-        const state = originalLeadBindingApp.apply(this, args) || {};
-        if (typeof state.voiceListening === 'undefined') state.voiceListening = false;
-        if (typeof state.voiceStatusText === 'undefined') state.voiceStatusText = '';
-        if (typeof state._voiceSession === 'undefined') state._voiceSession = null;
-        if (typeof state.toggleVoiceCapture !== 'function') {
-            state.toggleVoiceCapture = function () {
-                const voiceApi = window.ClientHubVoice;
-                if (!voiceApi || typeof voiceApi.isSupported !== 'function' || !voiceApi.isSupported()) {
-                    this.voiceStatusText = 'Voice recognition unsupported in this browser; enter Name and WhatsApp manually.';
-                    return;
-                }
-                if (this.voiceListening && this._voiceSession) {
-                    this._voiceSession.stop();
-                    this._voiceSession = null;
-                    this.voiceListening = false;
-                    this.voiceStatusText = 'Voice capture stopped.';
-                    return;
-                }
-                this.voiceStatusText = 'Listening for Name and WhatsApp number...';
-                this._voiceSession = voiceApi.start({
-                    lang: 'en-IN',
-                    onStateChange: (s) => { this.voiceListening = s === 'listening'; },
-                    onInterim: (txt) => { this.voiceStatusText = 'Heard: "' + txt + '"'; },
-                    onResult: (parsed) => {
-                        if (parsed && parsed.name) {
-                            this.lead.name = parsed.name;
-                            if (typeof this.markDirty === 'function') this.markDirty('name');
+        (function attachVoiceDefaultsToLeadBindingApp() {
+            if (typeof window.leadBindingApp !== 'function') return;
+            const originalLeadBindingApp = window.leadBindingApp;
+            window.leadBindingApp = function (...args) {
+                const state = originalLeadBindingApp.apply(this, args) || {};
+                if (typeof state.voiceListening === 'undefined') state.voiceListening = false;
+                if (typeof state.voiceStatusText === 'undefined') state.voiceStatusText = '';
+                if (typeof state._voiceSession === 'undefined') state._voiceSession = null;
+                if (typeof state.toggleVoiceCapture !== 'function') {
+                    state.toggleVoiceCapture = function () {
+                        const voiceApi = window.ClientHubVoice;
+                        if (!voiceApi || typeof voiceApi.isSupported !== 'function' || !voiceApi.isSupported()) {
+                            this.voiceStatusText = 'Voice recognition unsupported in this browser; enter Name and WhatsApp manually.';
+                            return;
                         }
-                        if (parsed && parsed.whatsapp) {
-                            this.lead.phone = parsed.whatsapp;
-                            if (typeof this.markDirty === 'function') this.markDirty('phone');
+                        if (this.voiceListening && this._voiceSession) {
+                            this._voiceSession.stop();
+                            this._voiceSession = null;
+                            this.voiceListening = false;
+                            this.voiceStatusText = 'Voice capture stopped.';
+                            return;
                         }
-                        const n = (parsed && parsed.name) ? parsed.name : 'no name';
-                        const p = (parsed && parsed.whatsapp) ? parsed.whatsapp : 'no WhatsApp number';
-                        this.voiceStatusText = 'Captured: ' + n + ' | ' + p;
-                    },
-                    onError: (err) => {
-                        this.voiceListening = false;
-                        this.voiceStatusText = (err && err.message) ? err.message : 'Voice capture failed.';
-                    }
-                });
+                        this.voiceStatusText = 'Listening for Name and WhatsApp number...';
+                        this._voiceSession = voiceApi.start({
+                            lang: 'en-IN',
+                            onStateChange: (s) => { this.voiceListening = s === 'listening'; },
+                            onInterim: (txt) => { this.voiceStatusText = 'Heard: "' + txt + '"'; },
+                            onResult: (parsed) => {
+                                if (parsed && parsed.name) {
+                                    this.lead.name = parsed.name;
+                                    if (typeof this.markDirty === 'function') this.markDirty('name');
+                                }
+                                if (parsed && parsed.whatsapp) {
+                                    this.lead.phone = parsed.whatsapp;
+                                    if (typeof this.markDirty === 'function') this.markDirty('phone');
+                                }
+                                const n = (parsed && parsed.name) ? parsed.name : 'no name';
+                                const p = (parsed && parsed.whatsapp) ? parsed.whatsapp : 'no WhatsApp number';
+                                this.voiceStatusText = 'Captured: ' + n + ' | ' + p;
+                            },
+                            onError: (err) => {
+                                this.voiceListening = false;
+                                this.voiceStatusText = (err && err.message) ? err.message : 'Voice capture failed.';
+                            }
+                        });
+                    };
+                }
+                return state;
             };
-        }
-        return state;
-    };
-})();
-</script>
-<script defer src="vendor/alpine.min.js"></script>
+        })();
+    </script>
+    <script defer src="vendor/alpine.min.js"></script>
 
-<nav id="clienthub-bottom-nav" class="ch-bottomnav" aria-label="Primary mobile navigation">
-  <a href="#tab-panel-capture" id="bottom-nav-capture" data-ch-nav-tab="capture" aria-current="page"
-    onclick="window.clienthubSetTab('capture')" class="ch-bottomnav__item">
-    <span class="ch-bottomnav__label">Capture</span>
-  </a>
-  <a href="#tab-panel-crm" id="bottom-nav-leads" data-ch-nav-tab="crm"
-    onclick="window.clienthubSetTab('crm')" class="ch-bottomnav__item">
-    <span class="ch-bottomnav__label">Leads</span>
-  </a>
-  <a href="#tab-panel-whatsapp" id="bottom-nav-whatsapp" data-ch-nav-tab="whatsapp"
-    onclick="window.clienthubSetTab('whatsapp')" class="ch-bottomnav__item">
-    <span class="ch-bottomnav__label">WhatsApp</span>
-  </a>
-  <button type="button" id="bottom-nav-voice"
-    onclick="document.getElementById('voice-capture-btn')?.click()"
-    class="ch-bottomnav__item ch-bottomnav__item--action">
-    <span class="ch-bottomnav__label">Voice</span>
-  </button>
-</nav>
+    <nav id="clienthub-bottom-nav" class="ch-bottomnav" aria-label="Primary mobile navigation">
+        <a href="#tab-panel-capture" id="bottom-nav-capture" data-ch-nav-tab="capture" aria-current="page"
+            onclick="window.clienthubSetTab('capture')" class="ch-bottomnav__item">
+            <span class="ch-bottomnav__label">Capture</span>
+        </a>
+        <a href="#tab-panel-crm" id="bottom-nav-leads" data-ch-nav-tab="crm" onclick="window.clienthubSetTab('crm')"
+            class="ch-bottomnav__item">
+            <span class="ch-bottomnav__label">Leads</span>
+        </a>
+        <a href="#tab-panel-whatsapp" id="bottom-nav-whatsapp" data-ch-nav-tab="whatsapp"
+            onclick="window.clienthubSetTab('whatsapp')" class="ch-bottomnav__item">
+            <span class="ch-bottomnav__label">WhatsApp</span>
+        </a>
+        <button type="button" id="bottom-nav-voice" onclick="document.getElementById('voice-capture-btn')?.click()"
+            class="ch-bottomnav__item ch-bottomnav__item--action">
+            <span class="ch-bottomnav__label">Voice</span>
+        </button>
+    </nav>
+    <script>
+        /* The nav lives outside the Alpine root, so it is a projection of `activeTab`,
+           never a second source of truth. The component calls this from a watcher. */
+        window.clienthubSyncBottomNav = function (tab) {
+            const items = document.querySelectorAll('#clienthub-bottom-nav [data-ch-nav-tab]');
+            let matched = false;
+            items.forEach((el) => {
+                const active = el.getAttribute('data-ch-nav-tab') === tab;
+                if (active) matched = true;
+                el.classList.toggle('ch-bottomnav__item--active', active);
+                if (active) el.setAttribute('aria-current', 'page');
+                else el.removeAttribute('aria-current');
+            });
+            return matched;
+        };
+        window.clienthubSetTab = function (tab) {
+            const panel = document.getElementById("clienthub-lead-panel");
+            const scope = (window.Alpine && window.Alpine.$data && panel) ? window.Alpine.$data(panel) : null;
+            if (scope && typeof scope.setActiveTab === "function") {
+                scope.setActiveTab(tab);
+                return;
+            }
+            const fallback = document.getElementById("tab-panel-" + tab);
+            if (fallback && typeof fallback.scrollIntoView === "function") {
+                fallback.scrollIntoView({ block: "start" });
+            }
+        };
+        window.clienthubResetLead = function (evt) {
+            if (evt && typeof evt.preventDefault === "function") evt.preventDefault();
+            if (typeof window.__clienthubStopActiveVoice === "function") {
+                window.__clienthubStopActiveVoice();
+            }
+            const panel = document.getElementById("clienthub-lead-panel");
+            const scope = (window.Alpine && window.Alpine.$data && panel) ? window.Alpine.$data(panel) : null;
+            if (scope) {
+                const stringKeys = [
+                    "leadName", "name",
+                    "leadPhone", "phone", "whatsappPhone",
+                    "leadEmail", "email",
+                    "leadCompany", "company",
+                    "leadNotes", "notes",
+                    "voiceTranscript", "transcript",
+                    "voiceStatus", "errorMessage", "saveNotice", "dedupFeedback"
+                ];
+                stringKeys.forEach((k) => {
+                    if (k in scope && typeof scope[k] === "string") scope[k] = "";
+                });
+                if ("voiceListening" in scope) scope.voiceListening = false;
+                if ("isListening" in scope) scope.isListening = false;
+                if ("dirtyFields" in scope && scope.dirtyFields && typeof scope.dirtyFields === "object") {
+                    scope.dirtyFields = {};
+                }
+                if (typeof scope.resetLead === "function") {
+                    try { scope.resetLead(); } catch (_) { }
+                } else if (typeof scope.clearLead === "function") {
+                    try { scope.clearLead(); } catch (_) { }
+                } else if (typeof scope.resetForm === "function") {
+                    try { scope.resetForm(); } catch (_) { }
+                }
+            }
+            ["lead-name", "lead-phone", "lead-email", "lead-company", "lead-notes"].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.value = "";
+                    el.dispatchEvent(new Event("input", { bubbles: true }));
+                    el.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+            });
+        };
+    </script>
 <script>
-/* The nav lives outside the Alpine root, so it is a projection of `activeTab`,
-   never a second source of truth. The component calls this from a watcher. */
-window.clienthubSyncBottomNav = function (tab) {
-  const items = document.querySelectorAll('#clienthub-bottom-nav [data-ch-nav-tab]');
-  let matched = false;
-  items.forEach((el) => {
-    const active = el.getAttribute('data-ch-nav-tab') === tab;
-    if (active) matched = true;
-    el.classList.toggle('ch-bottomnav__item--active', active);
-    if (active) el.setAttribute('aria-current', 'page');
-    else el.removeAttribute('aria-current');
-  });
-  return matched;
-};
-window.clienthubSetTab = function (tab) {
-  const panel = document.getElementById("clienthub-lead-panel");
-  const scope = (window.Alpine && window.Alpine.$data && panel) ? window.Alpine.$data(panel) : null;
-  if (scope && typeof scope.setActiveTab === "function") {
-    scope.setActiveTab(tab);
-    return;
-  }
-  const fallback = document.getElementById("tab-panel-" + tab);
-  if (fallback && typeof fallback.scrollIntoView === "function") {
-    fallback.scrollIntoView({ block: "start" });
-  }
-};
-window.clienthubResetLead = function (evt) {
-  if (evt && typeof evt.preventDefault === "function") evt.preventDefault();
-  if (typeof window.__clienthubStopActiveVoice === "function") {
-    window.__clienthubStopActiveVoice();
-  }
-  const panel = document.getElementById("clienthub-lead-panel");
-  const scope = (window.Alpine && window.Alpine.$data && panel) ? window.Alpine.$data(panel) : null;
-  if (scope) {
-    const stringKeys = [
-      "leadName", "name",
-      "leadPhone", "phone", "whatsappPhone",
-      "leadEmail", "email",
-      "leadCompany", "company",
-      "leadNotes", "notes",
-      "voiceTranscript", "transcript",
-      "voiceStatus", "errorMessage", "saveNotice", "dedupFeedback"
-    ];
-    stringKeys.forEach((k) => {
-      if (k in scope && typeof scope[k] === "string") scope[k] = "";
-    });
-    if ("voiceListening" in scope) scope.voiceListening = false;
-    if ("isListening" in scope) scope.isListening = false;
-    if ("dirtyFields" in scope && scope.dirtyFields && typeof scope.dirtyFields === "object") {
-      scope.dirtyFields = {};
+function cardScannerComponent() {
+  return {
+    stage: 'capture', // 'capture' | 'scanning' | 'review'
+    worker: null,
+    workerReady: false,
+    previewDataUrl: '',
+    activeTargetField: 'company',
+    unmappedLines: [],
+    mappedLead: {
+      name: '',
+      jobTitle: '',
+      company: '',
+      phone: '',
+      email: '',
+      website: '',
+      notes: ''
+    },
+    confidence: {
+      name: 'high',
+      phone: 'high',
+      email: 'high',
+      company: 'warn'
+    },
+
+    normalizeWorkerLines(data) {
+      if (!data) return [];
+      if (Array.isArray(data.lines)) return data.lines;
+      if (Array.isArray(data.results)) return data.results;
+      if (Array.isArray(data.blocks)) return data.blocks;
+      if (data.payload && Array.isArray(data.payload.lines)) return data.payload.lines;
+      if (typeof data.text === 'string') {
+        return data.text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      }
+      if (typeof data === 'string') {
+        return data.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      }
+      return [];
+    },
+
+    initScanner() {
+      this.worker = new Worker('./ocr.worker.js');
+      this.worker.onmessage = (e) => {
+        const data = e.data || {};
+        const msgType = String(data.type || data.event || '').toLowerCase();
+
+        if (msgType === 'ready' || msgType === 'worker_ready' || msgType === 'init_done' || data.ready === true) {
+          this.workerReady = true;
+          return;
+        }
+
+        if (msgType === 'ocr_error' || msgType === 'error' || msgType === 'failed' || data.error) {
+          console.error('PaddleOCR worker error:', data.error || data);
+          this.stage = 'review';
+          return;
+        }
+
+        const lines = this.normalizeWorkerLines(data);
+        if (
+          msgType === 'ocr_result' ||
+          msgType === 'result' ||
+          msgType === 'recognize_result' ||
+          msgType === 'done' ||
+          msgType === 'success' ||
+          lines.length > 0
+        ) {
+          this.workerReady = true;
+          this.mapOcrLinesToLead(lines);
+          this.stage = 'review';
+        }
+      };
+
+      this.worker.onerror = (err) => {
+        console.error('ocr.worker.js runtime error:', err);
+        this.stage = 'review';
+      };
+    },
+
+    async handleCardFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      this.previewDataUrl = URL.createObjectURL(file);
+      this.stage = 'scanning';
+
+      const bitmap = await createImageBitmap(file);
+      this.worker.postMessage({ type: 'recognize', image: bitmap, file }, [bitmap]);
+    },
+
+    mapOcrLinesToLead(rawLines) {
+      const lines = rawLines
+        .map((item) => {
+          if (typeof item === 'string') return item.trim();
+          return String(item?.text || item?.label || item?.value || '').trim();
+        })
+        .filter(Boolean);
+
+      const used = new Set();
+      const lead = { name: '', jobTitle: '', company: '', phone: '', email: '', website: '', notes: '' };
+
+      lines.forEach((line, idx) => {
+        const emailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+        if (emailMatch && !lead.email) {
+          lead.email = emailMatch[0].toLowerCase();
+          used.add(idx);
+          return;
+        }
+
+        const phoneMatch = line.match(/(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|\+?\d[\d\s()-]{8,}\d/);
+        if (phoneMatch && !lead.phone) {
+          lead.phone = phoneMatch[0].replace(/\s+/g, ' ').trim();
+          used.add(idx);
+          return;
+        }
+
+        const webMatch = line.match(/(?:https?:\/\/|www\.)[^\s]+/i);
+        if (webMatch && !lead.website) {
+          lead.website = webMatch[0].toLowerCase();
+          used.add(idx);
+          return;
+        }
+
+        if (!lead.company && /\b(pvt|ltd|llp|inc|corp|solutions|technologies|enterprises|studio|systems)\b/i.test(line)) {
+          lead.company = line;
+          used.add(idx);
+          return;
+        }
+
+        if (!lead.jobTitle && /\b(founder|director|manager|head|lead|ceo|cto|vp|consultant|engineer|architect|owner)\b/i.test(line)) {
+          lead.jobTitle = line;
+          used.add(idx);
+          return;
+        }
+      });
+
+      lines.forEach((line, idx) => {
+        if (!used.has(idx) && !lead.name && /^[A-Za-z.\s]{3,40}$/.test(line)) {
+          lead.name = line;
+          used.add(idx);
+        }
+      });
+
+      this.mappedLead = lead;
+      this.confidence.name = lead.name ? 'high' : 'warn';
+      this.confidence.phone = lead.phone.replace(/\D/g, '').length >= 10 ? 'high' : 'warn';
+      this.confidence.email = lead.email.includes('@') ? 'high' : 'warn';
+      this.confidence.company = lead.company ? 'high' : 'warn';
+      this.unmappedLines = lines.filter((_, idx) => !used.has(idx));
+    },
+
+    assignChipToFocusedField(text, chipIndex) {
+      const target = this.activeTargetField || 'notes';
+      const currentValue = String(this.mappedLead[target] || '').trim();
+      this.mappedLead[target] = currentValue ? `${currentValue} ${text}` : text;
+      this.unmappedLines.splice(chipIndex, 1);
+    },
+
+    resetScanner() {
+      this.stage = 'capture';
+      this.unmappedLines = [];
     }
-    if (typeof scope.resetLead === "function") {
-      try { scope.resetLead(); } catch (_) {}
-    } else if (typeof scope.clearLead === "function") {
-      try { scope.clearLead(); } catch (_) {}
-    } else if (typeof scope.resetForm === "function") {
-      try { scope.resetForm(); } catch (_) {}
+  };
+}
+</script>
+<script>
+window.cardScannerComponent = function cardScannerComponent() {
+  return {
+    stage: "idle",
+    workerReady: false,
+    previewDataUrl: "",
+    activeTargetField: "name",
+    mappedLead: { name: "", phone: "", email: "", company: "", jobTitle: "" },
+    unmappedLines: [],
+    confidence: { name: "warn", phone: "warn", email: "warn", company: "warn" },
+    error: "",
+    ocrText: "",
+    ocrBoxes: [],
+    _worker: null,
+    _pendingOperation: null,
+    _readyPromise: null,
+    _resolveReady: null,
+    _rejectReady: null,
+    initScanner() {
+      if (this._worker) return this._readyPromise;
+      this._readyPromise = new Promise((resolve, reject) => {
+        this._resolveReady = resolve;
+        this._rejectReady = reject;
+      });
+      this._readyPromise.catch(() => {});
+      try {
+        this._worker = new Worker(new URL("./ocr.worker.js", document.baseURI));
+      } catch (error) {
+        this._failWorker(error);
+        return this._readyPromise;
+      }
+      this._worker.onmessage = (ev) => {
+        const data = ev.data || {};
+        const status = String(data.status || "").toUpperCase();
+        if (status === "INIT_PROGRESS") return;
+        if (status === "READY") {
+          this.workerReady = true;
+          this._resolveReady?.();
+          this._resolveReady = null;
+          this._rejectReady = null;
+          return;
+        }
+        const pending = this._pendingOperation;
+        this._pendingOperation = null;
+        if (status === "COMPLETE") {
+          pending?.resolve(data);
+        } else if (status === "ERROR") {
+          const error = new Error(data.message || "OCR worker failed");
+          this.error = error.message;
+          pending?.reject(error);
+          this._rejectReady?.(error);
+          this._resolveReady = null;
+          this._rejectReady = null;
+        }
+      };
+      this._worker.onerror = (event) => {
+        this._failWorker(new Error(event.message || "OCR worker failed to start"));
+      };
+      this._worker.postMessage({ type: "INIT", payload: {} });
+      return this._readyPromise;
+    },
+    _failWorker(error) {
+      this.error = error.message || "OCR worker failed";
+      this._rejectReady?.(error);
+      this._resolveReady = null;
+      this._rejectReady = null;
+      if (this._pendingOperation) {
+        this._pendingOperation.reject(error);
+        this._pendingOperation = null;
+      }
+      this.stage = "review";
+    },
+    resetScanner() {
+      this.stage = "idle";
+      this.previewDataUrl = "";
+      this.activeTargetField = "name";
+      this.mappedLead = { name: "", phone: "", email: "", company: "", jobTitle: "" };
+      this.unmappedLines = [];
+      this.confidence = { name: "warn", phone: "warn", email: "warn", company: "warn" };
+      this.error = "";
+      this.ocrText = "";
+      this.ocrBoxes = [];
+    },
+    async handleCardFile(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+      this.error = "";
+      this.stage = "scanning";
+      try {
+        this.previewDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(reader.error || new Error("Could not read the selected image"));
+          reader.readAsDataURL(file);
+        });
+        await (this._readyPromise || this.initScanner());
+        const bitmap = await createImageBitmap(file);
+        let imageData;
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context) throw new Error("Could not prepare the selected image for OCR");
+          context.drawImage(bitmap, 0, 0);
+          imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+        } finally {
+          bitmap.close();
+        }
+        const response = await this._runOcr(imageData);
+        this._applyOcrResponse(response);
+      } catch (error) {
+        this.error = error.message || "Could not scan this card";
+      } finally {
+        this.stage = "review";
+      if (event?.target) event.target.value = "";
+      }
+    },
+    async _runOcr(imageData) {
+      await (this._readyPromise || this.initScanner());
+      if (!this.workerReady || !this._worker) throw new Error("OCR worker is not ready");
+      return new Promise((resolve, reject) => {
+        this._pendingOperation = { resolve, reject };
+        try {
+          this._worker.postMessage({ type: "RUN_OCR", payload: { imageData } });
+        } catch (error) {
+          this._pendingOperation = null;
+          reject(error);
+        }
+      });
+    },
+    _applyOcrResponse(response) {
+      const lead = response?.lead || response?.ocrResult?.lead || {};
+      const text = typeof response?.text === "string"
+        ? response.text
+        : (typeof response?.ocrResult?.text === "string" ? response.ocrResult.text : (lead.rawText || ""));
+      this.ocrText = text;
+      this.ocrBoxes = Array.isArray(response?.boxes)
+        ? response.boxes
+        : (Array.isArray(response?.ocrResult?.boxes) ? response.ocrResult.boxes : []);
+      const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      this._applyLines(lines);
+      for (const field of ["name", "phone", "email", "company"]) {
+        if (typeof lead[field] === "string" && lead[field].trim()) {
+          this.mappedLead[field] = lead[field].trim();
+        }
+      }
+      if (!this.mappedLead.jobTitle) {
+        this.mappedLead.jobTitle = lines.find((line) =>
+          /\b(CEO|CTO|CFO|COO|VP|Director|Manager|Lead|Engineer|Developer|Founder|Consultant|Head|Architect)\b/i.test(line)
+        ) || "";
+      }
+      this.confidence = {
+        name: this.mappedLead.name ? "high" : "warn",
+        phone: this.mappedLead.phone.replace(/\D/g, "").length >= 10 ? "high" : "warn",
+        email: this.mappedLead.email.includes("@") ? "high" : "warn",
+        company: this.mappedLead.company ? "high" : "warn"
+      };
+      const mappedValues = Object.values(this.mappedLead).filter(Boolean).map((value) => value.toLowerCase());
+      this.unmappedLines = lines.filter((line) => {
+        const normalized = line.toLowerCase();
+        return !mappedValues.some((value) => normalized.includes(value) || value.includes(normalized));
+      });
+    },
+    _applyLines(lines) {
+      this.mappedLead = { name: "", phone: "", email: "", company: "", jobTitle: "" };
+      this.unmappedLines = [];
+      for (const line of lines) {
+        if (!this.mappedLead.email && /[^\s@]+@[^\s@]+\.[^\s@]+/.test(line)) {
+          this.mappedLead.email = line.match(/[^\s@]+@[^\s@]+\.[^\s@]+/)[0];
+        } else if (!this.mappedLead.phone && /(\+?\d[\d\s\-().]{6,}\d)/.test(line)) {
+          this.mappedLead.phone = line.match(/(\+?\d[\d\s\-().]{6,}\d)/)[1].trim();
+        } else if (!this.mappedLead.jobTitle && /\b(CEO|CTO|CFO|COO|VP|Director|Manager|Lead|Engineer|Developer|Founder|Consultant|Head|Architect)\b/i.test(line)) {
+          this.mappedLead.jobTitle = line;
+        } else if (!this.mappedLead.company && /\b(Inc|Ltd|LLC|Corp|Co\.|Technologies|Solutions|Systems|Group|Studio|Labs|Agency|Pvt)\b/i.test(line)) {
+          this.mappedLead.company = line;
+        } else if (!this.mappedLead.name && /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}$/.test(line)) {
+          this.mappedLead.name = line;
+        } else {
+          this.unmappedLines.push(line);
+        }
+      }
+    },
+    assignChipToFocusedField(line, idx) {
+      const field = this.activeTargetField || "name";
+      this.mappedLead[field] = this.mappedLead[field] ? `${this.mappedLead[field]} ${line}`.trim() : line;
+      this.unmappedLines.splice(idx, 1);
     }
-  }
-  ["lead-name", "lead-phone", "lead-email", "lead-company", "lead-notes"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.value = "";
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-  });
+  };
 };
 </script>
 </body>
 
 </html>
-
-
-
-
-
-
-
-
-
-
