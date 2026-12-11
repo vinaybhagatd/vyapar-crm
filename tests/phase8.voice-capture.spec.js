@@ -46,6 +46,44 @@ function startStaticServer(rootDir) {
 }
 
 test.describe('Phase 8 - Voice Capture & Lead Autofill', () => {
+    test('merges fragmented transcripts and avoids duplicate name or phone fragments', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+        try {
+            await page.goto(url + '/index.html', { waitUntil: 'load' });
+            await page.waitForFunction(() => Boolean(window.ClientHubVoice));
+
+            const parsed = await page.evaluate(() => {
+                const one = window.ClientHubVoice.parse('Rohan Rohan WhatsApp nine eight two zero four four');
+                const two = window.ClientHubVoice.parse('Rohan Rohan WhatsApp nine eight two zero four four five five six six');
+                return { one, two };
+            });
+
+            expect(parsed.one.name).toMatch(/Rohan/i);
+            expect(parsed.one.name).not.toMatch(/Rohan Rohan/i);
+            expect(parsed.two.whatsapp).toMatch(/9820445566/);
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
+    test('shows a clear unsupported-browser status', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+        try {
+            await page.goto(url + '/index.html', { waitUntil: 'load' });
+            await page.waitForFunction(() => Boolean(window.ClientHubVoice));
+            await page.evaluate(() => {
+                window.SpeechRecognition = undefined;
+                window.webkitSpeechRecognition = undefined;
+            });
+
+            await page.click('#voice-capture-btn');
+            await expect(page.locator('#voice-capture-status')).toContainText('unsupported');
+            await expect(page.locator('#voice-capture-btn')).toHaveAttribute('aria-pressed', 'false');
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
     test('parses spoken transcript and populates Name and WhatsApp phone via Voice Capture button', async ({ page }) => {
         const { server, url } = await startStaticServer(PROJECT_ROOT);
         const pageErrors = [];
@@ -79,6 +117,51 @@ test.describe('Phase 8 - Voice Capture & Lead Autofill', () => {
             await expect(page.locator('#lead-name')).toHaveValue(/Rohan Deshmukh/i);
             await expect(page.locator('#lead-phone')).toHaveValue(/\+?91?9820445566|9820445566/);
             expect(pageErrors).toEqual([]);
+        } finally {
+            await new Promise((resolve) => server.close(resolve));
+        }
+    });
+
+    test('Save Lead persists data and Reset Lead clears the capture form', async ({ page }) => {
+        const { server, url } = await startStaticServer(PROJECT_ROOT);
+        try {
+            await page.goto(url + '/index.html', { waitUntil: 'load' });
+            await page.waitForFunction(() => {
+                const el = document.querySelector('#clienthub-lead-panel');
+                return Boolean(window.ClientHubLeadStore && window.Alpine && el && window.Alpine.$data(el));
+            });
+
+            await page.evaluate(async () => {
+                const el = document.querySelector('#clienthub-lead-panel');
+                const data = window.Alpine.$data(el);
+                const existing = await window.ClientHubLeadStore.listLeads();
+                for (const lead of existing) await window.ClientHubLeadStore.deleteLead(lead.ID);
+                data.resetLeadForm();
+            });
+
+            await page.fill('#lead-name', 'Reset Test Lead');
+            await page.fill('#lead-email', 'reset.test@example.com');
+            await page.fill('#lead-phone', '+91 98765 43210');
+            await page.fill('#lead-company', 'Reset Test Business');
+            await page.fill('#lead-city', 'Mumbai');
+            await page.fill('#lead-niche', 'Retail');
+            await page.fill('#lead-notes', 'Reset test notes');
+
+            await page.click('#save-lead-btn');
+            await expect(page.locator('#save-notice')).toContainText('Saved lead');
+
+            await page.click('#tab-crm');
+            await expect(page.locator('#saved-leads-list')).toContainText('Reset Test Lead');
+
+            await page.click('#tab-capture');
+            await page.click('#reset-lead-btn');
+            await expect(page.locator('#lead-name')).toHaveValue('');
+            await expect(page.locator('#lead-email')).toHaveValue('');
+            await expect(page.locator('#lead-phone')).toHaveValue('');
+            await expect(page.locator('#lead-company')).toHaveValue('');
+            await expect(page.locator('#lead-city')).toHaveValue('');
+            await expect(page.locator('#lead-niche')).toHaveValue('');
+            await expect(page.locator('#lead-notes')).toHaveValue('');
         } finally {
             await new Promise((resolve) => server.close(resolve));
         }

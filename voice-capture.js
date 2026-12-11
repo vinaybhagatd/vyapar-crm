@@ -24,7 +24,17 @@ export function normalizeSpokenDigits(rawText = '') {
         .filter(Boolean);
 
     let out = '';
-    for (const token of tokens) {
+    for (let index = 0; index < tokens.length; index += 1) {
+        const token = tokens[index];
+        if (token === 'double' || token === 'triple') {
+            const next = tokens[index + 1];
+            if (next && Object.prototype.hasOwnProperty.call(WORD_TO_DIGIT, next)) {
+                const repeats = token === 'triple' ? 3 : 2;
+                out += WORD_TO_DIGIT[next].repeat(repeats);
+                index += 1;
+            }
+            continue;
+        }
         if (token === '+') {
             if (!out.includes('+')) out += '+';
             continue;
@@ -43,36 +53,69 @@ export function normalizeSpokenDigits(rawText = '') {
     return out.startsWith('+') ? `+${digitsOnly}` : digitsOnly;
 }
 
+function mergeTranscript(existing, incoming) {
+    const left = String(existing || '').trim().replace(/\s+/g, ' ');
+    const right = String(incoming || '').trim().replace(/\s+/g, ' ');
+    if (!left) return right;
+    if (!right || left === right) return left;
+    if (left.toLowerCase().includes(right.toLowerCase())) return left;
+    if (right.toLowerCase().includes(left.toLowerCase())) return right;
+
+    const leftWords = left.split(' ');
+    const rightWords = right.split(' ');
+    const max = Math.min(leftWords.length, rightWords.length);
+    for (let overlap = max; overlap > 0; overlap -= 1) {
+        const leftTail = leftWords.slice(-overlap).join(' ').toLowerCase();
+        const rightHead = rightWords.slice(0, overlap).join(' ').toLowerCase();
+        if (leftTail === rightHead) {
+            return leftWords.concat(rightWords.slice(overlap)).join(' ');
+        }
+    }
+    return `${left} ${right}`;
+}
+
 export function parseVoiceLeadTranscript(transcript = '') {
-    const clean = String(transcript).trim();
+    const clean = String(transcript).trim().replace(/\s+/g, ' ');
     if (!clean) {
         return { name: '', whatsapp: '', rawTranscript: '' };
     }
 
-    // Match phone-like sequences or spoken number words starting where digits/number words appear
-    const digitMatch = clean.match(/(\+?\d[\d\s\-()]{6,}\d)/);
+    const lower = clean.toLowerCase();
+    const digitMatch = clean.match(/(?:\+?\d[\d\s\-().]{6,}\d)/);
     let namePart = clean;
     let phonePart = '';
 
     if (digitMatch) {
-        phonePart = digitMatch[1];
+        phonePart = digitMatch[0].trim();
         namePart = clean.replace(digitMatch[0], ' ');
     } else {
-        const spokenNumMatch = clean.match(/\b((?:plus\s+)?(?:zero|oh|o|one|two|to|too|three|four|for|five|six|seven|eight|ate|nine)(?:[\s,-]+(?:zero|oh|o|one|two|to|too|three|four|for|five|six|seven|eight|ate|nine)){5,})\b/i);
+        const spokenNumMatch = lower.match(/\b((?:plus\s+)?(?:(?:double|triple)\s+)?(?:zero|oh|o|one|two|to|too|three|four|for|five|six|seven|eight|ate|nine)(?:(?:[\s,-]+(?:double|triple)\s*)?(?:[\s,-]+)?(?:zero|oh|o|one|two|to|too|three|four|for|five|six|seven|eight|ate|nine)){5,})\b/i);
         if (spokenNumMatch) {
             phonePart = spokenNumMatch[1];
-            namePart = clean.replace(spokenNumMatch[0], ' ');
+            namePart = clean.slice(0, lower.indexOf(spokenNumMatch[0]));
         }
     }
 
-    const name = namePart
-        .replace(/\b(name|is|whatsapp|number|phone|mobile|contact)\b/gi, ' ')
+    let name = namePart
+        .replace(/\b(my\s+)?name\s*(is|:)?/gi, ' ')
+        .replace(/\b(whatsapp|number|phone|mobile|contact)\b/gi, ' ')
         .replace(/[,:;|-]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
 
-    const whatsapp = normalizeSpokenDigits(phonePart || clean);
+    const nameWords = name.split(/\s+/).filter(Boolean);
+    const dedupedNameWords = [];
+    nameWords.forEach((word) => {
+        if (!dedupedNameWords.length ||
+            dedupedNameWords[dedupedNameWords.length - 1].toLowerCase() !== word.toLowerCase()) {
+            dedupedNameWords.push(word);
+        }
+    });
+    name = dedupedNameWords
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(' ');
 
+    const whatsapp = normalizeSpokenDigits(phonePart || clean);
     return {
         name,
         whatsapp,
@@ -91,55 +134,92 @@ export function startVoiceCapture({ lang = 'en-IN', onInterim, onResult, onError
         return { stop() {} };
     }
 
-    const recognition = new SpeechRec();
-    recognition.lang = lang;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    recognition.continuous = true;
+    let recognition = null;
+    let stopped = false;
+    let finalTranscript = '';
 
-    if (onStateChange) onStateChange('listening');
-
-    recognition.onresult = (event) => {
-        let interim = '';
-        let finalText = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-            const text = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-                finalText += text;
-            } else {
-                interim += text;
-            }
-        }
-        if (interim && onInterim) {
-            onInterim(interim.trim());
-        }
-        if (finalText.trim()) {
-            const parsed = parseVoiceLeadTranscript(finalText.trim());
-            if (onResult) onResult(parsed);
-        }
-    };
-
-    recognition.onerror = (event) => {
-        if (onStateChange) onStateChange('idle');
-        if (onError) {
-            onError(new Error(event && event.error ? `Voice error: ${event.error}` : 'Voice capture failed'));
-        }
-    };
-
-    recognition.onend = () => {
-        if (onStateChange) onStateChange('idle');
-    };
-
-    recognition.start();
-
-    return {
+    const session = {
         stop() {
-            try {
-                recognition.stop();
-            } catch {}
+            stopped = true;
+            if (recognition) {
+                try {
+                    recognition.stop();
+                } catch (_err) {}
+            }
             if (onStateChange) onStateChange('idle');
         }
     };
+
+    async function begin() {
+        try {
+            if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+                const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                micStream.getTracks().forEach((track) => track.stop());
+            }
+            if (stopped) return;
+
+            recognition = new SpeechRec();
+            recognition.lang = lang;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            recognition.continuous = true;
+
+            if (onStateChange) onStateChange('listening');
+
+            recognition.onresult = (event) => {
+                let interim = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const text = String(event.results[i][0].transcript || '').trim();
+                    if (!text) continue;
+                    if (event.results[i].isFinal) {
+                        finalTranscript = mergeTranscript(finalTranscript, text);
+                    } else {
+                        interim = (interim + ' ' + text).trim();
+                    }
+                }
+                const heard = interim || finalTranscript;
+                if (heard && onInterim) onInterim(heard);
+
+                if (finalTranscript) {
+                    const parsed = parseVoiceLeadTranscript(finalTranscript);
+                    if (onResult) onResult(parsed);
+                }
+            };
+
+            recognition.onerror = (event) => {
+                if (onStateChange) onStateChange('idle');
+                if (!onError) return;
+                const code = event && event.error ? event.error : '';
+                if (code === 'not-allowed' || code === 'service-not-allowed') {
+                    onError(new Error('Microphone permission was denied. Allow microphone access and try again.'));
+                } else if (code === 'no-speech') {
+                    onError(new Error('No speech detected. Click Voice Capture and speak the name and phone number.'));
+                } else if (code === 'audio-capture') {
+                    onError(new Error('No microphone is available. Connect a microphone and try again.'));
+                } else {
+                    onError(new Error(code ? `Voice error: ${code}` : 'Voice capture failed.'));
+                }
+            };
+
+            recognition.onend = () => {
+                if (!stopped && onStateChange) onStateChange('idle');
+            };
+
+            recognition.start();
+        } catch (err) {
+            if (stopped) return;
+            if (onStateChange) onStateChange('idle');
+            const name = err && err.name ? err.name : '';
+            if (name === 'NotAllowedError' || name === 'SecurityError') {
+                if (onError) onError(new Error('Microphone permission was denied. Allow microphone access and try again.'));
+            } else if (onError) {
+                onError(new Error(err && err.message ? err.message : 'Unable to start voice capture.'));
+            }
+        }
+    }
+
+    begin();
+    return session;
 }
 
 

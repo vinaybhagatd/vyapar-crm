@@ -82,7 +82,13 @@
             Source: cleanSingleLine(src.Source || src.source || 'MANUAL'),
             Confidence: typeof src.Confidence === 'number'
                 ? src.Confidence
-                : (typeof src.confidence === 'number' ? src.confidence : null)
+                : (typeof src.confidence === 'number' ? src.confidence : null),
+            GoogleReviewRequestAt: cleanSingleLine(src.GoogleReviewRequestAt || src.googleReviewRequestAt || ''),
+            GoogleReviewStatus: cleanSingleLine(src.GoogleReviewStatus || src.googleReviewStatus || 'NOT_REQUESTED').toUpperCase(),
+            GoogleReviewRating: typeof (src.GoogleReviewRating ?? src.googleReviewRating) === 'number'
+                ? Math.max(0, Math.min(5, Number(src.GoogleReviewRating ?? src.googleReviewRating)))
+                : null,
+            GoogleReviewUrl: cleanSingleLine(src.GoogleReviewUrl || src.googleReviewUrl || '')
         };
 
         return normalizeCrmLeadRecord(record, { nowIso: record.UpdatedAt });
@@ -115,7 +121,13 @@
             Source: cleanSingleLine(rec.Source || 'MANUAL') || 'MANUAL',
             Confidence: typeof rec.Confidence === 'number' && Number.isFinite(rec.Confidence)
                 ? rec.Confidence
-                : null
+                : null,
+            GoogleReviewRequestAt: cleanSingleLine(rec.GoogleReviewRequestAt || rec.googleReviewRequestAt || ''),
+            GoogleReviewStatus: cleanSingleLine(rec.GoogleReviewStatus || rec.googleReviewStatus || 'NOT_REQUESTED').toUpperCase(),
+            GoogleReviewRating: typeof (rec.GoogleReviewRating ?? rec.googleReviewRating) === 'number'
+                ? Math.max(0, Math.min(5, Number(rec.GoogleReviewRating ?? rec.googleReviewRating)))
+                : null,
+            GoogleReviewUrl: cleanSingleLine(rec.GoogleReviewUrl || rec.googleReviewUrl || '')
         };
     }
 

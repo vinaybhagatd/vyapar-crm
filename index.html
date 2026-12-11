@@ -379,7 +379,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                     <div class="flex items-center gap-2">
                         <button id="voice-capture-btn" type="button" @click="toggleVoiceCapture()"
-                            class="ch-btn ch-btn--accent" x-text="voiceListening ? 'Stop Voice' : 'Voice Capture'">
+                                class="ch-btn ch-btn--accent"
+                                :aria-pressed="voiceListening ? 'true' : 'false'"
+                                x-text="voiceListening ? 'Stop Voice' : 'Voice Capture'">
                             Voice Capture
                         </button>
                         <span id="voice-capture-status" class="ch-help ch-help--info" x-show="voiceStatusText"
@@ -389,7 +391,7 @@
                             Save Lead
                         </button>
                         <button id="reset-lead-btn" type="button" class="ch-btn ch-btn--secondary"
-                            onclick="window.clienthubResetLead(event)">Reset Lead</button>
+                            @click="resetLeadForm()">Reset Lead</button>
                     </div>
                     <span class="ch-help" x-text="boxes.length + ' text regions detected'"></span>
                 </div>
@@ -439,6 +441,115 @@
                         @change="handleJsonImportFile($event)"
                         class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white hover:file:bg-slate-700 cursor-pointer" />
                 </div>
+
+                <!-- Google Reviews Reputation & Request Workflow -->
+                <section id="google-reviews-panel"
+                    class="border border-amber-200 bg-amber-50/40 rounded-xl p-3 space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Google Reviews</h3>
+                            <p class="text-[11px] text-slate-600">
+                                Configure the business location, request genuine feedback, and track review follow-up.
+                            </p>
+                        </div>
+                        <a id="open-google-review-link" :href="googleReviewUrl || '#'"
+                            x-show="googleReviewUrl" target="_blank" rel="noopener noreferrer"
+                            class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-500">
+                            Open Review Page
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label for="google-business-name" class="ch-label">Business Name</label>
+                            <input id="google-business-name" type="text" x-model="googleReviewsConfig.businessName"
+                                class="ch-field" placeholder="ClientHub business" />
+                        </div>
+                        <div>
+                            <label for="google-place-id" class="ch-label">Google Place ID</label>
+                            <input id="google-place-id" type="text" x-model="googleReviewsConfig.placeId"
+                                class="ch-field" placeholder="ChIJ..." />
+                        </div>
+                        <div>
+                            <label for="google-maps-url" class="ch-label">Google Maps / Review URL</label>
+                            <input id="google-maps-url" type="url" x-model="googleReviewsConfig.googleMapsUrl"
+                                class="ch-field" placeholder="https://..." />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="save-google-reviews-config" type="button" @click="saveGoogleReviewsConfig()"
+                            class="ch-btn ch-btn--primary">Save Google Reviews Setup</button>
+                        <span id="google-reviews-config-status" class="ch-help" x-text="googleReviewsNotice"></span>
+                    </div>
+
+                    <div id="google-review-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                            <span class="block text-[11px] uppercase tracking-wide text-slate-500">Average</span>
+                            <strong id="google-review-average" class="text-base" x-text="googleReviewSummaryValue.average || '0.0'"></strong>
+                        </div>
+                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                            <span class="block text-[11px] uppercase tracking-wide text-slate-500">Reviews</span>
+                            <strong id="google-review-count" class="text-base" x-text="googleReviewSummaryValue.total"></strong>
+                        </div>
+                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                            <span class="block text-[11px] uppercase tracking-wide text-amber-700">Pending</span>
+                            <strong id="google-review-pending" class="text-base" x-text="googleReviewSummaryValue.pendingCount"></strong>
+                        </div>
+                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                            <span class="block text-[11px] uppercase tracking-wide text-rose-700">Needs Response</span>
+                            <strong id="google-review-negative" class="text-base" x-text="googleReviewSummaryValue.negativeCount"></strong>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-[150px_150px_1fr_auto] gap-2 items-end">
+                        <div>
+                            <label for="google-review-rating" class="ch-label">Rating</label>
+                            <select id="google-review-rating" x-model.number="googleReviewDraft.rating" class="ch-field">
+                                <option value="5">5 - Excellent</option>
+                                <option value="4">4 - Good</option>
+                                <option value="3">3 - Okay</option>
+                                <option value="2">2 - Poor</option>
+                                <option value="1">1 - Very poor</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="google-review-author" class="ch-label">Reviewer</label>
+                            <input id="google-review-author" type="text" x-model="googleReviewDraft.author"
+                                class="ch-field" placeholder="Customer name" />
+                        </div>
+                        <div>
+                            <label for="google-review-text" class="ch-label">Review text</label>
+                            <input id="google-review-text" type="text" x-model="googleReviewDraft.text"
+                                class="ch-field" placeholder="Paste or summarize the public review" />
+                        </div>
+                        <button id="add-google-review" type="button" @click="addGoogleReview()"
+                            class="ch-btn ch-btn--secondary">Add Review</button>
+                    </div>
+
+                    <div id="google-reviews-list" class="divide-y divide-amber-100 border border-amber-200 rounded-lg bg-white">
+                        <p x-show="googleReviews.length === 0" class="p-3 text-xs text-slate-500">
+                            No synchronized reviews yet.
+                        </p>
+                        <template x-for="review in googleReviews" :key="review.ID">
+                            <div class="p-3 flex flex-wrap items-start justify-between gap-3" :data-google-review-id="review.ID">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-semibold text-slate-900">
+                                        <span x-text="review.Author || 'Google reviewer'"></span>
+                                        <span class="text-amber-700" x-text="' · ' + review.Rating + '/5'"></span>
+                                    </p>
+                                    <p class="text-xs text-slate-600 mt-0.5" x-text="review.Text || 'No review text imported.'"></p>
+                                </div>
+                                <select :value="review.Status" @change="updateGoogleReviewStatus(review, $event.target.value)"
+                                    class="rounded border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700">
+                                    <option value="PENDING">PENDING</option>
+                                    <option value="RESPONDED">RESPONDED</option>
+                                    <option value="RESOLVED">RESOLVED</option>
+                                </select>
+                            </div>
+                        </template>
+                    </div>
+                </section>
 
                 <!-- Follow-Up & Pipeline Status Summary Counters -->
                 <div id="crm-summary-counters" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -550,6 +661,12 @@
                                     :data-whatsapp-lead="item.ID" target="_blank" rel="noopener noreferrer"
                                     class="px-2.5 py-1 rounded border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700 hover:bg-emerald-100">
                                     WhatsApp
+                                </a>
+                                <a x-show="googleReviewUrl" :href="getGoogleReviewRequestUrl(item) || '#'"
+                                    :data-google-review-request="item.ID" target="_blank" rel="noopener noreferrer"
+                                    @click="markGoogleReviewRequested(item)"
+                                    class="px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-xs font-medium text-amber-800 hover:bg-amber-100">
+                                    Request Review
                                 </a>
                                 <button type="button" @click="loadSavedLead(item)"
                                     class="px-2.5 py-1 rounded border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
@@ -696,6 +813,7 @@
     <script src="crm-lead-import.js"></script>
     <script src="crm-whatsapp-link.js"></script>
     <script src="crm-whatsapp-queue.js"></script>
+    <script src="google-reviews.js"></script>
     <script>
         function applyWorkerCompletePayload(state, messageData) {
             const data = messageData && typeof messageData === 'object' ? messageData : {};
@@ -752,9 +870,30 @@
                 ocrText: '',
                 boxes: [],
                 activeLeadId: '',
+                voiceListening: false,
+                voiceStatusText: '',
+                _voiceSession: null,
+                _voiceApplyTimer: null,
+                leadRecordGoogleReviewRequestAt: '',
+                leadRecordGoogleReviewStatus: 'NOT_REQUESTED',
+                leadRecordGoogleReviewRating: null,
+                leadRecordGoogleReviewUrl: '',
                 savedLeads: [],
                 savedLeadsSearchQuery: '',
                 savedLeadsStatusFilter: 'ALL',
+                googleReviewsConfig: (window.ClientHubGoogleReviews
+                    ? window.ClientHubGoogleReviews.loadConfig()
+                    : {}),
+                googleReviews: (window.ClientHubGoogleReviews
+                    ? window.ClientHubGoogleReviews.loadReviews()
+                    : []),
+                googleReviewSummaryValue: { total: 0, ratedCount: 0, average: 0, pendingCount: 0, negativeCount: 0 },
+                googleReviewDraft: {
+                    rating: 5,
+                    author: '',
+                    text: ''
+                },
+                googleReviewsNotice: '',
                 selectedWhatsAppPreset: 'INTRO_FOLLOW_UP',
                 whatsappTemplate: 'Hi {{Name}}, following up from ClientHub regarding {{Business}}. Let me know a good time to connect.',
                 queueSearchQuery: '',
@@ -839,6 +978,18 @@
                         }
                         return true;
                     });
+                },
+                get googleReviewUrl() {
+                    if (!window.ClientHubGoogleReviews || typeof window.ClientHubGoogleReviews.buildGoogleReviewUrl !== 'function') {
+                        return '';
+                    }
+                    return window.ClientHubGoogleReviews.buildGoogleReviewUrl(this.googleReviewsConfig);
+                },
+                get googleReviewSummary() {
+                    if (!window.ClientHubGoogleReviews || typeof window.ClientHubGoogleReviews.calculateReviewSummary !== 'function') {
+                        return { total: 0, ratedCount: 0, average: 0, pendingCount: 0, negativeCount: 0 };
+                    }
+                    return window.ClientHubGoogleReviews.calculateReviewSummary(this.googleReviews);
                 },
                 get crmSummaryCounters() {
                     const list = Array.isArray(this.savedLeads) ? this.savedLeads : [];
@@ -935,6 +1086,78 @@
                     this.savedLeadsSearchQuery = '';
                     this.savedLeadsStatusFilter = 'ALL';
                 },
+                refreshGoogleReviewSummary() {
+                    if (window.ClientHubGoogleReviews && typeof window.ClientHubGoogleReviews.calculateReviewSummary === 'function') {
+                        this.googleReviewSummaryValue = window.ClientHubGoogleReviews.calculateReviewSummary(this.googleReviews);
+                    }
+                },
+                saveGoogleReviewsConfig() {
+                    if (!window.ClientHubGoogleReviews || typeof window.ClientHubGoogleReviews.saveConfig !== 'function') {
+                        this.googleReviewsNotice = 'Google Reviews helper is unavailable.';
+                        return;
+                    }
+                    this.googleReviewsConfig = window.ClientHubGoogleReviews.saveConfig(this.googleReviewsConfig);
+                    this.googleReviewsNotice = this.googleReviewUrl
+                        ? 'Google Reviews setup saved.'
+                        : 'Setup saved. Add a Place ID or Google Maps URL.';
+                },
+                addGoogleReview() {
+                    if (!window.ClientHubGoogleReviews || typeof window.ClientHubGoogleReviews.normalizeReview !== 'function') {
+                        this.googleReviewsNotice = 'Google Reviews helper is unavailable.';
+                        return;
+                    }
+                    const review = window.ClientHubGoogleReviews.normalizeReview({
+                        Author: this.googleReviewDraft.author,
+                        Rating: this.googleReviewDraft.rating,
+                        Text: this.googleReviewDraft.text,
+                        Status: 'PENDING'
+                    });
+                    this.googleReviews = [review].concat(this.googleReviews);
+                    window.ClientHubGoogleReviews.saveReviews(this.googleReviews);
+                    this.refreshGoogleReviewSummary();
+                    this.googleReviewDraft.author = '';
+                    this.googleReviewDraft.text = '';
+                    this.googleReviewsNotice = 'Review added locally.';
+                },
+                updateGoogleReviewStatus(review, nextStatus) {
+                    if (!review) return;
+                    const normalized = ['PENDING', 'RESPONDED', 'RESOLVED'].includes(String(nextStatus).toUpperCase())
+                        ? String(nextStatus).toUpperCase()
+                        : 'PENDING';
+                    this.googleReviews = this.googleReviews.map((item) => item.ID === review.ID
+                        ? Object.assign({}, item, { Status: normalized, UpdatedAt: new Date().toISOString() })
+                        : item);
+                    if (window.ClientHubGoogleReviews && typeof window.ClientHubGoogleReviews.saveReviews === 'function') {
+                        window.ClientHubGoogleReviews.saveReviews(this.googleReviews);
+                    }
+                    this.refreshGoogleReviewSummary();
+                    this.googleReviewsNotice = `Review marked ${normalized.toLowerCase()}.`;
+                },
+                getGoogleReviewRequestUrl(item) {
+                    if (!window.ClientHubGoogleReviews || typeof window.ClientHubGoogleReviews.buildReviewRequestWhatsAppUrl !== 'function') {
+                        return this.googleReviewUrl || '';
+                    }
+                    return window.ClientHubGoogleReviews.buildReviewRequestWhatsAppUrl(
+                        item,
+                        this.googleReviewsConfig,
+                        '91'
+                    ) || this.googleReviewUrl;
+                },
+                async markGoogleReviewRequested(item) {
+                    if (!item || !window.ClientHubLeadStore || typeof window.ClientHubLeadStore.saveLead !== 'function') return;
+                    const nowIso = new Date().toISOString();
+                    await window.ClientHubLeadStore.saveLead(Object.assign({}, item, {
+                        GoogleReviewRequestAt: nowIso,
+                        GoogleReviewStatus: 'REQUESTED',
+                        GoogleReviewUrl: this.googleReviewUrl
+                    }));
+                    if (this.activeLeadId && this.activeLeadId === item.ID) {
+                        this.leadRecordGoogleReviewRequestAt = nowIso;
+                        this.leadRecordGoogleReviewStatus = 'REQUESTED';
+                        this.leadRecordGoogleReviewUrl = this.googleReviewUrl;
+                    }
+                    await this.refreshSavedLeads();
+                },
                 applyWhatsAppPreset(presetId) {
                     if (window.ClientHubWhatsAppLink && typeof window.ClientHubWhatsAppLink.getWhatsAppPresetById === 'function') {
                         const preset = window.ClientHubWhatsAppLink.getWhatsAppPresetById(presetId);
@@ -998,6 +1221,7 @@
                     }
                     this.initWorker(modelConfig);
                     await this.refreshSavedLeads();
+                    this.refreshGoogleReviewSummary();
                 },
                 initWorker(modelConfig) {
                     if (this.worker || typeof Worker === 'undefined') return;
@@ -1146,6 +1370,57 @@
                         this.dirtyFields[field] = true;
                     }
                 },
+                toggleVoiceCapture() {
+                    const voiceApi = window.ClientHubVoice;
+                    if (!voiceApi || typeof voiceApi.isSupported !== 'function' || !voiceApi.isSupported()) {
+                        this.voiceStatusText = 'Voice recognition unsupported in this browser; enter Name and WhatsApp manually.';
+                        return;
+                    }
+                    if (this.voiceListening && this._voiceSession) {
+                        this._voiceSession.stop();
+                        this._voiceSession = null;
+                        if (this._voiceApplyTimer) {
+                            clearTimeout(this._voiceApplyTimer);
+                            this._voiceApplyTimer = null;
+                        }
+                        this.voiceListening = false;
+                        this.voiceStatusText = 'Voice capture stopped.';
+                        return;
+                    }
+                    this.voiceStatusText = 'Listening for Name and WhatsApp number...';
+                    this._voiceSession = voiceApi.start({
+                        lang: 'en-IN',
+                        onStateChange: (state) => {
+                            this.voiceListening = state === 'listening';
+                        },
+                        onInterim: (text) => {
+                            this.voiceStatusText = 'Heard: "' + text + '"';
+                        },
+                        onResult: (parsed) => {
+                            const name = parsed && parsed.name ? parsed.name : 'no name';
+                            const phone = parsed && parsed.whatsapp ? parsed.whatsapp : 'no WhatsApp number';
+                            this.voiceStatusText = 'Captured: ' + name + ' | ' + phone;
+                            if (this._voiceApplyTimer) clearTimeout(this._voiceApplyTimer);
+                            this._voiceApplyTimer = setTimeout(() => {
+                                if (parsed && parsed.name) {
+                                    this.lead.name = parsed.name;
+                                    this.markDirty('name');
+                                }
+                                if (parsed && parsed.whatsapp) {
+                                    this.lead.phone = parsed.whatsapp;
+                                    this.markDirty('phone');
+                                }
+                                this._voiceApplyTimer = null;
+                            }, 800);
+                        },
+                        onError: (error) => {
+                            this.voiceListening = false;
+                            this.voiceStatusText = error && error.message
+                                ? error.message
+                                : 'Voice capture failed.';
+                        }
+                    });
+                },
                 async handleScannedLead(scanned, queueAfterSave) {
                     if (this._savingScannedLead) return null;
                     if (!scanned || typeof scanned !== 'object' || Array.isArray(scanned)) {
@@ -1245,6 +1520,10 @@
                                         Status: this.crmFields.Status,
                                         FollowUpDate: this.crmFields.FollowUpDate,
                                         Notes: this.crmFields.Notes,
+                                        GoogleReviewRequestAt: this.leadRecordGoogleReviewRequestAt || '',
+                                        GoogleReviewStatus: this.leadRecordGoogleReviewStatus || 'NOT_REQUESTED',
+                                        GoogleReviewRating: this.leadRecordGoogleReviewRating,
+                                        GoogleReviewUrl: this.leadRecordGoogleReviewUrl || '',
                                         Source: this.ocrText ? 'OCR_SCAN' : 'MANUAL'
                                     }
                                 }
@@ -1317,6 +1596,10 @@
                         FollowUpDate: item.FollowUpDate || '',
                         Notes: item.Notes || ''
                     };
+                    this.leadRecordGoogleReviewRequestAt = item.GoogleReviewRequestAt || '';
+                    this.leadRecordGoogleReviewStatus = item.GoogleReviewStatus || 'NOT_REQUESTED';
+                    this.leadRecordGoogleReviewRating = typeof item.GoogleReviewRating === 'number' ? item.GoogleReviewRating : null;
+                    this.leadRecordGoogleReviewUrl = item.GoogleReviewUrl || '';
                     this.dirtyFields = { name: true, email: true, phone: true, company: true };
                     this.saveNotice = `Loaded "${item.Name || item.ID}" for editing`;
                     this.dedupFeedback = '';
@@ -1503,11 +1786,27 @@
                     this.activeLeadId = '';
                     this.ocrText = '';
                     this.boxes = [];
+                    this.ocrStatus = 'IDLE';
+                    this.initHintMessage = '';
                     this.errorMessage = '';
                     this.saveNotice = '';
                     this.dedupFeedback = '';
+                    if (this._voiceSession && typeof this._voiceSession.stop === 'function') {
+                        try { this._voiceSession.stop(); } catch (_err) {}
+                    }
+                    this._voiceSession = null;
+                    this.voiceListening = false;
+                    this.voiceStatusText = '';
+                    if (this._voiceApplyTimer) {
+                        clearTimeout(this._voiceApplyTimer);
+                        this._voiceApplyTimer = null;
+                    }
                     this.lead = { name: '', email: '', phone: '', company: '', rawText: '' };
                     this.crmFields = { City: '', Niche: '', Status: 'NEW', FollowUpDate: '', Notes: '' };
+                    this.leadRecordGoogleReviewRequestAt = '';
+                    this.leadRecordGoogleReviewStatus = 'NOT_REQUESTED';
+                    this.leadRecordGoogleReviewRating = null;
+                    this.leadRecordGoogleReviewUrl = '';
                     this.dirtyFields = { name: false, email: false, phone: false, company: false };
                     this.validation = {
                         isValid: false,
@@ -1679,6 +1978,10 @@
             const panel = document.getElementById("clienthub-lead-panel");
             const scope = (window.Alpine && window.Alpine.$data && panel) ? window.Alpine.$data(panel) : null;
             if (scope) {
+                if (typeof scope.resetLeadForm === "function") {
+                    scope.resetLeadForm();
+                    return;
+                }
                 const stringKeys = [
                     "leadName", "name",
                     "leadPhone", "phone", "whatsappPhone",

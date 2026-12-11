@@ -63,7 +63,11 @@
             CreatedAt: String(raw.CreatedAt || raw.createdAt || nowIso),
             UpdatedAt: nowIso,
             Source: String(raw.Source || raw.source || 'MANUAL'),
-            Confidence: typeof raw.Confidence === 'number' ? raw.Confidence : null
+            Confidence: typeof raw.Confidence === 'number' ? raw.Confidence : null,
+            GoogleReviewRequestAt: String(raw.GoogleReviewRequestAt || raw.googleReviewRequestAt || ''),
+            GoogleReviewStatus: String(raw.GoogleReviewStatus || raw.googleReviewStatus || 'NOT_REQUESTED').toUpperCase(),
+            GoogleReviewRating: typeof raw.GoogleReviewRating === 'number' ? raw.GoogleReviewRating : null,
+            GoogleReviewUrl: String(raw.GoogleReviewUrl || raw.googleReviewUrl || '')
         };
     }
 
