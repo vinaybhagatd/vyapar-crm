@@ -811,6 +811,8 @@ Gate: **64/64**.
 - PWA cache advanced to `clienthub-v25-cache`.
 - Commit `c1cc97d` (`feat(clienthub): add Google Reviews and fix voice capture`) was pushed to
   `origin/main`; `main` tracks `origin/main`.
+- Follow-up commit `ec721c1` (`fix(clienthub): rebuild styles and stabilize voice capture`) was pushed
+  to `origin/main`, rebuilding the Tailwind artefact and stabilizing voice/microphone behavior.
 - Netlify production deploy `6b1c30324718de1e9b465d28` completed live for project
   `clienthub-crm`. Public URL: `https://clienthub-crm.netlify.app/`.
 - Netlify public access remained disabled by MABS Team SSO policy at the user's explicit request

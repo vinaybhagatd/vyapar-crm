@@ -3,6 +3,7 @@
 **Updated:** 2026-12-11
 **Repository:** `main`
 **Latest commit:** `c1cc97d` — `feat(clienthub): add Google Reviews and fix voice capture`
+**Follow-up commit:** `ec721c1` — `fix(clienthub): rebuild styles and stabilize voice capture`
 **Remote:** `origin/main`
 **Netlify project:** `clienthub-crm`
 
@@ -39,6 +40,9 @@ Netlify production deploy completed successfully.
 - Unique deploy: `https://6b1c30324718de1e9b465d28--clienthub-crm.netlify.app/`
 - Netlify deploy ID: `6b1c30324718de1e9b465d28`
 - Deploy title: `Deploy ClientHub Google Reviews and Voice Capture fixes`
+- Follow-up unique deploy: `https://6b2007a74e3bdf1ce843068a--clienthub-crm.netlify.app/`
+- Follow-up Netlify deploy ID: `6b2007a74e3bdf1ce843068a`
+- Follow-up deploy title: `Deploy ClientHub voice and stylesheet follow-up fixes ec721c1`
 
 The site remains private by MABS Team SSO policy:
 
@@ -51,6 +55,7 @@ Do not report the protected site as anonymously accessible.
 ## Git State
 
 - Commit `c1cc97d` is pushed to `origin/main`.
+- Commit `ec721c1` is pushed to `origin/main`.
 - `main` tracks `origin/main`.
 - Unrelated pre-existing files remain uncommitted:
   - `New Text Document.txt`
