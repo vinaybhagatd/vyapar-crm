@@ -152,10 +152,6 @@ export function startVoiceCapture({ lang = 'en-IN', onInterim, onResult, onError
 
     async function begin() {
         try {
-            if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
-                const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                micStream.getTracks().forEach((track) => track.stop());
-            }
             if (stopped) return;
 
             recognition = new SpeechRec();

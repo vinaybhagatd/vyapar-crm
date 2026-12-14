@@ -1,6 +1,6 @@
 # ClientHub — Lessons Learned
 
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-11
 
 Append new entries here as they are discovered. Keep each entry short, concrete and tied to
 something that actually happened in this repository. Do not record speculation.
@@ -137,6 +137,33 @@ something that actually happened in this repository. Do not record speculation.
   creation for the recognition graph legitimately takes longer.
 
 ---
+
+## Voice Capture lessons
+
+- **Do not apply interim recognition chunks directly to lead fields.** Speech recognition emits
+  fragments and repeated alternatives; merge final fragments, deduplicate overlap, wait for a short
+  stable window, then update Name and Phone once. Applying every interim chunk creates exactly the
+  reported fragmented-name/mobile symptom.
+- **Preserve the stable parse window in UI state.** Reset and Stop actions must clear the pending
+  timer/session. Otherwise a pending `onResult` callback can refill fields after the user reset the form.
+- **Permission handling belongs at the browser boundary.** Before starting recognition, request
+  microphone access and translate `NotAllowedError`, `not-allowed`, `no-speech`, and `audio-capture`
+  into actionable status text. Unsupported recognition must show a clear manual-entry fallback.
+
+## Google Reviews and Netlify lessons
+
+- **Google Reviews integration is CRM reputation tracking, not a live review feed.** The current
+  implementation uses local/manual review records and a direct Google review URL. Do not describe it
+  as verified synchronization through the Google Business Profile API.
+- **Netlify deploy success does not imply public site access.** A team-wide SSO/private-site policy
+  can return `401`/Team protection even after a production deploy reports `ready`. Confirm public
+  access separately with `curl.exe -I` and browser verification.
+- **Never silently change account-wide Netlify privacy.** The MABS Team has
+  `site_sso_login_context: all`; public access requires the team policy or dashboard setting to be
+  changed deliberately. The current site should remain private unless the user explicitly requests
+  public access.
+- **Update the PWA cache name for every deploy that changes precached UI assets.** The deployed
+  service worker is now `clienthub-v25-cache`; stale cache names leave returning users on the old UI.
 
 ## UI, layout and tabs
 

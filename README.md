@@ -19,6 +19,9 @@ Formerly published as *Vyapar Partner*; the code, docs and UI now use the Client
 6. **Outreach** — WhatsApp templates with token substitution, single or batched `wa.me` links, and a
    backup reminder.
 7. **Voice** — optional speech capture for name and phone number.
+8. **Google Reviews** — optional CRM-linked review setup, request tracking, manual review entry,
+   response status and rating summaries. This remains an offline/manual workflow rather than a live
+   Google Business Profile API feed.
 
 Everything works after the first load, offline, from the service-worker cache.
 
@@ -47,6 +50,8 @@ Any static host works, but it must:
   relies on the worker's `skipWaiting()` + `clients.claim()` rather than `no-store`.
 - **Netlify / any static host:** deploy the repository root; `netlify.toml` adds the `no-store`
   header for `/sw.js`.
+- **Netlify private sites:** `Deploy is live` only confirms publication. Team/site SSO or password
+  protection may still require team authentication; verify public access separately.
 
 The app is **path-portable**: every UI asset is referenced deployment-relative, so it boots from the
 origin root (`http://localhost:3000/`) and from a subpath (`https://…/vyapar-crm/`) without rewrites.

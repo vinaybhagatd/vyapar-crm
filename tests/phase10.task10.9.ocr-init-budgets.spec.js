@@ -177,7 +177,9 @@ test.describe('Phase 10.9 - OCR init budgets', () => {
             await expect(page.locator('#ocr-loading-hint')).toBeHidden();
 
             await page.evaluate(() => {
-                window.__fakeWorker.onmessage({
+                const el = document.querySelector('#clienthub-lead-panel');
+                const data = window.Alpine.$data(el);
+                data.handleWorkerMessage({
                     data: {
                         status: 'INIT_PROGRESS',
                         phase: 'detector',
@@ -193,7 +195,9 @@ test.describe('Phase 10.9 - OCR init budgets', () => {
             await expect(page.locator('#ocr-status')).toHaveText('Status: LOADING');
 
             await page.evaluate(() => {
-                window.__fakeWorker.onmessage({
+                const el = document.querySelector('#clienthub-lead-panel');
+                const data = window.Alpine.$data(el);
+                data.handleWorkerMessage({
                     data: { status: 'READY', message: 'Models loaded and sessions created successfully' }
                 });
             });
@@ -222,7 +226,7 @@ test.describe('Phase 10.9 - OCR init budgets', () => {
             expect(fs.existsSync(path.join(PROJECT_ROOT, 'vendor', 'ort', name)), `${name} must remain on disk`).toBe(true);
         }
 
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v20-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v25-cache';");
         expect(sw).not.toContain('clienthub-v15-cache');
     });
 

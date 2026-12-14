@@ -639,6 +639,29 @@
   transition: width var(--ch-duration) var(--ch-ease);
 }
 
+/* Legacy scanner field components */
+.ch-scanner-stage {
+  background: var(--ch-surface);
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-card);
+  overflow: hidden;
+}
+
+.ch-input {
+  background: var(--ch-surface);
+  border: 1px solid var(--ch-hairline);
+  border-radius: var(--ch-radius-control);
+  color: var(--ch-text-primary);
+  padding: 8px 12px;
+  font-size: var(--ch-text-input);
+}
+
+.ch-input:focus {
+  outline: none;
+  border-color: var(--ch-accent);
+  box-shadow: 0 0 0 3px var(--ch-accent-tint);
+}
+
 /* ── Live scanner ────────────────────────────────────────────────────────── */
 /* The viewfinder is a 4:3 window on the camera. It is flat (hairline + 5 %
    fill) and letterboxes with the dark surface token, so a portrait phone

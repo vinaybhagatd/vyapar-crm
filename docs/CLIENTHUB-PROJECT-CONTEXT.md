@@ -1,9 +1,10 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-06 (Task 10.9)
-**Repository HEAD:** `main` after Task 10.9 OCR init budgets — previous code commit
-`1e8c8ca` (`fix(ui): reference every asset relative to the deployment path`)
-**Working tree at last audit:** clean (73/73 Playwright green)
+**Last updated:** 2026-12-11
+**Repository HEAD:** `main` at `c1cc97d` (`feat(clienthub): add Google Reviews and fix voice capture`)
+**Remote:** `origin/main`
+**Working tree at last audit:** feature commit clean; unrelated pre-existing untracked/modified files remain
+**Latest verification:** 8 targeted Playwright tests green for Voice Capture, workspace tabs and cache bump
 **Resume point:** Phase 10 is complete (Tasks 10.1–10.9) and Task 7.5.1 (header) is complete.
 Next work needs a new task specification. See §Current Task.
 
@@ -390,7 +391,9 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**GREEN — 73 passed / 0 failed, 2026-12-06, on the current `main`.**
+**Local suite green — 112 passed / 0 failed, 2026-12-14.**
+The authenticated production-only Netlify spec is excluded from the local `tests/` gate because the
+MABS Team site remains intentionally private under SSO.
 
 ```bash
 npx playwright test                                  # full suite (gate)
@@ -432,6 +435,8 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase10.task10.7.subpath-portability.spec.js` | No root-absolute asset refs; app boots, styles, mounts and registers its SW from a `/vyapar-crm/` prefix with zero 404s |
 | `phase10.task10.8.workspace-tabs.spec.js` | Accessible 3-tab workspace: ARIA wiring, 44 px tab targets, all panels visible on desktop, one panel at a time on a phone, bottom-nav tab switching, save/persistence/delete across tabs, markup hygiene |
 | `phase10.task10.9.ocr-init-budgets.spec.js` | Init budgets cover the real phase payload at the 0.25 MB/s floor; `INIT_PROGRESS` arrives before `READY`; first-run hint shows/hides without changing `#ocr-status`; SW precaches only the jsep variant and bumps to `v16`; markup hygiene |
+| `google-reviews.spec.js` | Google Reviews panel setup, review entry, summary and Place-ID review link |
+| `phase8.voice-capture.spec.js` | Unsupported browser status, voice transcript autofill, fragmented transcript cleanup, Save Lead persistence and Reset Lead clearing |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -794,6 +799,26 @@ Gate: **64/64**.
 
 ---
 
+## 2026-12-11 — Google Reviews, Voice Capture repair, commit and Netlify deploy
+
+- Google Reviews integration was added across `google-reviews.js`, `crm-lead-schema.js`,
+  `crm-lead-store.js`, `index.html`, `sw.js`, and `tests/google-reviews.spec.js`.
+- Voice Capture was repaired for microphone permission preflight, clear errors, safe recognition
+  teardown, fragment merging, repeated-name cleanup, spoken digit expansion and a stable field
+  apply window.
+- Save Lead and Reset Lead were repaired and added to focused Playwright coverage.
+- Targeted Voice Capture/workspace/cache validation passed: **8 tests / 0 failures**.
+- PWA cache advanced to `clienthub-v25-cache`.
+- Commit `c1cc97d` (`feat(clienthub): add Google Reviews and fix voice capture`) was pushed to
+  `origin/main`; `main` tracks `origin/main`.
+- Netlify production deploy `6b1c30324718de1e9b465d28` completed live for project
+  `clienthub-crm`. Public URL: `https://clienthub-crm.netlify.app/`.
+- Netlify public access remained disabled by MABS Team SSO policy at the user's explicit request
+  (`Keep private`). Public verification must not claim anonymous access.
+- Persistent handover: `docs/HANDOVER.md`.
+
+---
+
 ## Release Checklist
 
 Run in order; stop at the first failure.
@@ -803,7 +828,7 @@ Run in order; stop at the first failure.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
 - [ ] Full gate green: `npx playwright test` → expect 73/73 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v16-cache`).
+      (currently `clienthub-v25-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.
