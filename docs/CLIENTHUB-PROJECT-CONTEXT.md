@@ -1,12 +1,12 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-11
-**Repository HEAD:** `main` at `c1cc97d` (`feat(clienthub): add Google Reviews and fix voice capture`)
+**Last updated:** 2026-12-16
+**Repository HEAD:** `main` at `6119b8b` (`feat(scanner): redesign business card scanner with HubSpot-style stages`)
 **Remote:** `origin/main`
-**Working tree at last audit:** feature commit clean; unrelated pre-existing untracked/modified files remain
-**Latest verification:** 8 targeted Playwright tests green for Voice Capture, workspace tabs and cache bump
-**Resume point:** Phase 10 is complete (Tasks 10.1–10.9) and Task 7.5.1 (header) is complete.
-Next work needs a new task specification. See §Current Task.
+**Working tree at last audit:** Task 14.1 commit clean; unrelated pre-existing untracked/modified files remain
+**Latest verification:** 117 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
+**Resume point:** Task 14.1 (HubSpot-style business card scanner) is complete.
+No task is open; choose the next roadmap item before writing code. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
 > "Current Task", "Playwright Status" and "Known Issues" sections whenever they change.
@@ -16,36 +16,32 @@ Next work needs a new task specification. See §Current Task.
 
 ## Resume Brief (read this first)
 
-State at session close, 2026-12-05:
+State at session close, 2026-12-16:
 
-- **Shipped:** `72bde6c` (OCR wiring), the Task 10.2 docs pass, `a116b7b` (hygiene), the Task 10.4
-  quantised-recognition-model change, Task 10.5 photo conditioning + CJK evidence, Task 7.5.1
-  header modernization, Task 10.6 GitHub Pages deploy fix (`lfs: true` + Pages source switched to
-  `build_type: workflow`), and Task 10.7 subpath-portable asset paths. All on `main`.
-- **Gate:** `npx playwright test` → 73 passed / 0 failed. Tree clean.
-- **The live site now works end to end.** `https://vinaybhagatd.github.io/vyapar-crm/` serves the real
-  models (4.7 MB detection, 37.6 MB INT8 recognition), the worker reports `Models loaded and sessions
-  created successfully`, and — after Task 10.7 — Alpine mounts, Tailwind applies and every CRM module
-  loads under the `/vyapar-crm/` prefix.
-- **Real inference is live.** `INIT` reports `READY — Models loaded and sessions created
-  successfully` in ~2.7 s (was ~5.0 s on the float model; fallback mode is ~2 s). The 37.6 MB INT8
-  recognition model loads over `npx serve .`; a synthetic business card returns
-  `Rahul Sharma / Sharma Retail & Logistics / +919876543210 / rahul@sharmatraders.in`
-  at 100 confidence with zero console errors.
-- **Do not regress:** the 30 s / 120 s init budgets, model-derived recognition height (32 px),
-  the 6,625-class dictionary, and `padRecognitionBox` are all load-bearing. Each was required to
-  get correct text; removing any one returns garbled output. Photo conditioning must also stay
-  identity-preserving for straight, well-lit cards — the identity path is asserted in
+- **Latest shipped:** `6119b8b` — Task 14.1 HubSpot-style business card scanner across the
+  `capture` → `scanning` → `review` stages inside `#ch-card-scanner`. Scanner CSS lives in
+  `src/styles/tokens.css` under `ch-hs-*` classes; cache is `clienthub-v26-cache`; five new guards
+  in `tests/phase14.task14.1.hubspot-scanner.spec.js`. Previous: `49b954c` Netlify docs follow-up,
+  `ec721c1` Tailwind rebuild / voice stabilization, `c1cc97d` Google Reviews + voice capture repair.
+- **Gate:** `npx playwright test tests/ --reporter=line` → **117 passed / 0 failed** (local suite).
+  Plain `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 production Netlify
+  checks behind MABS Team SSO) and is not the local gate. On a loaded machine the heavy OCR specs
+  can time out once; re-run a failure in isolation before treating it as a regression.
+- **Deployment:** Netlify `https://clienthub-crm.netlify.app/` stays private under MABS Team SSO
+  (do not claim anonymous access). GitHub Pages serves the app at
+  `https://vinaybhagatd.github.io/vyapar-crm/` with real ONNX inference (`READY — Models loaded and
+  sessions created successfully`, ~2.7 s on the INT8 recognition model).
+- **Scanner guardrails to keep:** `index.html` may contain no `<style>`; every static class must
+  resolve from `vendor/tailwind.css` or `src/styles/tokens.css` (Phase 12.4); `#scan-card-btn` is
+  pinned blue `.ch-btn-primary` "Scan Card"; the Phase 6.4 review buttons "Save Lead to CRM" and
+  "Save & Queue WhatsApp" remain alongside the sticky header's "Save Contact". Full deviations from
+  the HubSpot brief are recorded in `docs/TASK-14.1-HUBSPOT-SCANNER.md` §3.
+- **Do not regress:** the 180 s / 300 s OCR init budgets at the 0.25 MB/s floor, model-derived
+  recognition height (32 px), the 6,625-class dictionary, and `padRecognitionBox`. Photo
+  conditioning must stay identity-preserving for straight, well-lit cards — asserted in
   `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js`.
-- **Verification harness is a spec, not a script.** Re-run
-  `npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js` for the end-to-end
-  scan → lead path and `…task10.5.ocr-accuracy-breadth.spec.js` for rotated/noisy/CJK cards.
-  Both start their own server on an ephemeral port and need no manual setup.
-  Scratch probes from this session lived in `%TEMP%\opencode\` and are disposable.
-- **Docs now match the code.** `DESIGN.md` (v1.3), `README.md` and every `docs/PHASE-*.md` describe
-  what ships; the 0-byte placeholders are gone and four misleading phase filenames were renamed.
-- **Next action:** Phase 10 is closed. Pick the next roadmap item (no task is specified yet);
-  nothing is blocked.
+- **Next action:** no task is open. Pick the next roadmap item before writing code; nothing is
+  blocked.
 
 ---
 
@@ -167,6 +163,13 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | 10.3 | Repository hygiene (superseded workers, `.bak`, empty text files) | **Complete — `a116b7b`, no behaviour change** |
 | 10.4 | Recognition model size / offline-cache strategy | **Complete — INT8 QDQ model, 111.6 MB → 37.6 MB, text-identical** |
 | 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | **Complete — deskew + contrast conditioning, CJK asserted, `clienthub-v12-cache`** |
+| 10.6–10.9 | Pages deploy, subpath portability, workspace tabs, OCR init budgets, header modernization | **Complete (all on `main`; `clienthub-v16-cache` era)** |
+
+**Phase 14 — HubSpot-style business card scanner: Task 14.1 complete (2026-12-16).**
+
+| Task | Scope | State |
+| :--- | :--- | :--- |
+| 14.1 | Three-stage business card scanner (capture / scanning / review) | **Complete — `6119b8b`, guarded by `tests/phase14.task14.1.hubspot-scanner.spec.js`** |
 
 Phase 5 detail, for reference:
 
@@ -197,9 +200,26 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
+**None open.** Task 14.1 (HubSpot-style business card scanner) shipped 2026-12-16 (`6119b8b`).
+Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
 2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
 Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 14.1 — HubSpot-style business card scanner — COMPLETE (gate 117/117).**
+
+- Restyled the inline scanner in `#ch-card-scanner` as `capture` → `scanning` → `review`:
+  dark `#0B1623` viewfinder with CR80 1.75:1 reticle, four white corner brackets turning emerald
+  when aligned, helper/progress pills, `#0F1E2E` dock with 72 px shutter and blue `#scan-card-btn`;
+  review uses a sticky white Retake / Review Contact / Save Contact header, collapsible thumbnail,
+  five property rows (`ch-hs-field`, 16 px inputs, confidence dots, clear buttons, 44 px taps),
+  snippet chips with an assign-to-field selector, and the existing footer save actions.
+- Scanner CSS is appended to `src/styles/tokens.css` as `ch-hs-*` (no `<style>`, no new file, no
+  external URL); `sw.js` bumps `clienthub-v26-cache` and eight cache-literal pins updated together.
+- `window.cardScannerComponent` moves `stage` from `"idle"` to `"capture"` and adds `cardAligned`,
+  `thumbExpanded`, `openCamera()`, `openGallery()`, `clearField()`, `fieldState()`,
+  `assignChipToField()`. The dead duplicate `cardScannerComponent()` block was removed.
+- Five new Playwright tests in `tests/phase14.task14.1.hubspot-scanner.spec.js`; full local suite
+  117 passed / 0 failed. Details and guard-driven deviations: `docs/TASK-14.1-HUBSPOT-SCANNER.md`.
 
 **Task 10.9 — OCR init budgets and first-run loading feedback — COMPLETE (gate 73/73).**
 
@@ -391,12 +411,12 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**Local suite green — 112 passed / 0 failed, 2026-12-14.**
+**Local suite green — 117 passed / 0 failed, 2026-12-16.**
 The authenticated production-only Netlify spec is excluded from the local `tests/` gate because the
 MABS Team site remains intentionally private under SSO.
 
 ```bash
-npx playwright test                                  # full suite (gate)
+npx playwright test tests/ --reporter=line           # local gate (117 tests)
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
 npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 npx playwright test tests/phase5.task5.3.review-workflow.spec.js
@@ -406,7 +426,7 @@ npm run test:worker                                  # 5.2.5 + 5.2.6 + 5.2.7
 Config (`playwright.config.js`): `webServer: npx serve .` on port 3000,
 `reuseExistingServer: true`, no `projects` block → default Chromium.
 
-Suite runtime is ~1.3 min (quiet machine) with two specs loading live ONNX sessions (10.1 and 10.5);
+Suite runtime is ~2–3 min (quiet machine) with two specs loading live ONNX sessions (10.1 and 10.5);
 every other spec still exercises the fallback path. On a loaded machine the heavy specs can hit
 their timeouts, so re-run a failure in isolation before treating it as a regression. The count
 includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
@@ -437,6 +457,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase10.task10.9.ocr-init-budgets.spec.js` | Init budgets cover the real phase payload at the 0.25 MB/s floor; `INIT_PROGRESS` arrives before `READY`; first-run hint shows/hides without changing `#ocr-status`; SW precaches only the jsep variant and bumps to `v16`; markup hygiene |
 | `google-reviews.spec.js` | Google Reviews panel setup, review entry, summary and Place-ID review link |
 | `phase8.voice-capture.spec.js` | Unsupported browser status, voice transcript autofill, fragmented transcript cleanup, Save Lead persistence and Reset Lead clearing |
+| `phase14.task14.1.hubspot-scanner.spec.js` | Three-stage scanner: local CSS/cache, capture viewfinder geometry + 72 px shutter, scanning reticle/scan line, review sticky header + fields + snippets + lead save, 44 px taps / no overflow |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -476,7 +497,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v16-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v26-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
@@ -821,6 +842,39 @@ Gate: **64/64**.
 
 ---
 
+### 2026-12-16 — Task 14.1: HubSpot-style business card scanner
+
+- Redesigned the inline scanner in `#ch-card-scanner` as three stages:
+  - **capture** — dark `#0B1623` viewfinder, top bar (close / "Scan Business Card" / upload),
+    CR80 `1.75:1` card reticle with four corner brackets, helper pill, OCR engine badge, and the
+    `#0F1E2E` dock with 72 px shutter and blue `#scan-card-btn`.
+  - **scanning** — emerald aligned brackets, coral→teal scan line (`chHsScanSweep`), pulsing
+    progress pill "Extracting contact details..." (`role="status"`).
+  - **review** — sticky white Retake / Review Contact / Save Contact header, collapsible
+    `OCR Extracted` thumbnail, five labelled fields (`ch-hs-field`, 16 px inputs, confidence dots,
+    clear `×`, 44 px taps), snippet chips with assign-to-field selector, and the existing
+    "Save Lead to CRM" / "Save & Queue WhatsApp" footer actions.
+- Scanner CSS was appended to `src/styles/tokens.css` as `ch-hs-*` with HubSpot-inspired variables
+  on `#ch-card-scanner`; `index.html` still has no `<style>` and no external URLs, and every static
+  class still resolves under the Phase 12.4 Tailwind-build guard.
+- `window.cardScannerComponent` now starts at `stage: "capture"`, exposes `cardAligned`,
+  `thumbExpanded`, `openCamera()`, `openGallery()`, `clearField()`, `fieldState()` and
+  `assignChipToField()`, and keeps OCR worker/lead persistence paths intact. Removed the dead
+  duplicate `function cardScannerComponent()` script block that was overwritten by
+  `window.cardScannerComponent`.
+- `sw.js` `CACHE_NAME` advanced `clienthub-v25-cache` → `clienthub-v26-cache`; the eight cache
+  literal pins in existing specs were updated in the same commit.
+- New `tests/phase14.task14.1.hubspot-scanner.spec.js` (5 tests); local gate
+  `npx playwright test tests/ --reporter=line` → **117 passed / 0 failed**. (One isolated
+  `phase12.6` timeout in an overloaded first run passed in isolation and in the rerun.)
+- Commit `6119b8b` (`feat(scanner): redesign business card scanner with HubSpot-style stages`).
+  Not pushed yet.
+- Guard-driven deviations from the original HubSpot brief (no `<style>`, blue `#scan-card-btn`,
+  footer save buttons retained, inline rather than modal, native capture input kept) are recorded
+  in `docs/TASK-14.1-HUBSPOT-SCANNER.md` §3.
+
+---
+
 ## Release Checklist
 
 Run in order; stop at the first failure.
@@ -828,9 +882,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test` → expect 73/73 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 117/117 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v25-cache`).
+      (currently `clienthub-v26-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

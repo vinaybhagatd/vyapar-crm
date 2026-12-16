@@ -16,25 +16,41 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-06, Task 10.9)
+## Where we left off (2026-12-16, Task 14.1)
+
+- **Task 14.1 is complete (`6119b8b`, not yet pushed): HubSpot-style business card scanner** in
+  `#ch-card-scanner` across `capture` → `scanning` → `review`:
+  - capture: dark `#0B1623` viewfinder, CR80 1.75:1 reticle with four corner brackets, helper pill,
+    `#0F1E2E` dock with 72 px white shutter and blue `#scan-card-btn`;
+  - scanning: emerald aligned brackets, coral→teal `chHsScanSweep` scan line, "Extracting contact
+    details..." status pill;
+  - review: sticky white Retake / Review Contact / Save Contact header, collapsible `OCR Extracted`
+    thumbnail, five `ch-hs-field` rows with confidence dots + clear buttons, snippet chips with
+    assign-to-field selector, and the existing "Save Lead to CRM" / "Save & Queue WhatsApp" buttons.
+- Scanner CSS is appended to `src/styles/tokens.css` as `ch-hs-*` classes (no `<style>` in
+  `index.html`, no separate asset, no external URL). `sw.js` uses `clienthub-v26-cache`; eight
+  cache-literal pins were updated in the same commit. Guard-driven deviations from the original
+  brief are in `docs/TASK-14.1-HUBSPOT-SCANNER.md` §3.
+- **Gate:** `npx playwright test tests/ --reporter=line` → **117 passed / 0 failed**. Plain
+  `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 SSO-protected Netlify
+  production checks that time out unauthenticated; not part of the local gate).
+- **Still true:** `index.html` may contain no `<style>` (7.5.1 guard); every static class must
+  resolve from `vendor/tailwind.css` or `src/styles/tokens.css` (12.4 guard); `#scan-card-btn` stays
+  `.ch-btn-primary` blue (12.2 pin); Phase 6.4 review buttons remain in the footer; Pages serves
+  from `/vyapar-crm/` so no root-absolute asset refs.
+- **Next action:** no task is open. Pick the next roadmap item before writing code; nothing is
+  blocked.
+
+## Earlier baseline (2026-12-06, Task 10.9)
 
 - Phase 10 is complete (Tasks 10.1–10.9).
-- **Task 10.9** fixed cold-start OCR on slow links. The 30 s detector budget also had to carry the
-  ~29.5 MB ORT WASM runtime, so that phase was 34.3 MB and aborted at ~31 s on a ~550 KB/s link.
-  Budgets are now 180 s / 300 s against a documented `INIT_BUDGET_FLOOR_BYTES_PER_SEC = 250000`;
-  the worker emits additive `INIT_PROGRESS` phases shown by `#ocr-loading-hint`; `sw.js`
-  `HEAVY_ASSETS` precaches only the jsep WASM variant (−61.4 MB of competing install traffic).
-  Measured at 550 KB/s: `READY — Models loaded and sessions created successfully` at 140.4 s.
-  `sw.js` → `clienthub-v16-cache`.
-- Gate: `npx playwright test --reporter=line` → 73 passed / 0 failed.
+- **Task 10.9** fixed cold-start OCR on slow links (180 s / 300 s budgets at the 0.25 MB/s floor);
+  `sw.js` `HEAVY_ASSETS` precaches only the jsep WASM variant.
 - **Task 10.8** restructured the workspace into an ARIA tab list (Capture / Leads / WhatsApp
-  Outreach): one panel at a time under 640 px, all three visible on wide viewports. Constraints that
-  still apply: `index.html` may contain **no `<style>`** (7.5.1 guard), and `vendor/tailwind.css` has
-  no `hidden`, `sm:block`, `sticky` or `min-h-[44px]` (see "UI, layout and tabs" in
-  `LESSONS-LEARNED.md`).
+  Outreach): one panel at a time under 640 px, all three visible on wide viewports.
 - Older context still true: Pages must stay on `build_type: workflow`; `.onnx` files are LFS objects
   (`lfs: true` required on any checkout); runtime uses `models/rec_ppocr_v4_int8.onnx`, and
   `models/rec_ppocr_v4.onnx` is the provenance/parity reference only.
-- No next task is specified. Choose the next roadmap item before writing code.
+- Gate at that time was 73 passing; historical details remain in `docs/CLIENTHUB-PROJECT-CONTEXT.md`.
 
 If the task above is still `[PASTE TASK]`, ask which roadmap item to take next; do not invent one.

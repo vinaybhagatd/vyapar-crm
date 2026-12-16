@@ -192,6 +192,38 @@ something that actually happened in this repository. Do not record speculation.
   (`window.clienthubSetTab`) that resolves `Alpine.$data(panel)` and forwards to the component method,
   with a `scrollIntoView` fallback when Alpine has not mounted.
 
+## Business card scanner lessons (Task 14.1)
+
+- **New stylesheet classes must satisfy two guards at once.** The 7.5.1 spec forbids any `<style>`
+  in `index.html`, and the 12.4 Tailwind-build spec requires every static `class="…"` token used in
+  the markup to resolve from `vendor/tailwind.css` **or** `src/styles/tokens.css` (it only recognises
+  `.ch-*` rules declared there). A separate linked scanner stylesheet failed that check; appending
+  `ch-hs-*` rules to `tokens.css` satisfies both without a new asset or cache entry.
+- **`#scan-card-btn` must stay the blue `.ch-btn-primary` "Scan Card" button.** Phase 12.2 pins its
+  computed background to `rgb(0, 102, 204)` and Phase 6.4 expects a visible button named "Scan Card"
+  on load. Pairing it with a separate 72 px white `#scan-shutter-btn` keeps both the HubSpot dock
+  look and the existing contract.
+- **Keep pinned review actions in the footer.** "Save Lead to CRM" and "Save & Queue WhatsApp" are
+  clicked by Phase 6.4; the sticky hub-style header adds "Save Contact" that dispatches the same
+  `save-scanned-lead` event rather than replacing them.
+- **Do not add a second camera stream lifecycle.** The card scanner uses native
+  `<input type="file" accept="image/*" capture="environment">`; live `getUserMedia` preview remains
+  owned by `leadBindingApp` (`#ocr-scanner`) in the Capture panel.
+- **Legacy scanner rules are dead weight, not dependencies.** `.ch-scanner-viewport`,
+  `.ch-scanner-guide` and `.ch-scan-beam` remain in `tokens.css` but are no longer referenced by
+  the markup. The legacy `.ch-scanner-*` block previously mentioned `.ch-card`/slate colours avoided
+  inside `#clienthub-lead-panel`.
+- **Delete shadowed duplicate scripts.** `function cardScannerComponent()` in an earlier `<script>`
+  was overwritten by `window.cardScannerComponent` in the next block (and spoke a stale
+  `type:'recognize'` protocol). Removing the dead definition leaves one live component.
+- **Sticky review header needs narrow-screen tuning.** With `grid-template-columns: 1fr auto 1fr`
+  the three controls wrapped at ~320–390 px; `minmax(0, 1fr) auto minmax(0, 1fr)`, clamped title font
+  and `white-space: nowrap` keep Retake / Review Contact / Save Contact on one 57 px row without
+  horizontal overflow.
+- **Current PWA cache:** `clienthub-v26-cache` (Task 14.1). The scanner CSS lives in
+  the already-precached `src/styles/tokens.css`, so no `CORE_ASSETS` entry changed — only the cache
+  name bump and the pinned literals across the eight guard specs.
+
 ## File naming conventions
 
 - **Root modules:** `crm-lead-*.js` (schema, store, dedup, export, import), `crm-whatsapp-*.js`
