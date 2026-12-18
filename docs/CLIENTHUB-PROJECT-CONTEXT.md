@@ -1,11 +1,11 @@
 # ClientHub — Project Context
 
 **Last updated:** 2026-12-18
-**Repository HEAD:** `main` at `61c4c20` (`feat(scanner): refine business card scanner UI and error states`)
+**Repository HEAD:** `main` at `2690a7f` (`feat(mobile): fill remaining touch-target and density gaps`; docs follow-up on top)
 **Remote:** `origin/main`
-**Working tree at last audit:** Task 14.2 commit clean; unrelated pre-existing untracked/modified files remain
-**Latest verification:** 124 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
-**Resume point:** Task 14.2 (HubSpot scanner UI refinement) is complete.
+**Working tree at last audit:** Task 14.3 implementation committed; unrelated pre-existing untracked/modified files remain
+**Latest verification:** 128 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
+**Resume point:** Task 14.3 (mobile responsiveness follow-up) is complete.
 No task is open; choose the next roadmap item before writing code. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -18,14 +18,14 @@ No task is open; choose the next roadmap item before writing code. See §Current
 
 State at session close, 2026-12-18:
 
-- **Latest shipped:** `61c4c20` — Task 14.2 HubSpot scanner UI refinement: clipped stage vignette,
-  AA contrast tokens and visible confidence labels, 320 px flex header, real error alert with worker
-  retry, centered 680 px desktop capture and 960 px two-column review, snippet target hints, scanning
-  dock lock, full-width phone save actions. Cache is `clienthub-v27-cache`; seven new guards in
-  `tests/phase14.task14.2.hubspot-scanner-refinement.spec.js`. Previous: `6119b8b` Task 14.1
-  three-stage scanner, `49b954c` Netlify docs follow-up, `ec721c1` Tailwind rebuild / voice
-  stabilization, `c1cc97d` Google Reviews + voice capture repair.
-- **Gate:** `npx playwright test tests/ --reporter=line` → **124 passed / 0 failed** (local suite).
+- **Latest shipped:** `2690a7f` — Task 14.3 mobile responsiveness follow-up: compact non-Capture tabs
+  hide the 448-525 px scanner block, `.ch-tap` / `.ch-check` helpers bring every CRM and WhatsApp
+  control to >= 44 px at 320/390 px, and the 320 px dock keeps "Scan Card" on one line at 44 px.
+  Cache is `clienthub-v28-cache`; four new guards in
+  `tests/phase14.task14.3.mobile-responsiveness.spec.js`. Previous: `61c4c20` Task 14.2 HubSpot
+  scanner UI refinement, `6119b8b` Task 14.1 three-stage scanner, `49b954c` Netlify docs follow-up,
+  `ec721c1` Tailwind rebuild / voice stabilization, `c1cc97d` Google Reviews + voice capture repair.
+- **Gate:** `npx playwright test tests/ --reporter=line` → **128 passed / 0 failed** (local suite).
   Plain `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 production Netlify
   checks behind MABS Team SSO) and is not the local gate. On a loaded machine the heavy OCR specs
   can time out once; re-run a failure in isolation before treating it as a regression.
@@ -87,7 +87,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v27-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
+| Offline cache | `sw.js`, cache name `clienthub-v28-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -169,12 +169,13 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | 10.5 | OCR accuracy breadth (photos, rotation, non-Latin) | **Complete — deskew + contrast conditioning, CJK asserted, `clienthub-v12-cache`** |
 | 10.6–10.9 | Pages deploy, subpath portability, workspace tabs, OCR init budgets, header modernization | **Complete (all on `main`; `clienthub-v16-cache` era)** |
 
-**Phase 14 — HubSpot-style business card scanner: Tasks 14.1–14.2 complete (2026-12-18).**
+**Phase 14 — HubSpot-style business card scanner + mobile polish: Tasks 14.1–14.3 complete (2026-12-18).**
 
 | Task | Scope | State |
 | :--- | :--- | :--- |
 | 14.1 | Three-stage business card scanner (capture / scanning / review) | **Complete — `6119b8b`, guarded by `tests/phase14.task14.1.hubspot-scanner.spec.js`** |
 | 14.2 | Scanner UI refinement (vignette, contrast, error state, desktop composition, mobile polish) | **Complete — `61c4c20`, guarded by `tests/phase14.task14.2.hubspot-scanner-refinement.spec.js`** |
+| 14.3 | Remaining mobile gaps: 44 px CRM/WhatsApp targets, compact scanner density, 320 px dock | **Complete — `2690a7f`, guarded by `tests/phase14.task14.3.mobile-responsiveness.spec.js`** |
 
 Phase 5 detail, for reference:
 
@@ -205,11 +206,29 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 14.2 (scanner UI refinement) shipped 2026-12-18 (`61c4c20`).
+**None open.** Task 14.3 (mobile responsiveness follow-up) shipped 2026-12-18 (`2690a7f`).
+Task 14.2 (scanner UI refinement) shipped 2026-12-18 (`61c4c20`);
 Task 14.1 (HubSpot-style business card scanner) shipped 2026-12-16 (`6119b8b`).
 Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
 2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
 Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 14.3 — Mobile responsiveness follow-up — COMPLETE (gate 128/128).**
+
+- `#ch-card-scanner` gained `x-show="!isCompactViewport || activeTab === 'capture'"`; compact CRM and
+  WhatsApp tabs no longer reserve the 448-525 px scanner above the workspace, while Capture and
+  desktop (>= 640 px) keep it visible with state preserved.
+- Added top-level `.ch-tap` and `.ch-check` helpers in `src/styles/tokens.css`, sized only under
+  `@media (max-width: 639px), (pointer: coarse)`: `.ch-tap` gets 44 x 44 minimums, `.ch-check`
+  becomes a 44 px label row with a 20 px checkbox. Applied to CRM exports/refresh/Open Review/Clear
+  Filters, saved-lead row actions, five WhatsApp token chips, Open Next/Batch Open/Reset session, and
+  both queue checkbox labels; CRM action rows wrap at 320 px.
+- `@media (max-width: 359px)` tightens the dock to 6 px gaps / 10 px padding and renders
+  `.ch-hs-dock__primary` at 12 px / 8 px inline padding with `white-space: nowrap`, so "Scan Card"
+  stays one line at 74 x 44 px beside the unchanged 72 px shutter.
+- `sw.js` cache `clienthub-v27-cache` -> `clienthub-v28-cache`; 10 existing cache pins updated.
+- Four new Playwright tests in `tests/phase14.task14.3.mobile-responsiveness.spec.js`; full local
+  suite 128 passed / 0 failed. Details: `docs/TASK-14.3-MOBILE-RESPONSIVENESS.md`.
 
 **Task 14.2 — HubSpot scanner UI refinement — COMPLETE (gate 124/124).**
 
@@ -437,12 +456,12 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**Local suite green — 124 passed / 0 failed, 2026-12-18.**
+**Local suite green — 128 passed / 0 failed, 2026-12-18.**
 The authenticated production-only Netlify spec is excluded from the local `tests/` gate because the
 MABS Team site remains intentionally private under SSO.
 
 ```bash
-npx playwright test tests/ --reporter=line           # local gate (124 tests)
+npx playwright test tests/ --reporter=line           # local gate (128 tests)
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
 npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 npx playwright test tests/phase5.task5.3.review-workflow.spec.js
@@ -485,6 +504,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase8.voice-capture.spec.js` | Unsupported browser status, voice transcript autofill, fragmented transcript cleanup, Save Lead persistence and Reset Lead clearing |
 | `phase14.task14.1.hubspot-scanner.spec.js` | Three-stage scanner: local CSS/cache, capture viewfinder geometry + 72 px shutter, scanning reticle/scan line, review sticky header + fields + snippets + lead save, 44 px taps / no overflow |
 | `phase14.task14.2.hubspot-scanner-refinement.spec.js` | Clipped vignette stacking, AA contrast / status labels / `jobTitle` / no-text badge, 320 px header + stacked actions + clear disc, failure alert/retry/capture stay, snippet target + scanning lock, desktop 680/960 px two-column |
+| `phase14.task14.3.mobile-responsiveness.spec.js` | `.ch-tap` / `.ch-check` static contract + cache v28, compact scanner hidden outside Capture and restored on Capture/desktop, >= 44 px CRM/WhatsApp controls at 320/390 px across seeded states, 320 px dock one-line Scan Card with 72 px shutter and no overflow |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -524,7 +544,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v27-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v28-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
@@ -932,6 +952,31 @@ Gate: **64/64**.
 
 ---
 
+### 2026-12-18 - Task 14.3: mobile responsiveness follow-up
+
+- Closed the three gaps from the 320 / 390 / 768 / 1280 audit without adding a stylesheet,
+  dependency, backend, or capture/CRM/WhatsApp business-logic change.
+- `#ch-card-scanner` now uses `x-show="!isCompactViewport || activeTab === 'capture'"`, so compact
+  CRM and WhatsApp tabs no longer carry the 448-525 px scanner block above the workspace; Capture
+  and desktop keep it visible and state is preserved while hidden. Global status/review/backup
+  feedback remains outside the panels per Task 10.8.
+- `.ch-tap` / `.ch-check` top-level classes in `src/styles/tokens.css` apply 44 x 44 minimums only
+  under `@media (max-width: 639px), (pointer: coarse)`. Applied to CRM header exports/refresh, Open
+  Review Page, Clear Filters, saved-lead row actions, five WhatsApp token chips, Open Next/Batch
+  Open/Reset session; both queue checkboxes sit in 44 px `.ch-check` label rows with 20 px boxes.
+  CRM action rows gained `flex-wrap`.
+- 320 px dock: `@media (max-width: 359px)` tightens dock gap/padding and primary button inline
+  padding/font; `white-space: nowrap` keeps "Scan Card" one line at 74 x 44 px; 72 px shutter
+  unchanged.
+- `sw.js` `CACHE_NAME` advanced `clienthub-v27-cache` → `clienthub-v28-cache`; 10 existing spec pins
+  updated in the same commit.
+- New `tests/phase14.task14.3.mobile-responsiveness.spec.js` (4 tests); full local gate
+  `npx playwright test tests/ --reporter=line` → **128 passed / 0 failed**.
+- Commit `2690a7f` (`feat(mobile): fill remaining touch-target and density gaps`).
+  Not pushed/deployed by this task; site remains private under MABS Team SSO.
+
+---
+
 ## Release Checklist
 
 Run in order; stop at the first failure.
@@ -939,9 +984,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 124/124 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 128/128 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v27-cache`).
+      (currently `clienthub-v28-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

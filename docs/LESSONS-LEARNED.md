@@ -373,6 +373,22 @@ something that actually happened in this repository. Do not record speculation.
 - **Row tints with CSS transitions need polling in Playwright.** Reading `getComputedStyle` in the
   same tick as an Alpine class change races the 120 ms `background-color` transition; use
   `expect(locator).toHaveCSS(...)` rather than a one-shot `evaluate` snapshot.
+- **Size secondary controls with a scoped helper, not by widening every selector.** Existing rules
+  already gave CRM/WhatsApp `input`/`select` a 44 px minimum but left buttons, links and checkbox
+  inputs small. `.ch-tap` / `.ch-check` in `tokens.css` under `@media (max-width: 639px),
+  (pointer: coarse)` fixes only compact/coarse surfaces; desktop fine-pointer `.ch-btn` stays 36 px
+  and `.ch-tap` keeps its inline-flex/nowrap base. Mark checkbox labels as the tap target (44 px
+  row, 20 px box) rather than inflating the raw checkbox input.
+- **Alpine `x-show` on a nested component sees parent scope.** `#ch-card-scanner` keeps its own
+  `x-data="cardScannerComponent()"` but can use `!isCompactViewport || activeTab === 'capture'`
+  from `leadBindingApp()` because Alpine merges the data stack. Hidden elements remain in DOM, so
+  state survives tab switches; keep the global status/review/backup feedback outside panels per
+  Task 10.8.
+- **Do not assert exact vertical reclamation from a hidden sibling.** Alpine `x-show` sets
+  `display: none` without the `hidden` attribute, so Tailwind `space-y` and async OCR hint rows can
+  shift the measured delta by 30-50 px. Assert the scanner is hidden, the tablist moves up by most
+  of its block (with documented tolerance), and rely on no-overflow / visibility checks instead of
+  brittle single-pixel layout snapshots.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
