@@ -104,12 +104,13 @@
             <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback" class="ch-panel ch-panel--info">
             </p>
 
-            <section id="ch-card-scanner" x-data="cardScannerComponent()" x-init="initScanner()"
-                class="ch-scanner-stage">
+            <section id="ch-card-scanner" x-data="cardScannerComponent()" x-init="startScanner()"
+                class="ch-scanner-stage" :class="stage === 'review' ? 'is-review-stage' : ''">
                 <h2 class="sr-only">Business Card Scanner</h2>
 
                 <!-- Stage 1 & 2: immersive viewfinder + scanning overlay -->
-                <div x-show="stage !== 'review'" class="ch-hs-viewfinder">
+                <div x-show="stage !== 'review'" class="ch-hs-viewfinder"
+                    :aria-busy="stage === 'scanning' ? 'true' : 'false'">
                     <div class="ch-hs-viewfinder__bar">
                         <button type="button" class="ch-hs-icon-btn" aria-label="Close scanner" @click="resetScanner()">
                             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
@@ -118,7 +119,8 @@
                             </svg>
                         </button>
                         <span class="ch-hs-viewfinder__title">Scan Business Card</span>
-                        <button type="button" class="ch-hs-icon-btn" aria-label="Upload a card photo" @click="openGallery()">
+                        <button type="button" class="ch-hs-icon-btn" aria-label="Upload a card photo"
+                            :disabled="stage === 'scanning'" @click="openGallery()">
                             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
@@ -147,21 +149,32 @@
                             <span>Extracting contact details...</span>
                         </div>
 
-                        <span class="ch-badge ch-hs-engine-badge" :class="workerReady ? 'ch-badge--ready' : ''"
-                            x-text="workerReady ? 'OCR Engine Ready' : 'Loading OCR...'"></span>
+                        <span class="ch-badge ch-hs-engine-badge"
+                            :class="workerFailed ? 'ch-hs-engine-badge--error' : (workerReady ? 'ch-badge--ready' : '')"
+                            x-text="workerFailed ? 'OCR unavailable' : (workerReady ? 'OCR Engine Ready' : 'Loading OCR...')"></span>
+
+                        <div class="ch-hs-error" role="alert" x-show="error">
+                            <p class="ch-hs-error__text" x-text="error"></p>
+                            <div class="ch-hs-error__actions">
+                                <button type="button" class="ch-hs-error__btn" x-show="workerFailed"
+                                    @click="retryWorker()">Retry OCR</button>
+                                <button type="button" class="ch-hs-error__btn" @click="openGallery()">Choose another photo</button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="ch-hs-dock">
-                        <button type="button" id="scan-gallery-btn" class="ch-hs-dock__side" @click="openGallery()">
+                        <button type="button" id="scan-gallery-btn" class="ch-hs-dock__side"
+                            :disabled="stage === 'scanning'" @click="openGallery()">
                             <span>Upload</span>
                             <span class="ch-hs-dock__side-sub">from gallery</span>
                         </button>
                         <button type="button" id="scan-shutter-btn" class="ch-hs-shutter"
-                            aria-label="Capture business card" @click="openCamera()">
+                            aria-label="Capture business card" :disabled="stage === 'scanning'" @click="openCamera()">
                             <span class="ch-hs-shutter__core" aria-hidden="true"></span>
                         </button>
                         <button id="scan-card-btn" type="button" class="ch-btn-primary ch-hs-dock__primary"
-                            @click="openCamera()">
+                            :disabled="stage === 'scanning'" @click="openCamera()">
                             Scan Card
                         </button>
                     </div>
@@ -183,122 +196,148 @@
                         </button>
                     </div>
 
-                    <!-- Collapsible card thumbnail banner -->
-                    <div class="ch-hs-thumb">
-                        <img :src="previewDataUrl" alt="Scanned business card thumbnail" class="ch-hs-thumb__img"
-                            x-show="previewDataUrl" />
-                        <div class="ch-hs-thumb__meta">
-                            <span class="ch-hs-badge">OCR Extracted</span>
-                            <span class="ch-hs-thumb__hint"
-                                x-text="thumbExpanded ? 'Tap to collapse the card' : 'Tap to verify against the original'"></span>
-                        </div>
-                        <button type="button" id="scan-thumb-toggle" class="ch-hs-thumb__toggle"
-                            :aria-expanded="thumbExpanded ? 'true' : 'false'"
-                            @click="thumbExpanded = !thumbExpanded"
-                            x-text="thumbExpanded ? 'Hide card' : 'Show card'"></button>
-                    </div>
-                    <div class="ch-hs-thumb__full" x-show="thumbExpanded && previewDataUrl">
-                        <img :src="previewDataUrl" alt="Expanded scanned business card" />
-                    </div>
-
-                    <!-- HubSpot property field stack -->
-                    <div class="ch-hs-form-card">
-                        <div class="ch-hs-field">
-                            <div class="ch-hs-field__head">
-                                <label for="scan-field-name" class="ch-hs-field__label">Full Name</label>
-                                <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('name')" aria-hidden="true"></span>
+                    <div class="ch-hs-review__layout">
+                        <div class="ch-hs-review__media">
+                            <!-- Collapsible card thumbnail banner -->
+                            <div class="ch-hs-thumb">
+                                <img :src="previewDataUrl" alt="Scanned business card thumbnail" class="ch-hs-thumb__img"
+                                    x-show="previewDataUrl" />
+                                <div class="ch-hs-thumb__meta">
+                                    <span class="ch-hs-badge" :class="ocrText ? '' : 'ch-hs-badge--empty'"
+                                        x-text="ocrText ? 'OCR Extracted' : 'No text detected'"></span>
+                                    <span class="ch-hs-thumb__hint"
+                                        x-text="thumbExpanded ? 'Tap to collapse the card' : 'Tap to verify against the original'"></span>
+                                </div>
+                                <button type="button" id="scan-thumb-toggle" class="ch-hs-thumb__toggle"
+                                    :aria-expanded="thumbExpanded ? 'true' : 'false'"
+                                    @click="thumbExpanded = !thumbExpanded"
+                                    x-text="thumbExpanded ? 'Hide card' : 'Show card'"></button>
                             </div>
-                            <div class="ch-hs-field__body">
-                                <input id="scan-field-name" type="text" class="ch-hs-field__input"
-                                    x-model="mappedLead.name" @focus="activeTargetField = 'name'" />
-                                <button type="button" class="ch-hs-field__clear" aria-label="Clear full name"
-                                    x-show="mappedLead.name" @click="clearField('name')">&times;</button>
+                            <div class="ch-hs-thumb__full" x-show="thumbExpanded && previewDataUrl">
+                                <img :src="previewDataUrl" alt="Expanded scanned business card" />
                             </div>
                         </div>
 
-                        <div class="ch-hs-field">
-                            <div class="ch-hs-field__head">
-                                <label for="scan-field-email" class="ch-hs-field__label">Email</label>
-                                <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('email')" aria-hidden="true"></span>
+                        <div class="ch-hs-review__details">
+                            <!-- HubSpot property field stack -->
+                            <div class="ch-hs-form-card">
+                                <div class="ch-hs-field" :class="activeTargetField === 'name' ? 'is-target' : ''">
+                                    <div class="ch-hs-field__head">
+                                        <label for="scan-field-name" class="ch-hs-field__label">Full Name</label>
+                                        <span class="ch-hs-confidence" :class="'ch-hs-confidence--' + fieldState('name')">
+                                            <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('name')" aria-hidden="true"></span>
+                                            <span class="ch-hs-field__status" x-text="fieldStatus('name')"></span>
+                                        </span>
+                                    </div>
+                                    <div class="ch-hs-field__body">
+                                        <input id="scan-field-name" type="text" class="ch-hs-field__input"
+                                            x-model="mappedLead.name" @focus="activeTargetField = 'name'" />
+                                        <button type="button" class="ch-hs-field__clear" aria-label="Clear full name"
+                                            x-show="mappedLead.name" @click="clearField('name')">&times;</button>
+                                    </div>
+                                </div>
+
+                                <div class="ch-hs-field" :class="activeTargetField === 'email' ? 'is-target' : ''">
+                                    <div class="ch-hs-field__head">
+                                        <label for="scan-field-email" class="ch-hs-field__label">Email</label>
+                                        <span class="ch-hs-confidence" :class="'ch-hs-confidence--' + fieldState('email')">
+                                            <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('email')" aria-hidden="true"></span>
+                                            <span class="ch-hs-field__status" x-text="fieldStatus('email')"></span>
+                                        </span>
+                                    </div>
+                                    <div class="ch-hs-field__body">
+                                        <input id="scan-field-email" type="email" class="ch-hs-field__input"
+                                            x-model="mappedLead.email" @focus="activeTargetField = 'email'" />
+                                        <button type="button" class="ch-hs-field__clear" aria-label="Clear email"
+                                            x-show="mappedLead.email" @click="clearField('email')">&times;</button>
+                                    </div>
+                                </div>
+
+                                <div class="ch-hs-field" :class="activeTargetField === 'phone' ? 'is-target' : ''">
+                                    <div class="ch-hs-field__head">
+                                        <label for="scan-field-phone" class="ch-hs-field__label">Phone Number</label>
+                                        <span class="ch-hs-confidence" :class="'ch-hs-confidence--' + fieldState('phone')">
+                                            <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('phone')" aria-hidden="true"></span>
+                                            <span class="ch-hs-field__status" x-text="fieldStatus('phone')"></span>
+                                        </span>
+                                    </div>
+                                    <div class="ch-hs-field__body">
+                                        <input id="scan-field-phone" type="tel" class="ch-hs-field__input"
+                                            x-model="mappedLead.phone" @focus="activeTargetField = 'phone'" />
+                                        <button type="button" class="ch-hs-field__clear" aria-label="Clear phone number"
+                                            x-show="mappedLead.phone" @click="clearField('phone')">&times;</button>
+                                    </div>
+                                </div>
+
+                                <div class="ch-hs-field" :class="activeTargetField === 'company' ? 'is-target' : ''">
+                                    <div class="ch-hs-field__head">
+                                        <label for="scan-field-company" class="ch-hs-field__label">Company Name</label>
+                                        <span class="ch-hs-confidence" :class="'ch-hs-confidence--' + fieldState('company')">
+                                            <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('company')" aria-hidden="true"></span>
+                                            <span class="ch-hs-field__status" x-text="fieldStatus('company')"></span>
+                                        </span>
+                                    </div>
+                                    <div class="ch-hs-field__body">
+                                        <input id="scan-field-company" type="text" class="ch-hs-field__input"
+                                            x-model="mappedLead.company" @focus="activeTargetField = 'company'" />
+                                        <button type="button" class="ch-hs-field__clear" aria-label="Clear company name"
+                                            x-show="mappedLead.company" @click="clearField('company')">&times;</button>
+                                    </div>
+                                </div>
+
+                                <div class="ch-hs-field" :class="activeTargetField === 'jobTitle' ? 'is-target' : ''">
+                                    <div class="ch-hs-field__head">
+                                        <label for="scan-field-title" class="ch-hs-field__label">Job Title</label>
+                                        <span class="ch-hs-confidence" :class="'ch-hs-confidence--' + fieldState('jobTitle')">
+                                            <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('jobTitle')" aria-hidden="true"></span>
+                                            <span class="ch-hs-field__status" x-text="fieldStatus('jobTitle')"></span>
+                                        </span>
+                                    </div>
+                                    <div class="ch-hs-field__body">
+                                        <input id="scan-field-title" type="text" class="ch-hs-field__input"
+                                            x-model="mappedLead.jobTitle" @focus="activeTargetField = 'jobTitle'" />
+                                        <button type="button" class="ch-hs-field__clear" aria-label="Clear job title"
+                                            x-show="mappedLead.jobTitle" @click="clearField('jobTitle')">&times;</button>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="ch-hs-field__body">
-                                <input id="scan-field-email" type="email" class="ch-hs-field__input"
-                                    x-model="mappedLead.email" @focus="activeTargetField = 'email'" />
-                                <button type="button" class="ch-hs-field__clear" aria-label="Clear email"
-                                    x-show="mappedLead.email" @click="clearField('email')">&times;</button>
+
+                            <!-- Unmapped OCR snippets -->
+                            <div class="ch-hs-snippets" x-show="unmappedLines.length > 0">
+                                <p class="ch-hs-snippets__title">Detected text snippets</p>
+                                <p class="ch-hs-snippets__hint"
+                                    x-text="'Tap a snippet to add it to ' + targetFieldLabel"></p>
+                                <template x-for="(line, idx) in unmappedLines" :key="idx">
+                                    <div class="ch-hs-snippet">
+                                        <button type="button" class="ch-hs-snippet__chip"
+                                            :aria-label="'Add ' + line + ' to ' + targetFieldLabel"
+                                            @click="assignChipToFocusedField(line, idx)" x-text="line"></button>
+                                        <select class="ch-hs-snippet__select"
+                                            :aria-label="'Assign ' + line + ' to a field'"
+                                            @change="assignChipToField(line, idx, $event.target.value)">
+                                            <option value="">Assign to...</option>
+                                            <option value="name">Name</option>
+                                            <option value="phone">Phone</option>
+                                            <option value="email">Email</option>
+                                            <option value="company">Company</option>
+                                            <option value="jobTitle">Title</option>
+                                        </select>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Save & Handoff Actions -->
+                            <div class="ch-hs-actions">
+                                <button type="button" class="ch-btn-primary"
+                                    @click="$dispatch('save-scanned-lead', { ...mappedLead, rawText: ocrText })">
+                                    Save Lead to CRM
+                                </button>
+                                <button type="button" class="ch-btn-whatsapp"
+                                    @click="$dispatch('save-and-queue-whatsapp', { ...mappedLead, rawText: ocrText })">
+                                    Save &amp; Queue WhatsApp
+                                </button>
                             </div>
                         </div>
-
-                        <div class="ch-hs-field">
-                            <div class="ch-hs-field__head">
-                                <label for="scan-field-phone" class="ch-hs-field__label">Phone Number</label>
-                                <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('phone')" aria-hidden="true"></span>
-                            </div>
-                            <div class="ch-hs-field__body">
-                                <input id="scan-field-phone" type="tel" class="ch-hs-field__input"
-                                    x-model="mappedLead.phone" @focus="activeTargetField = 'phone'" />
-                                <button type="button" class="ch-hs-field__clear" aria-label="Clear phone number"
-                                    x-show="mappedLead.phone" @click="clearField('phone')">&times;</button>
-                            </div>
-                        </div>
-
-                        <div class="ch-hs-field">
-                            <div class="ch-hs-field__head">
-                                <label for="scan-field-company" class="ch-hs-field__label">Company Name</label>
-                                <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('company')" aria-hidden="true"></span>
-                            </div>
-                            <div class="ch-hs-field__body">
-                                <input id="scan-field-company" type="text" class="ch-hs-field__input"
-                                    x-model="mappedLead.company" @focus="activeTargetField = 'company'" />
-                                <button type="button" class="ch-hs-field__clear" aria-label="Clear company name"
-                                    x-show="mappedLead.company" @click="clearField('company')">&times;</button>
-                            </div>
-                        </div>
-
-                        <div class="ch-hs-field">
-                            <div class="ch-hs-field__head">
-                                <label for="scan-field-title" class="ch-hs-field__label">Job Title</label>
-                                <span class="ch-hs-dot" :class="'ch-hs-dot--' + fieldState('jobTitle')" aria-hidden="true"></span>
-                            </div>
-                            <div class="ch-hs-field__body">
-                                <input id="scan-field-title" type="text" class="ch-hs-field__input"
-                                    x-model="mappedLead.jobTitle" @focus="activeTargetField = 'jobTitle'" />
-                                <button type="button" class="ch-hs-field__clear" aria-label="Clear job title"
-                                    x-show="mappedLead.jobTitle" @click="clearField('jobTitle')">&times;</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Unmapped OCR snippets -->
-                    <div class="ch-hs-snippets" x-show="unmappedLines.length > 0">
-                        <p class="ch-hs-snippets__title">Detected Text Snippets (Tap to Assign)</p>
-                        <template x-for="(line, idx) in unmappedLines" :key="idx">
-                            <div class="ch-hs-snippet">
-                                <button type="button" class="ch-hs-snippet__chip"
-                                    @click="assignChipToFocusedField(line, idx)" x-text="line"></button>
-                                <select class="ch-hs-snippet__select" aria-label="Assign this snippet to a field"
-                                    @change="assignChipToField(line, idx, $event.target.value)">
-                                    <option value="">Assign...</option>
-                                    <option value="name">Name</option>
-                                    <option value="phone">Phone</option>
-                                    <option value="email">Email</option>
-                                    <option value="company">Company</option>
-                                    <option value="jobTitle">Title</option>
-                                </select>
-                            </div>
-                        </template>
-                    </div>
-
-                    <!-- Save & Handoff Actions -->
-                    <div class="ch-hs-actions">
-                        <button type="button" class="ch-btn-primary"
-                            @click="$dispatch('save-scanned-lead', { ...mappedLead, rawText: ocrText })">
-                            Save Lead to CRM
-                        </button>
-                        <button type="button" class="ch-btn-whatsapp"
-                            @click="$dispatch('save-and-queue-whatsapp', { ...mappedLead, rawText: ocrText })">
-                            Save &amp; Queue WhatsApp
-                        </button>
                     </div>
                 </div>
             </section>
@@ -2091,14 +2130,25 @@ window.cardScannerComponent = function cardScannerComponent() {
     stage: "capture",
     thumbExpanded: false,
     workerReady: false,
+    workerFailed: false,
     previewDataUrl: "",
     activeTargetField: "name",
     mappedLead: { name: "", phone: "", email: "", company: "", jobTitle: "" },
     unmappedLines: [],
-    confidence: { name: "warn", phone: "warn", email: "warn", company: "warn" },
+    confidence: { name: "warn", phone: "warn", email: "warn", company: "warn", jobTitle: "warn" },
     error: "",
     get cardAligned() {
       return Boolean(this.previewDataUrl) || this.stage === "scanning";
+    },
+    get targetFieldLabel() {
+      const labels = {
+        name: "Full Name",
+        email: "Email",
+        phone: "Phone Number",
+        company: "Company Name",
+        jobTitle: "Job Title"
+      };
+      return labels[this.activeTargetField] || "Full Name";
     },
     ocrText: "",
     ocrBoxes: [],
@@ -2107,6 +2157,10 @@ window.cardScannerComponent = function cardScannerComponent() {
     _readyPromise: null,
     _resolveReady: null,
     _rejectReady: null,
+    startScanner() {
+      const ready = this.initScanner();
+      if (ready && typeof ready.catch === "function") ready.catch(() => {});
+    },
     initScanner() {
       if (this._worker) return this._readyPromise;
       this._readyPromise = new Promise((resolve, reject) => {
@@ -2152,6 +2206,8 @@ window.cardScannerComponent = function cardScannerComponent() {
     },
     _failWorker(error) {
       this.error = error.message || "OCR worker failed";
+      this.workerFailed = true;
+      this.workerReady = false;
       this._rejectReady?.(error);
       this._resolveReady = null;
       this._rejectReady = null;
@@ -2159,7 +2215,24 @@ window.cardScannerComponent = function cardScannerComponent() {
         this._pendingOperation.reject(error);
         this._pendingOperation = null;
       }
-      this.stage = "review";
+    },
+    retryWorker() {
+      if (this._worker) {
+        try {
+          this._worker.terminate();
+        } catch (error) {
+          // The worker may already be gone; recreate it below.
+        }
+      }
+      this._worker = null;
+      this._pendingOperation = null;
+      this._readyPromise = null;
+      this._resolveReady = null;
+      this._rejectReady = null;
+      this.workerReady = false;
+      this.workerFailed = false;
+      this.error = "";
+      this.startScanner();
     },
     resetScanner() {
       this.stage = "capture";
@@ -2168,16 +2241,18 @@ window.cardScannerComponent = function cardScannerComponent() {
       this.activeTargetField = "name";
       this.mappedLead = { name: "", phone: "", email: "", company: "", jobTitle: "" };
       this.unmappedLines = [];
-      this.confidence = { name: "warn", phone: "warn", email: "warn", company: "warn" };
-      this.error = "";
+      this.confidence = { name: "warn", phone: "warn", email: "warn", company: "warn", jobTitle: "warn" };
+      if (!this.workerFailed) this.error = "";
       this.ocrText = "";
       this.ocrBoxes = [];
     },
     openCamera() {
+      if (this.stage === "scanning") return;
       const input = this.$refs && this.$refs.scanCardInput;
       if (input) input.click();
     },
     openGallery() {
+      if (this.stage === "scanning") return;
       const input = this.$refs && this.$refs.scanGalleryInput;
       if (input) input.click();
     },
@@ -2190,12 +2265,19 @@ window.cardScannerComponent = function cardScannerComponent() {
       if (!value) return "empty";
       return this.confidence[field] === "high" ? "high" : "review";
     },
+    fieldStatus(field) {
+      const state = this.fieldState(field);
+      if (state === "high") return "High confidence";
+      if (state === "empty") return "Missing";
+      return "Needs review";
+    },
     async handleCardFile(event) {
       const file = event?.target?.files?.[0];
       if (!file) return;
       this.error = "";
       this.thumbExpanded = false;
       this.stage = "scanning";
+      let scanSucceeded = false;
       try {
         this.previewDataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -2219,11 +2301,12 @@ window.cardScannerComponent = function cardScannerComponent() {
         }
         const response = await this._runOcr(imageData);
         this._applyOcrResponse(response);
+        scanSucceeded = true;
       } catch (error) {
         this.error = error.message || "Could not scan this card";
       } finally {
-        this.stage = "review";
-      if (event?.target) event.target.value = "";
+        this.stage = scanSucceeded ? "review" : "capture";
+        if (event?.target) event.target.value = "";
       }
     },
     async _runOcr(imageData) {
@@ -2264,7 +2347,8 @@ window.cardScannerComponent = function cardScannerComponent() {
         name: this.mappedLead.name ? "high" : "warn",
         phone: this.mappedLead.phone.replace(/\D/g, "").length >= 10 ? "high" : "warn",
         email: this.mappedLead.email.includes("@") ? "high" : "warn",
-        company: this.mappedLead.company ? "high" : "warn"
+        company: this.mappedLead.company ? "high" : "warn",
+        jobTitle: this.mappedLead.jobTitle ? "high" : "warn"
       };
       const mappedValues = Object.values(this.mappedLead).filter(Boolean).map((value) => value.toLowerCase());
       this.unmappedLines = lines.filter((line) => {

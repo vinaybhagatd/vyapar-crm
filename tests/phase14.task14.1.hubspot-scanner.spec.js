@@ -10,7 +10,7 @@
  *     collapsible OCR-only thumbnail banner, five labelled field rows with
  *     confidence dots and clear buttons, snippet chips with a target selector,
  *     and the existing Save Lead / Save & Queue actions
- *   - local-only: no <style>, no external request, cache clienthub-v26-cache
+ *   - local-only: no <style>, no external request, cache clienthub-v27-cache
  *
  * Real ONNX inference is intentionally not exercised here (Phase 10 budget
  * specs cover the worker); the scanner stage is driven through Alpine state.
@@ -113,7 +113,7 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
         expect(tailwindAt).toBeGreaterThan(-1);
         expect(tokensAt).toBeGreaterThan(tailwindAt);
         expect(sw).toContain('"./src/styles/tokens.css"');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v26-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v27-cache';");
         expect(sw).not.toContain('clienthub-v25-cache');
 
         // Every scanner class used in markup exists in the tokens sheet.
@@ -342,8 +342,9 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
             expect(layout.barTop).toBe('0px');
             expect(layout.barBg).toBe('rgb(255, 255, 255)');
             expect(layout.barBorder).toBe('rgb(203, 214, 226)');
-            expect(layout.retakeColor).toBe('rgb(0, 145, 174)');
-            expect(layout.saveBg).toBe('rgb(255, 122, 89)');
+            // Task 14.2 contrast tokens: teal-ink #00748C (5.42:1), coral-strong #C7431F (4.94:1).
+            expect(layout.retakeColor).toBe('rgb(0, 116, 140)');
+            expect(layout.saveBg).toBe('rgb(199, 67, 31)');
             expect(layout.saveRadius).toBe('6px');
             expect(layout.saveWraps).toBe(false);
             expect(layout.retakeH).toBeGreaterThanOrEqual(44);
