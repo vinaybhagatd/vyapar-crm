@@ -1609,6 +1609,17 @@
 }
 
 @media (max-width: 359px) {
+  .ch-hs-dock {
+    gap: 6px;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ch-hs-dock__primary {
+    padding-inline: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
   .ch-hs-review__retake {
     font-size: 13px;
   }
@@ -1980,5 +1991,41 @@
   .ch-hs-shutter,
   .ch-hs-card-frame__corner {
     transition: none;
+  }
+}
+
+/* ── Task 14.3 - Mobile touch targets and compact density ─────────────────── */
+
+/* Component classes resolve from markup even though their touch sizing is
+   applied only on compact / coarse-pointer surfaces below. */
+.ch-tap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.ch-check {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  .ch-tap {
+    min-width: var(--ch-tap-target);
+    min-height: var(--ch-tap-target);
+  }
+
+  .ch-check {
+    min-height: var(--ch-tap-target);
+    padding-block: 4px;
+  }
+
+  .ch-check input[type="checkbox"] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
   }
 }
