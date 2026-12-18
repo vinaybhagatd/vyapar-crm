@@ -2029,3 +2029,128 @@
     margin: 0;
   }
 }
+
+/* =============================================================================
+   Task 15.1 - Capture-first mobile hierarchy
+   ========================================================================== */
+
+@media (max-width: 479px) {
+  .ch-header {
+    min-height: 0;
+    padding: 10px 12px;
+  }
+
+  .ch-header img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ch-header__subtitle {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  #clienthub-lead-panel > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 10px;
+  }
+
+  #clienthub-lead-panel > .flex:first-child {
+    gap: 4px 8px;
+    padding-bottom: 8px;
+  }
+
+  #clienthub-lead-panel > .flex:first-child > .flex {
+    gap: 8px;
+  }
+
+  #clienthub-lead-panel > .flex:first-child .ch-meta {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  #clienthub-lead-panel > .flex:first-child .ch-pill {
+    min-height: 22px;
+  }
+
+  #clienthub-lead-panel > .flex:first-child .ch-help {
+    margin-top: 2px;
+  }
+
+  #review-workflow-summary {
+    gap: 4px;
+    padding: 8px 10px;
+  }
+
+  #review-workflow-summary.space-y-1.5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 4px;
+  }
+
+  #review-workflow-summary > .flex {
+    gap: 4px 8px;
+  }
+
+  #review-workflow-summary > .flex > .font-semibold {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  #review-workflow-summary .ch-pill {
+    min-height: 22px;
+    padding: 2px 8px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  #review-workflow-summary ul {
+    font-size: 10px;
+    line-height: 14px;
+  }
+
+  #backup-reminder-banner {
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+
+  #backup-reminder-banner > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  #backup-reminder-banner > div:first-child > .font-semibold {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  #backup-reminder-banner > div:first-child > .ch-help {
+    margin-top: 2px;
+    font-size: 10px;
+    line-height: 13px;
+  }
+
+  #backup-reminder-banner > .flex {
+    width: 100%;
+    gap: 6px;
+  }
+
+  #backup-reminder-banner .ch-btn {
+    min-height: var(--ch-tap-target);
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+
+  .ch-hs-viewfinder {
+    min-height: 400px;
+  }
+
+  .ch-hs-viewfinder__stage {
+    gap: 8px;
+    padding: 12px 0 8px;
+  }
+}
+
+@media (max-width: 359px) {
+  #backup-reminder-banner .ch-btn {
+    padding-inline: 8px;
+  }
+}

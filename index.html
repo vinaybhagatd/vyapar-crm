@@ -50,60 +50,6 @@
                 </div>
             </div>
 
-            <!-- Review Workflow Summary & Manual Review Flag -->
-            <div id="review-workflow-summary" class="ch-panel space-y-1.5"
-                :class="reviewState.requiresManualReview ? 'ch-panel--warning' : 'ch-panel--success'">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-semibold" x-text="reviewState.summaryText"></span>
-                    <span id="manual-review-flag" class="ch-pill"
-                        :class="reviewState.requiresManualReview ? 'ch-pill--warning' : 'ch-pill--success'"
-                        x-text="reviewState.requiresManualReview ? 'Manual Review Flagged' : 'Auto-Ready'"></span>
-                </div>
-                <ul x-show="reviewState.reasons.length > 0"
-                    class="list-disc list-inside space-y-0.5 text-[11px] opacity-90">
-                    <template x-for="reason in reviewState.reasons" :key="reason">
-                        <li x-text="reason"></li>
-                    </template>
-                </ul>
-            </div>
-
-            <!-- Non-Blocking Backup Reminder Banner -->
-            <div id="backup-reminder-banner" x-show="shouldShowBackupReminder()" x-cloak
-                class="ch-panel ch-panel--warning flex flex-wrap items-center justify-between gap-3">
-                <div class="space-y-0.5">
-                    <p id="backup-reminder-text" class="font-semibold">
-                        Offline Backup Reminder: You have <span x-text="savedLeads.length"></span> saved lead(s) in
-                        browser storage.
-                    </p>
-                    <p class="ch-help ch-help--warning">
-                        <span
-                            x-text="lastBackupAt ? ('Last backup: ' + new Date(lastBackupAt).toLocaleString()) : 'No local JSON/CSV backup recorded yet.'"></span>
-                        Export a copy so your data stays safe if browser site data is cleared.
-                    </p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <button id="reminder-export-json-btn" type="button" @click="exportLeads('json')"
-                        class="ch-btn ch-btn--primary touch-manipulation">
-                        Export JSON
-                    </button>
-                    <button id="reminder-export-csv-btn" type="button" @click="exportLeads('csv')"
-                        class="ch-btn ch-btn--secondary">
-                        Export CSV
-                    </button>
-                    <button id="dismiss-backup-reminder-btn" type="button" @click="dismissBackupReminder()"
-                        class="ch-btn ch-btn--ghost">
-                        Dismiss
-                    </button>
-                </div>
-            </div>
-
-
-
-            <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="ch-help ch-help--danger"></p>
-            <p id="save-notice" x-show="saveNotice" x-text="saveNotice" class="ch-help ch-help--success"></p>
-            <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback" class="ch-panel ch-panel--info">
-            </p>
-
             <section id="ch-card-scanner" x-data="cardScannerComponent()" x-init="startScanner()"
                 x-show="!isCompactViewport || activeTab === 'capture'"
                 class="ch-scanner-stage" :class="stage === 'review' ? 'is-review-stage' : ''">
@@ -342,6 +288,58 @@
                     </div>
                 </div>
             </section>
+
+            <p id="error-message" x-show="errorMessage" x-text="errorMessage" class="ch-help ch-help--danger"></p>
+            <p id="save-notice" x-show="saveNotice" x-text="saveNotice" class="ch-help ch-help--success"></p>
+            <p id="dedup-match-feedback" x-show="dedupFeedback" x-text="dedupFeedback" class="ch-panel ch-panel--info">
+            </p>
+
+            <!-- Review Workflow Summary & Manual Review Flag -->
+            <div id="review-workflow-summary" class="ch-panel space-y-1.5"
+                :class="reviewState.requiresManualReview ? 'ch-panel--warning' : 'ch-panel--success'">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-semibold" x-text="reviewState.summaryText"></span>
+                    <span id="manual-review-flag" class="ch-pill"
+                        :class="reviewState.requiresManualReview ? 'ch-pill--warning' : 'ch-pill--success'"
+                        x-text="reviewState.requiresManualReview ? 'Manual Review Flagged' : 'Auto-Ready'"></span>
+                </div>
+                <ul x-show="reviewState.reasons.length > 0"
+                    class="list-disc list-inside space-y-0.5 text-[11px] opacity-90">
+                    <template x-for="reason in reviewState.reasons" :key="reason">
+                        <li x-text="reason"></li>
+                    </template>
+                </ul>
+            </div>
+
+            <!-- Non-Blocking Backup Reminder Banner -->
+            <div id="backup-reminder-banner" x-show="shouldShowBackupReminder()" x-cloak
+                class="ch-panel ch-panel--warning flex flex-wrap items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                    <p id="backup-reminder-text" class="font-semibold">
+                        Offline Backup Reminder: You have <span x-text="savedLeads.length"></span> saved lead(s) in
+                        browser storage.
+                    </p>
+                    <p class="ch-help ch-help--warning">
+                        <span
+                            x-text="lastBackupAt ? ('Last backup: ' + new Date(lastBackupAt).toLocaleString()) : 'No local JSON/CSV backup recorded yet.'"></span>
+                        Export a copy so your data stays safe if browser site data is cleared.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="reminder-export-json-btn" type="button" @click="exportLeads('json')"
+                        class="ch-btn ch-btn--primary touch-manipulation">
+                        Export JSON
+                    </button>
+                    <button id="reminder-export-csv-btn" type="button" @click="exportLeads('csv')"
+                        class="ch-btn ch-btn--secondary">
+                        Export CSV
+                    </button>
+                    <button id="dismiss-backup-reminder-btn" type="button" @click="dismissBackupReminder()"
+                        class="ch-btn ch-btn--ghost">
+                        Dismiss
+                    </button>
+                </div>
+            </div>
 
             <!-- Workspace tabs: Capture / Leads / WhatsApp (collapsed to one panel on phones) -->
             <div id="workspace-tablist" role="tablist" aria-label="Workspace sections" class="ch-tabs overflow-x-auto">
