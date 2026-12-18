@@ -355,9 +355,24 @@ something that actually happened in this repository. Do not record speculation.
   status string arrived. Test a subpath deployment, not just the origin root: local `npx serve .`
   hides this class of defect by construction.
 - **Guards that pin a literal (cache name, class lists, `importScripts` counts) must be updated in
-  the same commit as the bump, and the reason stated.** `phase7.task7.5.1` pins
-  `clienthub-v14-cache`; bumping `CACHE_NAME` without touching that assertion turns a correct change
-  into a red gate. Change the literal, keep every other assertion intact.
+  the same commit as the bump, and the reason stated.** Specs pin the current cache literal (for
+  example `phase7.task7.5.1`, `phase12.task12.2`, `phase12.task12.4`, `phase14.task14.1`); bumping
+  `CACHE_NAME` without touching every assertion turns a correct change into a red gate. Change the
+  literal, keep every other assertion intact.
+- **An unbounded `box-shadow` is not a vignette.** `box-shadow: 0 0 0 9999px` on a reticle paints
+  over sibling controls that share the same stacking context, dimming buttons and pills. Use a
+  clipped `::before` layer at a lower z-index inside an isolated stage, keep the frame opaque above
+  it, and give controls their own z-index; guard computed stacking, not just the CSS string.
+- **Compute contrast ratios by role, not by brand colour.** Bright HubSpot accents (`#FF7A59`,
+  `#0091AE`, `#00BDA5`) fail AA as text. Keep them for scanline/focus/borders and add ink variants
+  for text (>= 4.5:1) and dots (>= 3:1); state the ratio next to the token so the reason survives.
+- **Do not bind Alpine `x-init` directly to an async function whose failure is handled in state.**
+  When `initScanner()` rejects after a worker failure, Alpine logs an unhandled rejection as a
+  `pageerror` even though the UI already shows the error panel. Call it through a wrapper
+  (`startScanner()`) that attaches `.catch(() => {})`, and reuse that wrapper for retry.
+- **Row tints with CSS transitions need polling in Playwright.** Reading `getComputedStyle` in the
+  same tick as an Alpine class change races the 120 ms `background-color` transition; use
+  `expect(locator).toHaveCSS(...)` rather than a one-shot `evaluate` snapshot.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
