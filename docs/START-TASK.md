@@ -16,7 +16,35 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-18, Task 14.3)
+## Where we left off (2026-12-18, Task 15.1)
+
+- **Task 15.1 is complete (`7fd4280`, not pushed): capture-first mobile hierarchy** on top of
+  Task 14.3's mobile responsiveness:
+  - `#clienthub-lead-panel` order is status bar -> scanner -> error/save/dedup feedback -> review
+    summary -> backup reminder -> workspace tabs; global feedback stays outside panels and the
+    blue "Scan Card" action sits above the fixed bottom nav at 390 x 844 and 320 x 720;
+  - compact <= 479 px header hides the subtitle (54 px tall, 32 px logo); desktop keeps it;
+  - compact <= 639 px density trims status/review/backup spacing and type, keeps all three 44 px
+    backup buttons on one row (8 px inline padding at <= 359 px), sets viewfinder min-height
+    400 px with stage padding `12px 0 8px`;
+  - `sw.js` uses `clienthub-v29-cache`; 11 existing cache pins updated in the same commit;
+  - new `tests/phase15.task15.1.capture-hierarchy.spec.js` (4 tests). Details:
+    `docs/TASK-15.1-CAPTURE-HIERARCHY.md`.
+- **Gate:** `npx playwright test tests/ --reporter=line` -> **132 passed / 0 failed** (new 4-test
+  `phase15.task15.1.capture-hierarchy.spec.js`). Plain `npx playwright test` also picks up
+  `verify-authenticated-pwa.spec.js` (3 SSO-protected Netlify production checks that time out
+  unauthenticated; not part of the local gate).
+- **Still true:** `index.html` may contain no `<style>` (7.5.1 guard); every static class must
+  resolve from `vendor/tailwind.css` or `src/styles/tokens.css` (12.4 guard); `#scan-card-btn` stays
+  `.ch-btn-primary` blue (12.2 pin), above the fixed nav and >= 400 px scanner height at 320/390;
+  compact phone header stays <= 64 px with subtitle hidden; Phase 6.4 review buttons remain in the
+  footer; global status/review/backup feedback stays outside the tab panels (10.8 guard); Pages
+  serves from `/vyapar-crm/` so no root-absolute asset refs.
+- **Next action:** no task is open. Pick the next UI/UX slice (candidates: CRM/WhatsApp design
+  system alignment, saved-lead card / Google Reviews hierarchy) before writing code; nothing is
+  blocked.
+
+## Earlier baseline (2026-12-18, Task 14.3)
 
 - **Task 14.3 is complete (`2690a7f`, not pushed): mobile responsiveness follow-up** on top of
   Task 14.2's scanner refinement:

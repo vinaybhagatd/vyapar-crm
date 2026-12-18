@@ -1,6 +1,6 @@
 # ClientHub — Lessons Learned
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-18
 
 Append new entries here as they are discovered. Keep each entry short, concrete and tied to
 something that actually happened in this repository. Do not record speculation.
@@ -389,6 +389,16 @@ something that actually happened in this repository. Do not record speculation.
   shift the measured delta by 30-50 px. Assert the scanner is hidden, the tablist moves up by most
   of its block (with documented tolerance), and rely on no-overflow / visibility checks instead of
   brittle single-pixel layout snapshots.
+- **Primary action above the fold is a DOM-order decision first.** Moving `#ch-card-scanner`
+  before the review/backup blocks inside `#clienthub-lead-panel` put the scanner and "Scan Card"
+  above the fixed nav at 320/390 px; shrinking CSS alone could not beat 330+ px of pre-scan
+  warnings. Keep global feedback outside the tab panels when reordering (Task 10.8 guard).
+- **Measure phone layout after async rows settle.** The status bar gains an OCR hint row shortly
+  after load (31 px -> 73 px), shifting downstream geometry by ~42 px. Guard with bounded
+  assertions (scanner top <= 200, button above nav top) rather than pinning exact pixel offsets.
+- **Compact media queries should hide, not delete, desktop-only copy.** Hiding
+  `.ch-header__subtitle` under `max-width: 479px` keeps desktop and every existing spec intact;
+  removing the node would break the 1280 px visibility check.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,

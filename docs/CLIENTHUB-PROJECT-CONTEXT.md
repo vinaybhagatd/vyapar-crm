@@ -1,12 +1,12 @@
 # ClientHub — Project Context
 
 **Last updated:** 2026-12-18
-**Repository HEAD:** `main` at `2690a7f` (`feat(mobile): fill remaining touch-target and density gaps`; docs follow-up on top)
+**Repository HEAD:** `main` at `7fd4280` (`feat(mobile): prioritise scanner above the fold on phones`; docs follow-up on top)
 **Remote:** `origin/main`
-**Working tree at last audit:** Task 14.3 implementation committed; unrelated pre-existing untracked/modified files remain
-**Latest verification:** 128 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
-**Resume point:** Task 14.3 (mobile responsiveness follow-up) is complete.
-No task is open; choose the next roadmap item before writing code. See §Current Task.
+**Working tree at last audit:** Task 15.1 implementation committed; unrelated pre-existing untracked/modified files remain
+**Latest verification:** 132 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
+**Resume point:** Task 15.1 (capture-first mobile hierarchy) is complete.
+No task is open; choose the next UI/UX slice before writing code. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
 > "Current Task", "Playwright Status" and "Known Issues" sections whenever they change.
@@ -18,14 +18,15 @@ No task is open; choose the next roadmap item before writing code. See §Current
 
 State at session close, 2026-12-18:
 
-- **Latest shipped:** `2690a7f` — Task 14.3 mobile responsiveness follow-up: compact non-Capture tabs
-  hide the 448-525 px scanner block, `.ch-tap` / `.ch-check` helpers bring every CRM and WhatsApp
-  control to >= 44 px at 320/390 px, and the 320 px dock keeps "Scan Card" on one line at 44 px.
-  Cache is `clienthub-v28-cache`; four new guards in
-  `tests/phase14.task14.3.mobile-responsiveness.spec.js`. Previous: `61c4c20` Task 14.2 HubSpot
-  scanner UI refinement, `6119b8b` Task 14.1 three-stage scanner, `49b954c` Netlify docs follow-up,
-  `ec721c1` Tailwind rebuild / voice stabilization, `c1cc97d` Google Reviews + voice capture repair.
-- **Gate:** `npx playwright test tests/ --reporter=line` → **128 passed / 0 failed** (local suite).
+- **Latest shipped:** `7fd4280` — Task 15.1 capture-first mobile hierarchy: `#ch-card-scanner` now
+  follows the status bar (before review/backup), the <= 479 px header hides the subtitle (54 px
+  tall), compact <= 639 px density trims status/review/backup and keeps all three 44 px backup
+  actions on one row, and the phone viewfinder minimum is 400 px. Cache is `clienthub-v29-cache`;
+  four new guards in `tests/phase15.task15.1.capture-hierarchy.spec.js`. Previous: `2690a7f` Task
+  14.3 mobile responsiveness follow-up, `61c4c20` Task 14.2 HubSpot scanner UI refinement, `6119b8b`
+  Task 14.1 three-stage scanner, `49b954c` Netlify docs follow-up, `ec721c1` Tailwind rebuild /
+  voice stabilization, `c1cc97d` Google Reviews + voice capture repair.
+- **Gate:** `npx playwright test tests/ --reporter=line` → **132 passed / 0 failed** (local suite).
   Plain `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 production Netlify
   checks behind MABS Team SSO) and is not the local gate. On a loaded machine the heavy OCR specs
   can time out once; re-run a failure in isolation before treating it as a regression.
@@ -35,16 +36,19 @@ State at session close, 2026-12-18:
   sessions created successfully`, ~2.7 s on the INT8 recognition model).
 - **Scanner guardrails to keep:** `index.html` may contain no `<style>`; every static class must
   resolve from `vendor/tailwind.css` or `src/styles/tokens.css` (Phase 12.4); `#scan-card-btn` is
-  pinned blue `.ch-btn-primary` "Scan Card"; the Phase 6.4 review buttons "Save Lead to CRM" and
-  "Save & Queue WhatsApp" remain alongside the sticky header's "Save Contact"; scanner text colors
-  stay AA (coral-strong `#C7431F`, teal-ink `#00748C`, emerald-ink `#006B5B`, warning-ink `#B45309`).
+  pinned blue `.ch-btn-primary` "Scan Card" and sits above the fixed bottom nav at 320/390 px with
+  scanner height >= 400 px; compact phone header stays <= 64 px with subtitle hidden; the Phase 6.4
+  review buttons "Save Lead to CRM" and "Save & Queue WhatsApp" remain alongside the sticky header's
+  "Save Contact"; scanner text colors stay AA (coral-strong `#C7431F`, teal-ink `#00748C`,
+  emerald-ink `#006B5B`, warning-ink `#B45309`).
   Full deviations from the HubSpot brief are recorded in `docs/TASK-14.1-HUBSPOT-SCANNER.md` §3 and
   the refinement rationale in `docs/TASK-14.2-HUBSPOT-SCANNER-REFINEMENT.md`.
 - **Do not regress:** the 180 s / 300 s OCR init budgets at the 0.25 MB/s floor, model-derived
   recognition height (32 px), the 6,625-class dictionary, and `padRecognitionBox`. Photo
   conditioning must stay identity-preserving for straight, well-lit cards — asserted in
   `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js`.
-- **Next action:** no task is open. Pick the next roadmap item before writing code; nothing is
+- **Next action:** no task is open. Pick the next UI/UX slice (candidates: CRM/WhatsApp design
+  system alignment, saved-lead card / Google Reviews hierarchy) before writing code; nothing is
   blocked.
 
 ---
@@ -87,7 +91,7 @@ The repository already contains substantial working functionality. **Protect wor
 | Review workflow | `ocr-review-workflow.js` | Exposes `window.ClientHubReviewWorkflow` |
 | Voice capture | `voice-capture.js` | **ES module**, imported in `index.html`, exposes `window.ClientHubVoice` |
 | Persistence | IndexedDB `clienthub_crm_db` → store `leads` (`keyPath: 'ID'`) | `localStorage` used only for `clienthub_last_backup_at` |
-| Offline cache | `sw.js`, cache name `clienthub-v28-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
+| Offline cache | `sw.js`, cache name `clienthub-v29-cache` | Core assets `addAll` (must succeed), heavy assets `Promise.allSettled` (best effort); precaches `ocr-character-dict.js`, `ocr-image-preprocess.js` and `models/rec_ppocr_v4_int8.onnx` |
 | Hosting | Static; `npx serve .` on port 3000; `netlify.toml` sends `no-store` for `/sw.js` | Manifest + icons under `/icons/` |
 
 ### Module contract
@@ -175,7 +179,13 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | :--- | :--- | :--- |
 | 14.1 | Three-stage business card scanner (capture / scanning / review) | **Complete — `6119b8b`, guarded by `tests/phase14.task14.1.hubspot-scanner.spec.js`** |
 | 14.2 | Scanner UI refinement (vignette, contrast, error state, desktop composition, mobile polish) | **Complete — `61c4c20`, guarded by `tests/phase14.task14.2.hubspot-scanner-refinement.spec.js`** |
-| 14.3 | Remaining mobile gaps: 44 px CRM/WhatsApp targets, compact scanner density, 320 px dock | **Complete — `2690a7f`, guarded by `tests/phase14.task14.3.mobile-responsiveness.spec.js`** |
+| 14.3 | Remaining mobile gaps: 44 px CRM/WhatsApp targets, compact scanner density, 320 px dock | **Complete - `2690a7f`, guarded by `tests/phase14.task14.3.mobile-responsiveness.spec.js`** |
+
+**Phase 15 - UI/UX superiority: Task 15.1 complete (2026-12-18).**
+
+| Task | Scope | State |
+| :--- | :--- | :--- |
+| 15.1 | Capture-first mobile hierarchy (scanner above the fold, compact header/density) | **Complete - `7fd4280`, guarded by `tests/phase15.task15.1.capture-hierarchy.spec.js`** |
 
 Phase 5 detail, for reference:
 
@@ -206,12 +216,31 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 14.3 (mobile responsiveness follow-up) shipped 2026-12-18 (`2690a7f`).
+**None open.** Task 15.1 (capture-first mobile hierarchy) shipped 2026-12-18 (`7fd4280`).
+Task 14.3 (mobile responsiveness follow-up) shipped 2026-12-18 (`2690a7f`).
 Task 14.2 (scanner UI refinement) shipped 2026-12-18 (`61c4c20`);
 Task 14.1 (HubSpot-style business card scanner) shipped 2026-12-16 (`6119b8b`).
 Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
 2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
 Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 15.1 — Capture-first mobile hierarchy — COMPLETE (gate 132/132).**
+
+- Reordered `#clienthub-lead-panel` so the DOM and visual order is: status bar -> scanner -> error /
+  save / dedup feedback -> review summary -> backup reminder -> workspace tabs. Global feedback
+  stays outside the tab panels; the primary Scan Card action now sits above the fixed bottom nav on
+  390 x 844 and 320 x 720 phones.
+- Compact <= 479 px header: `min-height: 0`, `10px 12px` padding, 32 px logo, subtitle hidden so
+  the row is 54 px tall; desktop keeps the subtitle and original header.
+- Compact <= 639 px density: 10 px panel child spacing via `#clienthub-lead-panel > ...` override of
+  `space-y-5`, trimmed status/review/backup paddings and type, full-width backup action row with
+  three 44 px single-row buttons, backup buttons use 8 px inline padding at <= 359 px.
+- `.ch-hs-viewfinder` minimum drops from `clamp(420px, 62vh, 560px)` to 400 px on phones with stage
+  gap 8 px and padding `12px 0 8px`; scanner stays >= 400 px at 320 and 390 px, 72 px shutter and
+  one-line "Scan Card" preserved.
+- `sw.js` cache `clienthub-v28-cache` -> `clienthub-v29-cache`; 11 existing cache pins updated.
+- Four new Playwright tests in `tests/phase15.task15.1.capture-hierarchy.spec.js`; full local suite
+  132 passed / 0 failed. Details: `docs/TASK-15.1-CAPTURE-HIERARCHY.md`.
 
 **Task 14.3 — Mobile responsiveness follow-up — COMPLETE (gate 128/128).**
 
@@ -456,12 +485,12 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**Local suite green — 128 passed / 0 failed, 2026-12-18.**
+**Local suite green — 132 passed / 0 failed, 2026-12-18.**
 The authenticated production-only Netlify spec is excluded from the local `tests/` gate because the
 MABS Team site remains intentionally private under SSO.
 
 ```bash
-npx playwright test tests/ --reporter=line           # local gate (128 tests)
+npx playwright test tests/ --reporter=line           # local gate (132 tests)
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
 npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 npx playwright test tests/phase5.task5.3.review-workflow.spec.js
@@ -504,7 +533,8 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase8.voice-capture.spec.js` | Unsupported browser status, voice transcript autofill, fragmented transcript cleanup, Save Lead persistence and Reset Lead clearing |
 | `phase14.task14.1.hubspot-scanner.spec.js` | Three-stage scanner: local CSS/cache, capture viewfinder geometry + 72 px shutter, scanning reticle/scan line, review sticky header + fields + snippets + lead save, 44 px taps / no overflow |
 | `phase14.task14.2.hubspot-scanner-refinement.spec.js` | Clipped vignette stacking, AA contrast / status labels / `jobTitle` / no-text badge, 320 px header + stacked actions + clear disc, failure alert/retry/capture stay, snippet target + scanning lock, desktop 680/960 px two-column |
-| `phase14.task14.3.mobile-responsiveness.spec.js` | `.ch-tap` / `.ch-check` static contract + cache v28, compact scanner hidden outside Capture and restored on Capture/desktop, >= 44 px CRM/WhatsApp controls at 320/390 px across seeded states, 320 px dock one-line Scan Card with 72 px shutter and no overflow |
+| `phase14.task14.3.mobile-responsiveness.spec.js` | `.ch-tap` / `.ch-check` static contract + cache pin, compact scanner hidden outside Capture and restored on Capture/desktop, >= 44 px CRM/WhatsApp controls at 320/390 px across seeded states, 320 px dock one-line Scan Card with 72 px shutter and no overflow |
+| `phase15.task15.1.capture-hierarchy.spec.js` | Capture-first shell order + cache v29, scanner/Scan Card above the fixed bottom nav at 390 and 320 px with <= 64 px header, >= 400 px scanner, single-row 44 px backup actions, outside-panel feedback, desktop 680 x 560 scanner and 36 px fine-pointer controls |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -544,7 +574,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v28-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v29-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
@@ -972,7 +1002,31 @@ Gate: **64/64**.
   updated in the same commit.
 - New `tests/phase14.task14.3.mobile-responsiveness.spec.js` (4 tests); full local gate
   `npx playwright test tests/ --reporter=line` → **128 passed / 0 failed**.
-- Commit `2690a7f` (`feat(mobile): fill remaining touch-target and density gaps`).
+- Commit `7fd4280` (`feat(mobile): prioritise scanner above the fold on phones`).
+  Not pushed/deployed by this task; site remains private under MABS Team SSO.
+
+---
+
+### 2026-12-18 - Task 15.1: capture-first mobile hierarchy
+
+- Made the scanner the first task on the Capture screen: moved `#ch-card-scanner` directly after
+  the status bar, followed by error/save/dedup feedback, review summary and backup reminder, then
+  workspace tabs. Global feedback stays outside panels per Task 10.8.
+- Compact phone header (<= 479 px): `min-height: 0`, `10px 12px` padding, 32 px logo, subtitle
+  hidden (54 px header vs 122 px before); desktop keeps subtitle.
+- Compact density (<= 639 px): 10 px spacing between `#clienthub-lead-panel` children, trimmed
+  status/review/backup type and padding, full-width backup action row with three 44 px buttons on
+  one row (8 px inline padding at <= 359 px), viewfinder min-height 400 px with tighter stage
+  gap/padding.
+- Verified at 390 x 844: scanner top 174 px (was 610), Scan Card dock inside 421 px scanner above
+  bottom nav top 791 px; 320 x 720: scanner top 174 px, 402 px tall, Scan Card one line above nav
+  top 667 px, 72 px shutter; 1280 x 900 keeps 680 x 560 scanner, visible subtitle and 36 px
+  fine-pointer buttons.
+- `sw.js` `CACHE_NAME` advanced `clienthub-v28-cache` -> `clienthub-v29-cache`; 11 existing spec
+  pins updated in the implementation commit.
+- New `tests/phase15.task15.1.capture-hierarchy.spec.js` (4 tests); full local gate
+  `npx playwright test tests/ --reporter=line` -> **132 passed / 0 failed**.
+- Commit `7fd4280` (`feat(mobile): prioritise scanner above the fold on phones`).
   Not pushed/deployed by this task; site remains private under MABS Team SSO.
 
 ---
@@ -984,9 +1038,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 128/128 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 132/132 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v28-cache`).
+      (currently `clienthub-v29-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.
