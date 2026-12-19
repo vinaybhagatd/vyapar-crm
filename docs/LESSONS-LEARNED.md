@@ -414,6 +414,30 @@ something that actually happened in this repository. Do not record speculation.
   Add `@media (max-width: 639px)` rules for `.ch-btn` inside the CRM / WhatsApp panels and
   `.ch-action.ch-tap` so narrow desktop windows keep 44 px actions, and cover it with a
   non-mobile context test.
+- **A wrapping action row is not a hierarchy.** Compact saved-lead actions wrapped 3 + 1 and left
+  Delete orphaned; make the action container an explicit 2 x 2 grid with a hairline divider and
+  equal cells so related actions pair deliberately. Check hidden `x-show` actions still collapse
+  the grid cleanly.
+- **ID overrides beat utility classes and change expected padding.** `#saved-leads-list > div`
+  sets `padding: 14px 16px` while review rows use `p-3` (12 px); derive expected inner widths from
+  the measured container instead of hardcoding `p-3` math in assertions.
+- **Scope row-select sizing with a helper and override both directions.** The existing
+  `#tab-panel-crm select` / `#tab-panel-whatsapp select` 44 px rule is right for filters/forms but
+  inflated desktop row selects; `.ch-row-status` brings them to 32 px on fine desktop pointers
+  and restores 44 px under `(max-width: 639px), (pointer: coarse)`. Verify both branches.
+- **Native selects truncate option text when two fields share a narrow phone row.** At 16 px (kept
+  to avoid iOS focus zoom) "5 - Excellent" clipped in a 125 px track; rebalancing the two tracks
+  to `minmax(128px, 0.95fr) minmax(0, 1fr)` and trimming only that select's right padding to 4 px
+  fixed it without shrinking the reviewer input. At 360 px something must still clip slightly;
+  prioritize the chosen value over the placeholder.
+- **Sharing a band needs a real grid wrapper, and review row status can span rows.** Wrapping the
+  Google setup + summary in `.ch-google-top` turned four stacked desktop rows into one 120 px band;
+  for review rows, a 2-column grid with the status in column 2 spanning both rows centers the rail
+  on desktop and placing it in row 1 on compact puts it beside the author while the text spans
+  both columns below.
+- **Tighten compact review row vertical padding only, not horizontal rhythm.** Trimming
+  `padding-top/bottom` to 8 px kept rows <= 96 px with a 44 px status select while preserving the
+  12 px inline inset and the 14 px list radius.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,

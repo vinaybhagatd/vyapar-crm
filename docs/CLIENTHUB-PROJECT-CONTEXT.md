@@ -1,11 +1,11 @@
 # ClientHub — Project Context
 
 **Last updated:** 2026-12-19
-**Repository HEAD:** `main` at `b5a82ab` (`feat(ui): align CRM and WhatsApp panels with design tokens`; docs follow-up on top)
+**Repository HEAD:** `main` at `b5b5372` (`feat(ui): refine saved-lead and Google Reviews hierarchy`; docs follow-up on top)
 **Remote:** `origin/main`
-**Working tree at last audit:** Task 15.2 implementation committed; unrelated pre-existing untracked/modified files remain
-**Latest verification:** 137 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
-**Resume point:** Task 15.2 (CRM / WhatsApp design-system alignment) is complete.
+**Working tree at last audit:** Task 15.3 implementation committed; unrelated pre-existing untracked/modified files remain
+**Latest verification:** 141 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
+**Resume point:** Task 15.3 (saved-lead / Google Reviews hierarchy refinement) is complete.
 No task is open; choose the next UI/UX slice before writing code. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -18,18 +18,19 @@ No task is open; choose the next UI/UX slice before writing code. See §Current 
 
 State at session close, 2026-12-19:
 
-- **Latest shipped:** Task 15.2 CRM / WhatsApp design-system alignment: every legacy
-  `slate` / `amber` / `emerald` / `rose` / `white` palette class in `#tab-panel-crm` and
-  `#tab-panel-whatsapp` is replaced by token helpers (`.ch-list`, `.ch-stat--*`, `.ch-action*`,
-  `.ch-file`, `.ch-text-muted`, `.ch-text-warning`); Google Reviews is a neutral `.ch-panel` with
-  a `.ch-btn--accent` Open Review action; saved leads, filters, counters and WhatsApp preset /
-  queue blocks use neutral surfaces with semantic state only. Cache is `clienthub-v30-cache`;
-  five new guards in `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js`. Previous: `7fd4280`
-  Task 15.1 capture-first mobile hierarchy, `2690a7f` Task 14.3 mobile responsiveness follow-up,
-  `61c4c20` Task 14.2 HubSpot scanner UI refinement, `6119b8b` Task 14.1 three-stage scanner,
-  `49b954c` Netlify docs follow-up, `ec721c1` Tailwind rebuild / voice stabilization, `c1cc97d`
-  Google Reviews + voice capture repair.
-- **Gate:** `npx playwright test tests/ --reporter=line` → **137 passed / 0 failed** (local suite).
+- **Latest shipped:** Task 15.3 saved-lead / Google Reviews hierarchy refinement: compact saved-lead
+  rows pair actions 2 x 2 (WhatsApp + Request Review / Edit + Delete) with 44 px buttons and a
+  hairline divider; desktop rows keep actions on one right rail with 32 px `.ch-row-status`
+  selects; Google Reviews setup + 2 x 2 summary share one desktop band and stack on phones;
+  add-review rating + reviewer share a row from 360 px; review rows put status beside
+  author/rating with full-width text on compact and a right status rail on desktop. Before that:
+  Task 15.2 CRM / WhatsApp design-system alignment (tokens and helpers replaced every legacy
+  palette class; cache was `clienthub-v30-cache`), Task 15.1 capture-first mobile hierarchy
+  (`7fd4280`), Task 14.3 mobile responsiveness follow-up (`2690a7f`), Task 14.2 HubSpot scanner UI
+  refinement (`61c4c20`), Task 14.1 three-stage scanner (`6119b8b`), Netlify docs follow-up
+  (`49b954c`), Tailwind rebuild / voice stabilization (`ec721c1`), Google Reviews + voice capture
+  repair (`c1cc97d`).
+- **Gate:** `npx playwright test tests/ --reporter=line` → **141 passed / 0 failed** (local suite).
   Plain `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 production Netlify
   checks behind MABS Team SSO) and is not the local gate. On a loaded machine the heavy OCR specs
   can time out once; re-run a failure in isolation before treating it as a regression.
@@ -50,9 +51,9 @@ State at session close, 2026-12-19:
   recognition height (32 px), the 6,625-class dictionary, and `padRecognitionBox`. Photo
   conditioning must stay identity-preserving for straight, well-lit cards — asserted in
   `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js`.
-- **Next action:** no task is open. Pick the next UI/UX slice (candidates: CRM/WhatsApp design
-  system alignment, saved-lead card / Google Reviews hierarchy) before writing code; nothing is
-  blocked.
+- **Next action:** no task is open. Pick the next UI/UX slice (candidates: review-ID collision fix,
+  Voice Capture alignment with the token system, capture-form density polish) before writing code;
+  nothing is blocked.
 
 ---
 
@@ -184,12 +185,13 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | 14.2 | Scanner UI refinement (vignette, contrast, error state, desktop composition, mobile polish) | **Complete — `61c4c20`, guarded by `tests/phase14.task14.2.hubspot-scanner-refinement.spec.js`** |
 | 14.3 | Remaining mobile gaps: 44 px CRM/WhatsApp targets, compact scanner density, 320 px dock | **Complete - `2690a7f`, guarded by `tests/phase14.task14.3.mobile-responsiveness.spec.js`** |
 
-**Phase 15 - UI/UX superiority: Tasks 15.1 and 15.2 complete (2026-12-18 / 2026-12-19).**
+**Phase 15 - UI/UX superiority: Tasks 15.1-15.3 complete (2026-12-18 / 2026-12-19).**
 
 | Task | Scope | State |
 | :--- | :--- | :--- |
 | 15.1 | Capture-first mobile hierarchy (scanner above the fold, compact header/density) | **Complete - `7fd4280`, guarded by `tests/phase15.task15.1.capture-hierarchy.spec.js`** |
 | 15.2 | CRM / WhatsApp design-system alignment (token surfaces, semantic state, flat actions) | **Complete - `b5a82ab`, guarded by `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js`** |
+| 15.3 | Saved-lead + Google Reviews hierarchy (2 x 2 compact row actions, shared desktop setup/summary band, paired review form, row status rails) | **Complete - `b5b5372`, guarded by `tests/phase15.task15.3.lead-review-hierarchy.spec.js`** |
 
 Phase 5 detail, for reference:
 
@@ -220,7 +222,8 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 15.2 (CRM / WhatsApp design-system alignment) shipped 2026-12-19.
+**None open.** Task 15.3 (saved-lead / Google Reviews hierarchy refinement) shipped 2026-12-19
+(`b5b5372`). Task 15.2 (CRM / WhatsApp design-system alignment) shipped 2026-12-19 (`b5a82ab`).
 Task 15.1 (capture-first mobile hierarchy) shipped 2026-12-18 (`7fd4280`).
 Task 14.3 (mobile responsiveness follow-up) shipped 2026-12-18 (`2690a7f`).
 Task 14.2 (scanner UI refinement) shipped 2026-12-18 (`61c4c20`);
@@ -228,6 +231,28 @@ Task 14.1 (HubSpot-style business card scanner) shipped 2026-12-16 (`6119b8b`).
 Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
 2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
 Tasks 10.1-10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 15.3 - Saved-lead and Google Reviews hierarchy refinement - COMPLETE (gate 141/141).**
+
+- Saved-lead rows use `.ch-lead-row` / `__head` / `__meta` / `__actions`; compact <= 639 px
+  actions form a 2 x 2 grid (WhatsApp + Request Review, Edit + Delete) with 44 px buttons and a
+  hairline divider; desktop keeps actions on one right rail, rows 79 px.
+- Row status `<select>`s (saved leads + reviews) use `.ch-row-status`: 32 px desktop fine-pointer
+  rhythm, 44 px compact / coarse, 8 px control radius, unchanged bindings.
+- Google Reviews wraps setup + Save row in `.ch-google-setup`, setup + 2 x 2 `#google-review-summary`
+  share one desktop band (`.ch-google-top`), stack on phones; panel 461 px desktop (was 549).
+- Add-review form keeps the desktop four-column row, pairs rating + reviewer from 360 px (text +
+  Add Review span full width), and stays single column at 320 px; compact rating right padding
+  4 px keeps "5 - Excellent" legible.
+- Review rows use `.ch-review-row` grid: compact puts status beside author/rating on the top line
+  and full-width text below (rows 79 / 95 px), desktop puts status in a right rail (rows 59 px).
+- `sw.js` cache `clienthub-v30-cache` -> `clienthub-v31-cache`; 14 existing references across 13
+  specs updated in the implementation commit. New
+  `tests/phase15.task15.3.lead-review-hierarchy.spec.js` (4 tests); full local gate 141 passed /
+  0 failed. Details: `docs/TASK-15.3-LEAD-REVIEW-HIERARCHY.md`.
+- Pre-existing bug noted for follow-up: Google review IDs are generated from second-resolution
+  timestamps, so adding two reviews in the same second yields duplicate `:key` values and an
+  Alpine `x-for` page error.
 
 **Task 15.2 - CRM / WhatsApp design-system alignment - COMPLETE (gate 137/137).**
 
@@ -512,12 +537,12 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**Local suite green - 137 passed / 0 failed, 2026-12-19.**
+**Local suite green - 141 passed / 0 failed, 2026-12-19.**
 The authenticated production-only Netlify spec is excluded from the local `tests/` gate because the
 MABS Team site remains intentionally private under SSO.
 
 ```bash
-npx playwright test tests/ --reporter=line           # local gate (137 tests)
+npx playwright test tests/ --reporter=line           # local gate (141 tests)
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
 npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 npx playwright test tests/phase5.task5.3.review-workflow.spec.js
@@ -561,7 +586,9 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase14.task14.1.hubspot-scanner.spec.js` | Three-stage scanner: local CSS/cache, capture viewfinder geometry + 72 px shutter, scanning reticle/scan line, review sticky header + fields + snippets + lead save, 44 px taps / no overflow |
 | `phase14.task14.2.hubspot-scanner-refinement.spec.js` | Clipped vignette stacking, AA contrast / status labels / `jobTitle` / no-text badge, 320 px header + stacked actions + clear disc, failure alert/retry/capture stay, snippet target + scanning lock, desktop 680/960 px two-column |
 | `phase14.task14.3.mobile-responsiveness.spec.js` | `.ch-tap` / `.ch-check` static contract + cache pin, compact scanner hidden outside Capture and restored on Capture/desktop, >= 44 px CRM/WhatsApp controls at 320/390 px across seeded states, 320 px dock one-line Scan Card with 72 px shutter and no overflow |
-| `phase15.task15.1.capture-hierarchy.spec.js` | Capture-first shell order + cache v29, scanner/Scan Card above the fixed bottom nav at 390 and 320 px with <= 64 px header, >= 400 px scanner, single-row 44 px backup actions, outside-panel feedback, desktop 680 x 560 scanner and 36 px fine-pointer controls |
+| `phase15.task15.1.capture-hierarchy.spec.js` | Capture-first shell order, scanner/Scan Card above the fixed bottom nav at 390 and 320 px with <= 64 px header, >= 400 px scanner, single-row 44 px backup actions, outside-panel feedback, desktop 680 x 560 scanner and 36 px fine-pointer controls |
+| `phase15.task15.2.crm-whatsapp-alignment.spec.js` | CRM / WhatsApp token-only markup, column-0 helpers, semantic surfaces, flat zero-shadow panels, 44 px compact controls, desktop 36 px buttons |
+| `phase15.task15.3.lead-review-hierarchy.spec.js` | Saved-lead row 2 x 2 compact actions / desktop action rail, 32 px desktop / 44 px compact row status, Google setup + 2 x 2 summary band, paired review form from 360 px, compact top-line review status + full-width text, flows and cache v31 |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -601,7 +628,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v29-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v31-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
@@ -612,6 +639,11 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 5. **[Low] Duplicate upload entry points.** The capture top bar keeps its 44 px upload icon alongside
    the dock "Upload from gallery" action for symmetry and the Task 14.1 tap-target guard; both call
    `openGallery()`. Deliberately kept in Task 14.2.
+6. **[Low] Google Review IDs collide within one second.** `normalizeReview` builds IDs from
+   `nowIso` with second resolution (`review_YYYYMMDDHHMMSS`), so adding two reviews in the same
+   second yields duplicate Alpine `x-for :key` values and a page error
+   (`Cannot read properties of undefined (reading 'after')`). Pre-existing behavior bug outside the
+   Task 15.3 UI scope; fix by adding a millisecond/random suffix in a follow-up task.
 
 ### Resolved — 2026-12-05 (Task 10.7, subpath deployment)
 
@@ -1081,6 +1113,28 @@ Gate: **64/64**.
 - Commit `b5a82ab` (`feat(ui): align CRM and WhatsApp panels with design tokens`).
   Not pushed/deployed by this task; site remains private under MABS Team SSO.
 
+### 2026-12-19 - Task 15.3: saved-lead and Google Reviews hierarchy refinement
+
+- Saved-lead rows got `.ch-lead-row` / `__head` / `__meta` / `__actions`; compact <= 639 px
+  actions pair 2 x 2 (WhatsApp + Request Review / Edit + Delete) with 44 px buttons above a
+  hairline divider; desktop keeps actions on one right rail and rows 79 px.
+- Added `.ch-row-status` to saved-lead and review status selects: 32 px desktop fine-pointer
+  rhythm, 44 px compact / coarse, 8 px radius.
+- Google Reviews wraps setup + Save row in `.ch-google-setup`; `.ch-google-top` places setup and the
+  2 x 2 summary side-by-side at >= 640 px (panel 461 px vs 549 px before) and stacks them on phones.
+- Add-review form pairs rating + reviewer from 360 px (132 + 138 px at 390 px), text / Add Review
+  span the form width; 320 px stays single column; compact select right padding 4 px.
+- Review rows use `.ch-review-row` grid; compact puts status beside author/rating with full-width
+  text below (79 / 95 px rows), desktop puts status in a right rail (59 px rows).
+- `sw.js` cache `clienthub-v30-cache` -> `clienthub-v31-cache`; 14 existing references across 13
+  specs updated in the implementation commit.
+- Verified with probe `t15-3-probe-after.cjs` at 390 x 844 and 1280 x 1000 (zero overflow, zero
+  box-shadow); screenshots `t15-3-after-{390,1280}-{crm,google}.png` in temp evidence folder.
+- New `tests/phase15.task15.3.lead-review-hierarchy.spec.js` (4 tests); full local gate
+  `npx playwright test tests/ --reporter=line` -> **141 passed / 0 failed**.
+- Commit `b5b5372` (`feat(ui): refine saved-lead and Google Reviews hierarchy`). Not pushed or
+  deployed; site remains private under MABS Team SSO. Follow-up noted: second-resolution review IDs.
+
 ---
 
 ## Release Checklist
@@ -1090,9 +1144,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 137/137 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 141/141 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v30-cache`).
+      (currently `clienthub-v31-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

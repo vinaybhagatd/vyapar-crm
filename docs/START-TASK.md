@@ -16,7 +16,44 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-19, Task 15.2)
+## Where we left off (2026-12-19, Task 15.3)
+
+- **Task 15.3 is complete (`b5b5372`, not pushed): saved-lead + Google Reviews hierarchy refinement**
+  on top of Task 15.2's design-system alignment:
+  - saved-lead rows use `.ch-lead-row` / `__head` / `__meta` / `__actions`; compact <= 639 px
+    actions form a balanced 2 x 2 grid (WhatsApp + Request Review / Edit + Delete) with 44 px
+    buttons above a hairline divider; desktop keeps actions on one right rail (rows 79 px);
+  - row status selects use `.ch-row-status`: 32 px desktop fine-pointer rhythm, 44 px compact /
+    coarse, 8 px radius, unchanged bindings;
+  - Google Reviews wraps setup + Save row in `.ch-google-setup`; `.ch-google-top` places it beside
+    the 2 x 2 `#google-review-summary` on desktop (panel 461 px vs 549 px before) and stacks on
+    phones; add-review form pairs rating + reviewer from 360 px (132 + 138 px at 390 px) while
+    text / Add Review span full width, single column at 320 px;
+  - review rows use `.ch-review-row`: compact puts status beside author/rating on the top line
+    with full-width text below (79 / 95 px rows), desktop puts status in a right rail (59 px rows);
+  - `sw.js` uses `clienthub-v31-cache`; 14 existing references across 13 specs were updated in the
+    implementation commit; new `tests/phase15.task15.3.lead-review-hierarchy.spec.js` (4 tests);
+  - probe at 390 / 1280: zero overflow, zero box-shadow, all compact controls >= 44 px, desktop
+    `.ch-btn` 36 px / `.ch-action` 32 px; screenshots `t15-3-after-*` in temp evidence folder.
+- **Gate:** `npx playwright test tests/ --reporter=line` -> **141 passed / 0 failed** (new 4-test
+  `phase15.task15.3.lead-review-hierarchy.spec.js`). Plain `npx playwright test` also picks up
+  `verify-authenticated-pwa.spec.js` (3 SSO-protected Netlify production checks that time out
+  unauthenticated; not part of the local gate).
+- **Still true:** `index.html` may contain no `<style>` (7.5.1 guard); every static class must
+  resolve from `vendor/tailwind.css` or `src/styles/tokens.css` (12.4 guard); new `.ch-*` rules
+  stay at column 0 in `tokens.css`; `#scan-card-btn` stays `.ch-btn-primary` blue (12.2 pin),
+  above the fixed nav and >= 400 px scanner height at 320/390; compact phone header <= 64 px with
+  subtitle hidden; Phase 6.4 review buttons remain in the footer; global status/review/backup
+  feedback stays outside tab panels (10.8 guard); no legacy palette classes in CRM/WhatsApp
+  (15.2 guard); Pages serves from `/vyapar-crm/` so no root-absolute asset refs.
+- **Follow-up noted (not done):** Google review IDs are second-resolution
+  (`review_YYYYMMDDHHMMSS`), so adding two reviews in the same second collides Alpine `x-for`
+  keys and raises a page error; fix ID generation in a separate task.
+- **Next action:** no task is open. Pick the next UI/UX slice before writing code (candidates: the
+  review-ID collision fix, Voice Capture alignment with the token system, capture-form density
+  polish); nothing is blocked.
+
+## Earlier baseline (2026-12-19, Task 15.2)
 
 - **Task 15.2 is complete (`b5a82ab`, not pushed): CRM / WhatsApp design-system alignment** on top of Task
   15.1's capture hierarchy:
