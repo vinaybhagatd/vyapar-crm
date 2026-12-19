@@ -152,7 +152,7 @@ test.describe('Phase 12.6 - Outreach progress meter', () => {
         expect(css).toMatch(/prefers-reduced-motion[\s\S]{0,120}\.ch-progress__fill/);
 
         // The changed token sheet must reach offline clients.
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v31-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v32-cache';");
         expect(sw).not.toContain('clienthub-v19-cache');
         expect(sw).toContain('"./src/styles/tokens.css"');
     });

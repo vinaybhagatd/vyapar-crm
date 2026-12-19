@@ -84,6 +84,17 @@
         return '';
     }
 
+    let reviewIdSequence = 0;
+
+    function buildReviewId(nowIso) {
+        const digits = String(nowIso || '').replace(/[^0-9]/g, '');
+        const stamp = digits ? digits.slice(0, 17).padEnd(17, '0') : String(Date.now()).padEnd(17, '0');
+        reviewIdSequence += 1;
+        const sequence = reviewIdSequence.toString(36);
+        const entropy = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+        return `review_${stamp}_${sequence}_${entropy}`;
+    }
+
     function normalizeReview(review, options) {
         const src = review && typeof review === 'object' ? review : {};
         const opts = options && typeof options === 'object' ? options : {};
@@ -96,7 +107,7 @@
             : 0;
 
         return {
-            ID: cleanText(src.ID || src.id) || `review_${nowIso.replace(/[^0-9]/g, '').slice(0, 14)}`,
+            ID: cleanText(src.ID || src.id) || buildReviewId(nowIso),
             LeadId: cleanText(src.LeadId || src.leadId || ''),
             Author: cleanText(src.Author || src.author || src.reviewerName),
             Rating: rating,
