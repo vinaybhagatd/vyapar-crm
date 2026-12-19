@@ -16,7 +16,43 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-18, Task 15.1)
+## Where we left off (2026-12-19, Task 15.2)
+
+- **Task 15.2 is complete (`b5a82ab`, not pushed): CRM / WhatsApp design-system alignment** on top of Task
+  15.1's capture hierarchy:
+  - every legacy `slate` / `amber` / `emerald` / `rose` / `white` palette class in the CRM and
+    WhatsApp panels is replaced with `ch-*` tokens and new column-0 helpers (`.ch-list`,
+    `.ch-stat--warning/--danger/--success/--action`, `.ch-stat__detail`, `.ch-action` +
+    `--success/--warning/--danger/--accent/--ghost/--chip`, `.ch-file`, `.ch-text-muted`,
+    `.ch-text-warning`); CRM root gains `space-y-3`;
+  - Google Reviews is a neutral `.ch-panel` with `.ch-btn--accent` Open Review; Google tiles and
+    CRM counters are neutral `.ch-stat` tiles with semantic borders / labels only; saved leads
+    and reviews use `.ch-list`; row and toolbar actions are flat `.ch-action` variants; WhatsApp
+    preset / queue use `.ch-panel`, Open Next uses `.ch-btn-whatsapp`, session pill keeps
+    `.ch-pill--success`, token chips stay five `.ch-tap.font-mono` chips (24 px desktop / 44 px
+    compact);
+  - compact <= 639 px keeps `.ch-btn` in both panels and `.ch-action.ch-tap` at 44 px even on
+    fine pointers; desktop fine-pointer `.ch-btn` stays 36 px, `.ch-action` 32 px;
+  - `sw.js` uses `clienthub-v30-cache`; 13 existing references across 12 specs were updated in
+    the implementation commit;
+  - new `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js` (5 tests). Details:
+    `docs/TASK-15.2-CRM-WHATSAPP-ALIGNMENT.md`.
+- **Gate:** `npx playwright test tests/ --reporter=line` -> **137 passed / 0 failed** (new 5-test
+  `phase15.task15.2.crm-whatsapp-alignment.spec.js`). Plain `npx playwright test` also picks up
+  `verify-authenticated-pwa.spec.js` (3 SSO-protected Netlify production checks that time out
+  unauthenticated; not part of the local gate).
+- **Still true:** `index.html` may contain no `<style>` (7.5.1 guard); every static class must
+  resolve from `vendor/tailwind.css` or `src/styles/tokens.css` (12.4 guard); new `.ch-*` rules
+  stay at column 0 in `tokens.css`; `#scan-card-btn` stays `.ch-btn-primary` blue (12.2 pin),
+  above the fixed nav and >= 400 px scanner height at 320/390; compact phone header <= 64 px with
+  subtitle hidden; Phase 6.4 review buttons remain in the footer; global status/review/backup
+  feedback stays outside tab panels (10.8 guard); no legacy palette classes in CRM/WhatsApp
+  (15.2 guard); Pages serves from `/vyapar-crm/` so no root-absolute asset refs.
+- **Next action:** no task is open. Pick the next UI/UX slice before writing code (candidates:
+  saved-lead card / Google Reviews hierarchy, Voice Capture alignment with the token system);
+  nothing is blocked.
+
+## Earlier baseline (2026-12-18, Task 15.1)
 
 - **Task 15.1 is complete (`7fd4280`, not pushed): capture-first mobile hierarchy** on top of
   Task 14.3's mobile responsiveness:

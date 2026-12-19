@@ -1,11 +1,11 @@
 # ClientHub — Project Context
 
-**Last updated:** 2026-12-18
-**Repository HEAD:** `main` at `7fd4280` (`feat(mobile): prioritise scanner above the fold on phones`; docs follow-up on top)
+**Last updated:** 2026-12-19
+**Repository HEAD:** `main` at `b5a82ab` (`feat(ui): align CRM and WhatsApp panels with design tokens`; docs follow-up on top)
 **Remote:** `origin/main`
-**Working tree at last audit:** Task 15.1 implementation committed; unrelated pre-existing untracked/modified files remain
-**Latest verification:** 132 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
-**Resume point:** Task 15.1 (capture-first mobile hierarchy) is complete.
+**Working tree at last audit:** Task 15.2 implementation committed; unrelated pre-existing untracked/modified files remain
+**Latest verification:** 137 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
+**Resume point:** Task 15.2 (CRM / WhatsApp design-system alignment) is complete.
 No task is open; choose the next UI/UX slice before writing code. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -16,17 +16,20 @@ No task is open; choose the next UI/UX slice before writing code. See §Current 
 
 ## Resume Brief (read this first)
 
-State at session close, 2026-12-18:
+State at session close, 2026-12-19:
 
-- **Latest shipped:** `7fd4280` — Task 15.1 capture-first mobile hierarchy: `#ch-card-scanner` now
-  follows the status bar (before review/backup), the <= 479 px header hides the subtitle (54 px
-  tall), compact <= 639 px density trims status/review/backup and keeps all three 44 px backup
-  actions on one row, and the phone viewfinder minimum is 400 px. Cache is `clienthub-v29-cache`;
-  four new guards in `tests/phase15.task15.1.capture-hierarchy.spec.js`. Previous: `2690a7f` Task
-  14.3 mobile responsiveness follow-up, `61c4c20` Task 14.2 HubSpot scanner UI refinement, `6119b8b`
-  Task 14.1 three-stage scanner, `49b954c` Netlify docs follow-up, `ec721c1` Tailwind rebuild /
-  voice stabilization, `c1cc97d` Google Reviews + voice capture repair.
-- **Gate:** `npx playwright test tests/ --reporter=line` → **132 passed / 0 failed** (local suite).
+- **Latest shipped:** Task 15.2 CRM / WhatsApp design-system alignment: every legacy
+  `slate` / `amber` / `emerald` / `rose` / `white` palette class in `#tab-panel-crm` and
+  `#tab-panel-whatsapp` is replaced by token helpers (`.ch-list`, `.ch-stat--*`, `.ch-action*`,
+  `.ch-file`, `.ch-text-muted`, `.ch-text-warning`); Google Reviews is a neutral `.ch-panel` with
+  a `.ch-btn--accent` Open Review action; saved leads, filters, counters and WhatsApp preset /
+  queue blocks use neutral surfaces with semantic state only. Cache is `clienthub-v30-cache`;
+  five new guards in `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js`. Previous: `7fd4280`
+  Task 15.1 capture-first mobile hierarchy, `2690a7f` Task 14.3 mobile responsiveness follow-up,
+  `61c4c20` Task 14.2 HubSpot scanner UI refinement, `6119b8b` Task 14.1 three-stage scanner,
+  `49b954c` Netlify docs follow-up, `ec721c1` Tailwind rebuild / voice stabilization, `c1cc97d`
+  Google Reviews + voice capture repair.
+- **Gate:** `npx playwright test tests/ --reporter=line` → **137 passed / 0 failed** (local suite).
   Plain `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 production Netlify
   checks behind MABS Team SSO) and is not the local gate. On a loaded machine the heavy OCR specs
   can time out once; re-run a failure in isolation before treating it as a regression.
@@ -181,11 +184,12 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | 14.2 | Scanner UI refinement (vignette, contrast, error state, desktop composition, mobile polish) | **Complete — `61c4c20`, guarded by `tests/phase14.task14.2.hubspot-scanner-refinement.spec.js`** |
 | 14.3 | Remaining mobile gaps: 44 px CRM/WhatsApp targets, compact scanner density, 320 px dock | **Complete - `2690a7f`, guarded by `tests/phase14.task14.3.mobile-responsiveness.spec.js`** |
 
-**Phase 15 - UI/UX superiority: Task 15.1 complete (2026-12-18).**
+**Phase 15 - UI/UX superiority: Tasks 15.1 and 15.2 complete (2026-12-18 / 2026-12-19).**
 
 | Task | Scope | State |
 | :--- | :--- | :--- |
 | 15.1 | Capture-first mobile hierarchy (scanner above the fold, compact header/density) | **Complete - `7fd4280`, guarded by `tests/phase15.task15.1.capture-hierarchy.spec.js`** |
+| 15.2 | CRM / WhatsApp design-system alignment (token surfaces, semantic state, flat actions) | **Complete - `b5a82ab`, guarded by `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js`** |
 
 Phase 5 detail, for reference:
 
@@ -216,15 +220,38 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 15.1 (capture-first mobile hierarchy) shipped 2026-12-18 (`7fd4280`).
+**None open.** Task 15.2 (CRM / WhatsApp design-system alignment) shipped 2026-12-19.
+Task 15.1 (capture-first mobile hierarchy) shipped 2026-12-18 (`7fd4280`).
 Task 14.3 (mobile responsiveness follow-up) shipped 2026-12-18 (`2690a7f`).
 Task 14.2 (scanner UI refinement) shipped 2026-12-18 (`61c4c20`);
 Task 14.1 (HubSpot-style business card scanner) shipped 2026-12-16 (`6119b8b`).
 Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
 2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
-Tasks 10.1–10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+Tasks 10.1-10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
 
-**Task 15.1 — Capture-first mobile hierarchy — COMPLETE (gate 132/132).**
+**Task 15.2 - CRM / WhatsApp design-system alignment - COMPLETE (gate 137/137).**
+
+- Replaced every legacy `slate` / `amber` / `emerald` / `rose` / `white` palette class in
+  `#tab-panel-crm` and `#tab-panel-whatsapp` with ClientHub tokens; CRM root gains `space-y-3`.
+- Added column-0 token helpers in `src/styles/tokens.css`: `.ch-text-muted`,
+  `.ch-text-warning`, `.ch-list`, `.ch-stat--warning` / `--danger` / `--success` /
+  `--action` / `.ch-stat__detail`, `.ch-action` + `--success` / `--warning` / `--danger` /
+  `--accent` / `--ghost` / `--chip`, `.ch-file`, `.ch-check` checkbox accent, and compact
+  <= 639 px `.ch-btn` / `.ch-action.ch-tap` 44 px minimums (including fine pointers).
+- Google Reviews is a neutral `.ch-panel` with `.ch-btn--accent` Open Review; Google tiles and
+  CRM counters are neutral `.ch-stat` tiles with semantic borders / labels only; saved leads and
+  reviews use `.ch-list`; row actions use white `.ch-action` variants with semantic ink; WhatsApp
+  preset / queue use `.ch-panel`; Open Next uses `.ch-btn-whatsapp`; session pill keeps
+  `.ch-pill--success`; token chips remain five `.ch-tap.font-mono` 24 px desktop / 44 px compact.
+- Existing ID theme overrides moved from raw `#fbfcff` / `#f8fafc` / `#f7faff` to
+  `var(--ch-surface-subtle)`; `#crm-summary-counters > *` now sets only `min-height: 76px` so
+  `.ch-stat--*` borders apply.
+- `sw.js` cache `clienthub-v29-cache` -> `clienthub-v30-cache`; 13 existing references across
+  12 specs updated in the implementation commit.
+- Five new Playwright tests in `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js`; full local
+  suite 137 passed / 0 failed. Details: `docs/TASK-15.2-CRM-WHATSAPP-ALIGNMENT.md`.
+
+**Task 15.1 - Capture-first mobile hierarchy - COMPLETE (gate 132/132).**
 
 - Reordered `#clienthub-lead-panel` so the DOM and visual order is: status bar -> scanner -> error /
   save / dedup feedback -> review summary -> backup reminder -> workspace tabs. Global feedback
@@ -485,12 +512,12 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**Local suite green — 132 passed / 0 failed, 2026-12-18.**
+**Local suite green - 137 passed / 0 failed, 2026-12-19.**
 The authenticated production-only Netlify spec is excluded from the local `tests/` gate because the
 MABS Team site remains intentionally private under SSO.
 
 ```bash
-npx playwright test tests/ --reporter=line           # local gate (132 tests)
+npx playwright test tests/ --reporter=line           # local gate (137 tests)
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
 npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 npx playwright test tests/phase5.task5.3.review-workflow.spec.js
@@ -1031,6 +1058,31 @@ Gate: **64/64**.
 
 ---
 
+### 2026-12-19 - Task 15.2: CRM / WhatsApp design-system alignment
+
+- Migrated all CRM and WhatsApp markup off the legacy `slate` / `amber` / `emerald` / `rose` /
+  `white` palette to existing `ch-*` tokens and new column-0 helpers (`.ch-list`, `.ch-stat--*`,
+  `.ch-action*`, `.ch-file`, `.ch-text-muted`, `.ch-text-warning`); CRM root gained `space-y-3`.
+- Google Reviews became a neutral `.ch-panel` with `.ch-btn--accent` Open Review; Google tiles and
+  CRM counters became neutral `.ch-stat` tiles with semantic borders / labels only; saved leads
+  and reviews use `.ch-list`; row / toolbar actions are flat `.ch-action` variants; WhatsApp preset
+  and queue use `.ch-panel`, Open Next uses `.ch-btn-whatsapp`, session pill `.ch-pill--success`,
+  token chips stay five `.ch-tap.font-mono` chips (24 px desktop / 44 px compact).
+- Existing ID theme overrides moved to `var(--ch-surface-subtle)`; compact <= 639 px keeps
+  `.ch-btn` and `.ch-action.ch-tap` at 44 px even on fine pointers.
+- Verified at 390 x 844: CRM panel 336 x 1476 px, Google block 306 x 905 px, tiles 56 px,
+  counters 68 px, Open Review / Save Config / search / token chips / checkbox rows 44 px;
+  WhatsApp panel 336 x 772 px; zero overflow. Desktop 1280 x 900: Open Review / Save Config 36 px,
+  `.ch-action` 32 px, counters 76 px, zero box-shadow and zero legacy palette computed values.
+- `sw.js` `CACHE_NAME` advanced `clienthub-v29-cache` -> `clienthub-v30-cache`; 13 existing
+  references across 12 specs updated in the implementation commit.
+- New `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js` (5 tests); full local gate
+  `npx playwright test tests/ --reporter=line` -> **137 passed / 0 failed**.
+- Commit `b5a82ab` (`feat(ui): align CRM and WhatsApp panels with design tokens`).
+  Not pushed/deployed by this task; site remains private under MABS Team SSO.
+
+---
+
 ## Release Checklist
 
 Run in order; stop at the first failure.
@@ -1038,9 +1090,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 132/132 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 137/137 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v29-cache`).
+      (currently `clienthub-v30-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

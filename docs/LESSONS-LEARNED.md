@@ -399,6 +399,21 @@ something that actually happened in this repository. Do not record speculation.
 - **Compact media queries should hide, not delete, desktop-only copy.** Hiding
   `.ch-header__subtitle` under `max-width: 479px` keeps desktop and every existing spec intact;
   removing the node would break the 1280 px visibility check.
+- **Migrate palette classes to token helpers, not more legacy utilities.** Every `slate` /
+  `amber` / `emerald` / `rose` / `white` class in CRM and WhatsApp was replaced by `ch-*` tokens
+  or column-0 helpers (`.ch-list`, `.ch-stat--*`, `.ch-action*`, `.ch-file`, `.ch-text-*`). Keep
+  semantic colour to borders / labels only; stat values stay ink, action rests on white and tints
+  on hover. The 12.4 class-resolution guard scans static `class="..."` attributes and only finds
+  new `.ch-*` names declared at column 0 in `tokens.css`.
+- **Let component tokens win over ID overrides.** `#crm-summary-counters > *` previously set
+  border / radius / background, which would have masked `.ch-stat--*` borders; keep ID rules to
+  layout-only (`min-height`) and let `.ch-stat` own surface / hairline / radius. Likewise move
+  legacy `#fbfcff` / `#f8fafc` / `#f7faff` overrides onto `var(--ch-surface-subtle)`.
+- **Touch-target helpers need a fine-pointer compact fallback.** Playwright phone tests use
+  `isMobile: true` (coarse pointer), so `.ch-btn` / `.ch-action.ch-tap` pass via the coarse rule.
+  Add `@media (max-width: 639px)` rules for `.ch-btn` inside the CRM / WhatsApp panels and
+  `.ch-action.ch-tap` so narrow desktop windows keep 44 px actions, and cover it with a
+  non-mobile context test.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
