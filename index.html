@@ -562,54 +562,58 @@
                         </a>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div>
-                            <label for="google-business-name" class="ch-label">Business Name</label>
-                            <input id="google-business-name" type="text" x-model="googleReviewsConfig.businessName"
-                                class="ch-field" placeholder="ClientHub business" />
+                    <div class="ch-google-top">
+                        <div class="ch-google-setup space-y-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div>
+                                    <label for="google-business-name" class="ch-label">Business Name</label>
+                                    <input id="google-business-name" type="text" x-model="googleReviewsConfig.businessName"
+                                        class="ch-field" placeholder="ClientHub business" />
+                                </div>
+                                <div>
+                                    <label for="google-place-id" class="ch-label">Google Place ID</label>
+                                    <input id="google-place-id" type="text" x-model="googleReviewsConfig.placeId"
+                                        class="ch-field" placeholder="ChIJ..." />
+                                </div>
+                                <div>
+                                    <label for="google-maps-url" class="ch-label">Google Maps / Review URL</label>
+                                    <input id="google-maps-url" type="url" x-model="googleReviewsConfig.googleMapsUrl"
+                                        class="ch-field" placeholder="https://..." />
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button id="save-google-reviews-config" type="button" @click="saveGoogleReviewsConfig()"
+                                    class="ch-btn ch-btn--primary">Save Google Reviews Setup</button>
+                                <span id="google-reviews-config-status" class="ch-help" x-text="googleReviewsNotice"></span>
+                            </div>
                         </div>
-                        <div>
-                            <label for="google-place-id" class="ch-label">Google Place ID</label>
-                            <input id="google-place-id" type="text" x-model="googleReviewsConfig.placeId"
-                                class="ch-field" placeholder="ChIJ..." />
-                        </div>
-                        <div>
-                            <label for="google-maps-url" class="ch-label">Google Maps / Review URL</label>
-                            <input id="google-maps-url" type="url" x-model="googleReviewsConfig.googleMapsUrl"
-                                class="ch-field" placeholder="https://..." />
+
+                        <div id="google-review-summary" class="grid grid-cols-2 gap-2">
+                            <div class="ch-stat">
+                                <span class="ch-stat__label">Average</span>
+                                <strong id="google-review-average" class="ch-stat__value"
+                                    x-text="googleReviewSummaryValue.average || '0.0'"></strong>
+                            </div>
+                            <div class="ch-stat">
+                                <span class="ch-stat__label">Reviews</span>
+                                <strong id="google-review-count" class="ch-stat__value"
+                                    x-text="googleReviewSummaryValue.total"></strong>
+                            </div>
+                            <div class="ch-stat ch-stat--warning">
+                                <span class="ch-stat__label">Pending</span>
+                                <strong id="google-review-pending" class="ch-stat__value"
+                                    x-text="googleReviewSummaryValue.pendingCount"></strong>
+                            </div>
+                            <div class="ch-stat ch-stat--danger">
+                                <span class="ch-stat__label">Needs Response</span>
+                                <strong id="google-review-negative" class="ch-stat__value"
+                                    x-text="googleReviewSummaryValue.negativeCount"></strong>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button id="save-google-reviews-config" type="button" @click="saveGoogleReviewsConfig()"
-                            class="ch-btn ch-btn--primary">Save Google Reviews Setup</button>
-                        <span id="google-reviews-config-status" class="ch-help" x-text="googleReviewsNotice"></span>
-                    </div>
-
-                    <div id="google-review-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <div class="ch-stat">
-                            <span class="ch-stat__label">Average</span>
-                            <strong id="google-review-average" class="ch-stat__value"
-                                x-text="googleReviewSummaryValue.average || '0.0'"></strong>
-                        </div>
-                        <div class="ch-stat">
-                            <span class="ch-stat__label">Reviews</span>
-                            <strong id="google-review-count" class="ch-stat__value"
-                                x-text="googleReviewSummaryValue.total"></strong>
-                        </div>
-                        <div class="ch-stat ch-stat--warning">
-                            <span class="ch-stat__label">Pending</span>
-                            <strong id="google-review-pending" class="ch-stat__value"
-                                x-text="googleReviewSummaryValue.pendingCount"></strong>
-                        </div>
-                        <div class="ch-stat ch-stat--danger">
-                            <span class="ch-stat__label">Needs Response</span>
-                            <strong id="google-review-negative" class="ch-stat__value"
-                                x-text="googleReviewSummaryValue.negativeCount"></strong>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-[150px_150px_1fr_auto] gap-2 items-end">
+                    <div class="ch-google-review-form grid grid-cols-1 sm:grid-cols-[150px_150px_1fr_auto] gap-2 items-end">
                         <div>
                             <label for="google-review-rating" class="ch-label">Rating</label>
                             <select id="google-review-rating" x-model.number="googleReviewDraft.rating" class="ch-field">
@@ -625,13 +629,13 @@
                             <input id="google-review-author" type="text" x-model="googleReviewDraft.author"
                                 class="ch-field" placeholder="Customer name" />
                         </div>
-                        <div>
+                        <div class="ch-google-review-form__wide">
                             <label for="google-review-text" class="ch-label">Review text</label>
                             <input id="google-review-text" type="text" x-model="googleReviewDraft.text"
                                 class="ch-field" placeholder="Paste or summarize the public review" />
                         </div>
                         <button id="add-google-review" type="button" @click="addGoogleReview()"
-                            class="ch-btn ch-btn--secondary">Add Review</button>
+                            class="ch-google-review-form__wide ch-btn ch-btn--secondary">Add Review</button>
                     </div>
 
                     <div id="google-reviews-list" class="ch-list">
@@ -639,16 +643,16 @@
                             No synchronized reviews yet.
                         </p>
                         <template x-for="review in googleReviews" :key="review.ID">
-                            <div class="p-3 flex flex-wrap items-start justify-between gap-3" :data-google-review-id="review.ID">
-                                <div class="min-w-0">
+                            <div class="ch-review-row p-3" :data-google-review-id="review.ID">
+                                <div class="ch-review-row__head">
                                     <p class="text-xs font-semibold">
                                         <span x-text="review.Author || 'Google reviewer'"></span>
                                         <span class="ch-text-warning" x-text="' · ' + review.Rating + '/5'"></span>
                                     </p>
-                                    <p class="text-xs ch-text-muted mt-0.5" x-text="review.Text || 'No review text imported.'"></p>
                                 </div>
+                                <p class="ch-review-row__text text-xs ch-text-muted" x-text="review.Text || 'No review text imported.'"></p>
                                 <select :value="review.Status" @change="updateGoogleReviewStatus(review, $event.target.value)"
-                                    class="px-2 py-1 text-[11px] font-semibold">
+                                    class="ch-review-row__status ch-row-status text-[11px] font-semibold">
                                     <option value="PENDING">PENDING</option>
                                     <option value="RESPONDED">RESPONDED</option>
                                     <option value="RESOLVED">RESOLVED</option>
@@ -739,15 +743,15 @@
                         </p>
                     </template>
                     <template x-for="item in filteredSavedLeads" :key="item.ID">
-                        <div class="p-3 flex flex-wrap items-center justify-between gap-3" :data-lead-id="item.ID">
+                        <div class="ch-lead-row p-3" :data-lead-id="item.ID">
                             <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
+                                <div class="ch-lead-row__head">
                                     <span class="text-sm font-semibold"
                                         x-text="item.Name || 'Unnamed Lead'"></span>
                                     <label :for="'row-status-' + item.ID" class="sr-only">Lead Status</label>
                                     <select :id="'row-status-' + item.ID" :data-status-select="item.ID"
                                         :value="item.Status" @change="updateSavedLeadStatus(item, $event.target.value)"
-                                        class="text-[11px] font-semibold px-2 py-0.5 cursor-pointer">
+                                        class="ch-row-status text-[11px] font-semibold cursor-pointer">
                                         <option value="NEW">NEW</option>
                                         <option value="CONTACTED">CONTACTED</option>
                                         <option value="FOLLOW_UP">FOLLOW_UP</option>
@@ -756,11 +760,11 @@
                                         <option value="LOST">LOST</option>
                                     </select>
                                 </div>
-                                <p class="text-xs ch-text-muted mt-0.5"
+                                <p class="ch-lead-row__meta text-xs ch-text-muted"
                                     x-text="[item.Business, item.Phone, item.Email, item.City, item.Niche].filter(Boolean).join(' · ')">
                                 </p>
                             </div>
-                            <div class="flex flex-wrap items-center gap-2">
+                            <div class="ch-lead-row__actions">
                                 <a x-show="getLeadWhatsAppUrl(item)" :href="getLeadWhatsAppUrl(item) || '#'"
                                     :data-whatsapp-lead="item.ID" target="_blank" rel="noopener noreferrer"
                                     class="ch-tap ch-action ch-action--success">

@@ -273,7 +273,7 @@ test.describe('Phase 15.2 - CRM / WhatsApp design-system alignment', () => {
         expect(css).toContain('background: var(--ch-surface-subtle);');
 
         // Precached shell assets changed, so the offline cache advances.
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v30-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v31-cache';");
         expect(sw).not.toContain('clienthub-v29-cache');
         expect(sw).toContain('"./src/styles/tokens.css"');
         expect(sw).toContain('"./index.html"');

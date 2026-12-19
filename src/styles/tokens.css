@@ -2350,3 +2350,160 @@
     min-height: var(--ch-tap-target);
   }
 }
+
+/* =============================================================================
+   Task 15.3 - Saved-lead and Google Reviews hierarchy refinement
+   ========================================================================== */
+
+.ch-row-status {
+  min-width: 0;
+}
+
+.ch-lead-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+.ch-lead-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ch-lead-row__meta {
+  margin-top: 2px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.ch-lead-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ch-google-top {
+  display: grid;
+  gap: 12px;
+}
+
+.ch-google-setup {
+  min-width: 0;
+}
+
+.ch-google-review-form {
+  min-width: 0;
+}
+
+.ch-google-review-form__wide {
+  grid-column: 1 / -1;
+}
+
+.ch-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  align-items: center;
+}
+
+.ch-review-row__head {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.ch-review-row__text {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.ch-review-row__status {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  min-width: 96px;
+}
+
+#tab-panel-crm .ch-row-status,
+#tab-panel-whatsapp .ch-row-status {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--ch-radius-control);
+}
+
+@media (min-width: 640px) {
+  .ch-google-top {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ch-google-review-form__wide {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 639px) {
+  .ch-google-review-form {
+    grid-template-columns: minmax(128px, 0.95fr) minmax(0, 1fr);
+  }
+
+  .ch-google-review-form select.ch-field {
+    padding-right: 4px;
+  }
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  #tab-panel-crm .ch-row-status,
+  #tab-panel-whatsapp .ch-row-status {
+    min-height: var(--ch-tap-target);
+  }
+}
+
+@media (max-width: 639px) {
+  .ch-lead-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .ch-lead-row__head {
+    justify-content: space-between;
+  }
+
+  .ch-lead-row__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--ch-hairline-soft);
+    justify-content: stretch;
+  }
+
+  .ch-lead-row__actions .ch-action {
+    width: 100%;
+  }
+
+  .ch-review-row {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .ch-review-row__status {
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .ch-review-row__text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
