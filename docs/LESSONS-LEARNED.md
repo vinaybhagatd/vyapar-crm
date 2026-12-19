@@ -448,6 +448,12 @@ something that actually happened in this repository. Do not record speculation.
   `google-reviews.js` is in `sw.js` `CORE_ASSETS`, so the fix also required `cache v31 -> v32` and
   updating every literal pin in the same commit; verify with `git grep` and a spec that asserts
   the old cache name is gone.
+- **Task 16.2 lesson (2026-12-19):** when stripping a spoken phone number from a transcript before
+  parsing labelled context, remove just the matched phone span (prefix + suffix) instead of
+  slicing only the prefix; otherwise labels spoken after the number (`company`, `event`, ...) are
+  lost. Keep unlabelled transcripts on the legacy path by returning empty context fields and only
+  splitting at the first label when one is present. Voice results must never overwrite an existing
+  composer field with an empty string.
 - **Task 16.1 lesson (2026-12-19):** when adding per-lead outcome buttons (`Replied`,
   `Won / Meeting`) for outreach presets, keep them in a compact "Contacted this session" list
   inside the WhatsApp panel instead of touching saved-lead rows; Phase 15.3 pins exactly four

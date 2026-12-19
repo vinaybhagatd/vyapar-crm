@@ -16,9 +16,37 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-19, Task 16.1)
+## Where we left off (2026-12-19, Task 16.2)
 
-- **Task 16.1 is complete and ready to commit (not pushed): WhatsApp outreach presets, 3-touch cadence, reply readiness and local outcome tracking.**
+- **Task 16.2 is complete and ready to commit (not pushed): Voice Capture -> WhatsApp outreach context bridge.**
+  - `voice-capture.js` exports `parseVoiceOutreachContext` and enriches
+    `parseVoiceLeadTranscript` with `company`, `jobTitle`, `event`, `hook`, `proof` from labelled
+    speech (`company ...`, `role ...`, `event ...`, `hook ...`, `proof ...`, plus `met at`,
+    `works at`, `job title`, `note`, `quick result` aliases). Values cap at 160 chars; trailing
+    filler (`WhatsApp`, `number`, `and`, etc.) is trimmed; the spoken phone span is removed
+    without losing labels after it. Legacy unlabelled name + number transcripts return empty
+    context fields and the same `name` / `whatsapp` split.
+  - `index.html`: mocked voice results apply `name`, `whatsapp`, `company` to the capture form
+    (`lead.company` + `markDirty('company')`) and `jobTitle`, `event` (sticky via
+    `rememberWhatsAppEventContext`), `hook`, `proof` to the WhatsApp composer. Empty fields never
+    overwrite existing context. New `#whatsapp-job-title` input sits in the 2x2 `.ch-wa-context`
+    grid (Event, Role, Hook, Proof) and `whatsappJobTitle` is passed through preview,
+    `getLeadWhatsAppUrl` and queue options so `{{jobTitle}}` resolves. `#voice-capture-hint`
+    documents the spoken format. Reset Lead still clears only capture fields.
+  - `sw.js` bumped `clienthub-v33-cache` -> `clienthub-v34-cache`; all 16 existing cache pins
+    updated; `voice-capture.js` already precached. New
+    `tests/phase16.task16.2.voice-outreach-context-bridge.spec.js` (5 tests).
+- **Gate:** `npx playwright test tests/ --reporter=line` -> **158 passed / 0 failed**. Plain
+  `npx playwright test` still also picks up the 3 SSO-protected `verify-authenticated-pwa.spec.js`
+  checks; not part of the local gate.
+- **Still true:** composer keeps 5 `.ch-tap.font-mono` token chips, 2 `.ch-check` rows, 4 saved-lead
+  actions, 44 px mobile targets, flat token surfaces and no legacy palette classes; new `.ch-*`
+  rules stay at column 0 in `tokens.css`; `index.html` has no `<style>` or external assets.
+- **Next action:** no task is open. Pick the next UI/UX slice before writing code; nothing blocked.
+
+## Earlier baseline (2026-12-19, Task 16.1)
+
+- **Task 16.1 is complete (`0efe97a`, docs `280818e`, not pushed): WhatsApp outreach presets, 3-touch cadence, reply readiness and local outcome tracking.**
   - `crm-whatsapp-link.js` exports `WHATSAPP_OUTREACH_PACKS` (`event`, `founder`, `msme`,
     `custom`), `WHATSAPP_OUTREACH_PRESETS` (exact Event / Founder / MSME Day 0 + Day 3 copy plus
     Day 7 graceful-close touches and legacy `INTRO_FOLLOW_UP`), `getWhatsAppPresetById`,

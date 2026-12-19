@@ -1183,7 +1183,18 @@ Gate: **64/64**.
 
 ## Release Checklist
 
-- [ ] Task 16.1 (2026-12-19) is complete and uncommitted-ready: WhatsApp outreach preset packs
+- [ ] Task 16.2 (2026-12-19) is complete: Voice Capture outreach context bridge. Labelled
+      speech (`company`, `role`, `event`, `hook`, `proof` + legacy name/WhatsApp) parses in
+      `voice-capture.js` via `parseVoiceOutreachContext` / enriched `parseVoiceLeadTranscript`
+      (160-char value cap; spoken phone span removed without losing trailing labels). Mocked voice
+      results populate `lead.company` plus composer `whatsappJobTitle`, sticky
+      `whatsappEventContext`, `whatsappHookNote` and `whatsappProofPoint`; a new
+      `#whatsapp-job-title` field in the 2x2 `.ch-wa-context` grid makes `{{jobTitle}}` usable in
+      preview and `wa.me` URLs. Empty later results never overwrite existing context; Reset Lead
+      clears only capture fields. `sw.js` bumped to `clienthub-v34-cache`; cache pins updated.
+      New `tests/phase16.task16.2.voice-outreach-context-bridge.spec.js` (5 tests). Full local gate
+      -> **158 passed / 0 failed**. Not pushed or deployed.
+- [ ] Task 16.1 (`0efe97a`, docs `280818e`, 2026-12-19) is complete: WhatsApp outreach preset packs
       (`event` / `founder` / `msme` / `custom`), Day 0 / Day 3 / Day 7 cadence, context tokens
       (`{{name}}`, `{{company}}`, `{{jobTitle}}`, `{{event}}`, `{{hook}}`, `{{proof}}`) with clean
       optional fallbacks, live Reply-Readiness (word count green <= 50 / amber 51-80 / red > 80),
@@ -1196,9 +1207,9 @@ Gate: **64/64**.
 Run in order; stop at the first failure.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 153/153 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 158/158 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v33-cache`).
+      (currently `clienthub-v34-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.
