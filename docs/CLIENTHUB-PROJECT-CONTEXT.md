@@ -1,11 +1,11 @@
 # ClientHub — Project Context
 
 **Last updated:** 2026-12-19
-**Repository HEAD:** `main` at `b5b5372` (`feat(ui): refine saved-lead and Google Reviews hierarchy`; docs follow-up on top)
+**Repository HEAD:** `main` at `91add56` (`fix(crm): prevent duplicate Google review IDs`; docs follow-up on top)
 **Remote:** `origin/main`
-**Working tree at last audit:** Task 15.3 implementation committed; unrelated pre-existing untracked/modified files remain
-**Latest verification:** 141 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
-**Resume point:** Task 15.3 (saved-lead / Google Reviews hierarchy refinement) is complete.
+**Working tree at last audit:** Task 15.4 implementation committed; unrelated pre-existing untracked/modified files remain
+**Latest verification:** 145 passed / 0 failed local Playwright gate (`npx playwright test tests/ --reporter=line`)
+**Resume point:** Task 15.4 (Google review ID collision fix) is complete.
 No task is open; choose the next UI/UX slice before writing code. See §Current Task.
 
 > This file is persistent project memory for ClientHubDevAgent. Update the "Current Phase",
@@ -18,19 +18,19 @@ No task is open; choose the next UI/UX slice before writing code. See §Current 
 
 State at session close, 2026-12-19:
 
-- **Latest shipped:** Task 15.3 saved-lead / Google Reviews hierarchy refinement: compact saved-lead
-  rows pair actions 2 x 2 (WhatsApp + Request Review / Edit + Delete) with 44 px buttons and a
-  hairline divider; desktop rows keep actions on one right rail with 32 px `.ch-row-status`
-  selects; Google Reviews setup + 2 x 2 summary share one desktop band and stack on phones;
-  add-review rating + reviewer share a row from 360 px; review rows put status beside
-  author/rating with full-width text on compact and a right status rail on desktop. Before that:
-  Task 15.2 CRM / WhatsApp design-system alignment (tokens and helpers replaced every legacy
-  palette class; cache was `clienthub-v30-cache`), Task 15.1 capture-first mobile hierarchy
-  (`7fd4280`), Task 14.3 mobile responsiveness follow-up (`2690a7f`), Task 14.2 HubSpot scanner UI
-  refinement (`61c4c20`), Task 14.1 three-stage scanner (`6119b8b`), Netlify docs follow-up
-  (`49b954c`), Tailwind rebuild / voice stabilization (`ec721c1`), Google Reviews + voice capture
-  repair (`c1cc97d`).
-- **Gate:** `npx playwright test tests/ --reporter=line` → **141 passed / 0 failed** (local suite).
+- **Latest shipped:** Task 15.4 Google review ID collision fix: generated IDs now combine a
+  17-digit millisecond timestamp, a monotonic base-36 sequence and 6 random base-36 characters
+  (`review_<stamp>_<seq>_<entropy>`), so rapid same-second adds and batch imports can never
+  collide in Alpine's keyed `x-for`; explicit IDs and stored legacy IDs stay untouched. Before
+  that: Task 15.3 saved-lead / Google Reviews hierarchy refinement (compact 2 x 2 lead actions,
+  shared desktop setup/summary band, paired review form, row status rails), Task 15.2 CRM /
+  WhatsApp design-system alignment (tokens and helpers replaced every legacy palette class;
+  cache was `clienthub-v30-cache`), Task 15.1 capture-first mobile hierarchy (`7fd4280`),
+  Task 14.3 mobile responsiveness follow-up (`2690a7f`), Task 14.2 HubSpot scanner UI refinement
+  (`61c4c20`), Task 14.1 three-stage scanner (`6119b8b`), Netlify docs follow-up (`49b954c`),
+  Tailwind rebuild / voice stabilization (`ec721c1`), Google Reviews + voice capture repair
+  (`c1cc97d`).
+- **Gate:** `npx playwright test tests/ --reporter=line` → **145 passed / 0 failed** (local suite).
   Plain `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 production Netlify
   checks behind MABS Team SSO) and is not the local gate. On a loaded machine the heavy OCR specs
   can time out once; re-run a failure in isolation before treating it as a regression.
@@ -51,9 +51,8 @@ State at session close, 2026-12-19:
   recognition height (32 px), the 6,625-class dictionary, and `padRecognitionBox`. Photo
   conditioning must stay identity-preserving for straight, well-lit cards — asserted in
   `tests/phase10.task10.5.ocr-accuracy-breadth.spec.js`.
-- **Next action:** no task is open. Pick the next UI/UX slice (candidates: review-ID collision fix,
-  Voice Capture alignment with the token system, capture-form density polish) before writing code;
-  nothing is blocked.
+- **Next action:** no task is open. Pick the next UI/UX slice (candidates: Voice Capture alignment
+  with the token system, capture-form density polish) before writing code; nothing is blocked.
 
 ---
 
@@ -185,13 +184,14 @@ Phase 5 — Deterministic Lead Entity Extraction & Validation: **CLOSED** (2026-
 | 14.2 | Scanner UI refinement (vignette, contrast, error state, desktop composition, mobile polish) | **Complete — `61c4c20`, guarded by `tests/phase14.task14.2.hubspot-scanner-refinement.spec.js`** |
 | 14.3 | Remaining mobile gaps: 44 px CRM/WhatsApp targets, compact scanner density, 320 px dock | **Complete - `2690a7f`, guarded by `tests/phase14.task14.3.mobile-responsiveness.spec.js`** |
 
-**Phase 15 - UI/UX superiority: Tasks 15.1-15.3 complete (2026-12-18 / 2026-12-19).**
+**Phase 15 - UI/UX superiority: Tasks 15.1-15.4 complete (2026-12-18 / 2026-12-19).**
 
 | Task | Scope | State |
 | :--- | :--- | :--- |
 | 15.1 | Capture-first mobile hierarchy (scanner above the fold, compact header/density) | **Complete - `7fd4280`, guarded by `tests/phase15.task15.1.capture-hierarchy.spec.js`** |
 | 15.2 | CRM / WhatsApp design-system alignment (token surfaces, semantic state, flat actions) | **Complete - `b5a82ab`, guarded by `tests/phase15.task15.2.crm-whatsapp-alignment.spec.js`** |
 | 15.3 | Saved-lead + Google Reviews hierarchy (2 x 2 compact row actions, shared desktop setup/summary band, paired review form, row status rails) | **Complete - `b5b5372`, guarded by `tests/phase15.task15.3.lead-review-hierarchy.spec.js`** |
+| 15.4 | Google review ID collision fix (millisecond stamp + monotonic base-36 sequence + random entropy; explicit and legacy IDs stable) | **Complete - `91add56`, guarded by `tests/phase15.task15.4.google-review-id-collisions.spec.js`** |
 
 Phase 5 detail, for reference:
 
@@ -222,7 +222,8 @@ for a synthetic card; the previous build produced no text at all.
 
 ## Current Task
 
-**None open.** Task 15.3 (saved-lead / Google Reviews hierarchy refinement) shipped 2026-12-19
+**None open.** Task 15.4 (Google review ID collision fix) shipped 2026-12-19 (`91add56`).
+Task 15.3 (saved-lead / Google Reviews hierarchy refinement) shipped 2026-12-19
 (`b5b5372`). Task 15.2 (CRM / WhatsApp design-system alignment) shipped 2026-12-19 (`b5a82ab`).
 Task 15.1 (capture-first mobile hierarchy) shipped 2026-12-18 (`7fd4280`).
 Task 14.3 (mobile responsiveness follow-up) shipped 2026-12-18 (`2690a7f`).
@@ -231,6 +232,21 @@ Task 14.1 (HubSpot-style business card scanner) shipped 2026-12-16 (`6119b8b`).
 Task 10.9 (OCR init budgets) shipped 2026-12-06; Task 10.8 (workspace tabs) shipped
 2026-12-06; Task 10.7 (subpath portability) and Task 10.6 (Pages deploy) shipped 2026-12-05;
 Tasks 10.1-10.3 shipped 2026-12-02; Phase 5 closed 2026-12-01.
+
+**Task 15.4 - Google review ID collision fix - COMPLETE (gate 145/145).**
+
+- `google-reviews.js` `normalizeReview` now generates IDs from a new module-level
+  `reviewIdSequence` counter and `buildReviewId(nowIso)`:
+  `review_<17-digit millisecond stamp>_<base36 sequence>_<6 random base36 chars>` (stamp padded
+  if short, `Date.now()` fallback when no digits exist). Explicit `ID` / `id` values remain
+  untouched; legacy stored IDs stay valid with no migration.
+- Rapid same-second `addGoogleReview()` calls and batch `parseReviewImport` rows now get distinct
+  IDs, so Alpine's keyed `x-for` no longer sees duplicate keys and per-ID status updates affect
+  only the targeted review. Count / average / pending / negative summary semantics unchanged.
+- `sw.js` cache `clienthub-v31-cache` -> `clienthub-v32-cache` (helper is precached); 15 existing
+  references across 14 specs updated in the implementation commit. New
+  `tests/phase15.task15.4.google-review-id-collisions.spec.js` (4 tests); full local gate
+  145 passed / 0 failed. Details: `docs/TASK-15.4-GOOGLE-REVIEW-ID-COLLISIONS.md`.
 
 **Task 15.3 - Saved-lead and Google Reviews hierarchy refinement - COMPLETE (gate 141/141).**
 
@@ -537,12 +553,12 @@ noisy photo normalises and yields confidence 100; the Chinese card decodes verba
 
 ## Playwright Status
 
-**Local suite green - 141 passed / 0 failed, 2026-12-19.**
+**Local suite green - 145 passed / 0 failed, 2026-12-19.**
 The authenticated production-only Netlify spec is excluded from the local `tests/` gate because the
 MABS Team site remains intentionally private under SSO.
 
 ```bash
-npx playwright test tests/ --reporter=line           # local gate (141 tests)
+npx playwright test tests/ --reporter=line           # local gate (145 tests)
 npx playwright test tests/phase10.task10.1.ocr-model-wiring.spec.js
 npx playwright test tests/phase10.task10.5.ocr-accuracy-breadth.spec.js
 npx playwright test tests/phase5.task5.3.review-workflow.spec.js
@@ -589,6 +605,7 @@ includes the Phase 5.2.8/5.2.9 no-storage/no-UI specs (`e9eecfd`, `d5663cf`).
 | `phase15.task15.1.capture-hierarchy.spec.js` | Capture-first shell order, scanner/Scan Card above the fixed bottom nav at 390 and 320 px with <= 64 px header, >= 400 px scanner, single-row 44 px backup actions, outside-panel feedback, desktop 680 x 560 scanner and 36 px fine-pointer controls |
 | `phase15.task15.2.crm-whatsapp-alignment.spec.js` | CRM / WhatsApp token-only markup, column-0 helpers, semantic surfaces, flat zero-shadow panels, 44 px compact controls, desktop 36 px buttons |
 | `phase15.task15.3.lead-review-hierarchy.spec.js` | Saved-lead row 2 x 2 compact actions / desktop action rail, 32 px desktop / 44 px compact row status, Google setup + 2 x 2 summary band, paired review form from 360 px, compact top-line review status + full-width text, flows and cache v31 |
+| `phase15.task15.4.google-review-id-collisions.spec.js` | Unique generated review IDs across same-timestamp calls / imports / reloads, explicit and legacy ID preservation, rapid same-second UI adds with zero page errors + targeted status update, v32 cache pin |
 
 `test-results/.last-run.json` is the authoritative last-run record.
 `test-logs/regression-145-passed.log` is **stale** — it references specs deleted in `31c759c`.
@@ -628,7 +645,7 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
    `ort-wasm-simd-threaded.jsep.mjs`; a host returning `application/octet-stream` makes the WASM
    backend unavailable and inference silently falls back. `npx serve`, Netlify and GitHub Pages are
    correct; hand-rolled test servers need an explicit `.mjs` MIME entry.
-2. **[Infra] Service-worker caching.** `clienthub-v31-cache` precaches core assets with `addAll`
+2. **[Infra] Service-worker caching.** `clienthub-v32-cache` precaches core assets with `addAll`
    (must succeed) and heavy WASM/ONNX with `Promise.allSettled` (best effort, no retry until next
    fetch). Any `CORE_ASSETS` change requires a `CACHE_NAME` bump.
 3. **[Low] Placeholder icons.** `icons/icon-192.png` (546 B) and `icons/icon-512.png` (1.9 KB) are
@@ -639,11 +656,19 @@ regression context; the guard is `tests/phase10.task10.1.ocr-model-wiring.spec.j
 5. **[Low] Duplicate upload entry points.** The capture top bar keeps its 44 px upload icon alongside
    the dock "Upload from gallery" action for symmetry and the Task 14.1 tap-target guard; both call
    `openGallery()`. Deliberately kept in Task 14.2.
-6. **[Low] Google Review IDs collide within one second.** `normalizeReview` builds IDs from
-   `nowIso` with second resolution (`review_YYYYMMDDHHMMSS`), so adding two reviews in the same
-   second yields duplicate Alpine `x-for :key` values and a page error
-   (`Cannot read properties of undefined (reading 'after')`). Pre-existing behavior bug outside the
-   Task 15.3 UI scope; fix by adding a millisecond/random suffix in a follow-up task.
+6. **[Low] Duplicate upload entry points.** The capture top bar keeps its 44 px upload icon alongside
+   the dock "Upload from gallery" action for symmetry and the Task 14.1 tap-target guard; both call
+   `openGallery()`. Deliberately kept in Task 14.2.
+
+### Resolved - 2026-12-19 (Task 15.4, Google review ID collisions)
+
+- **Generated Google review IDs collided within one second.** `normalizeReview` derived IDs from
+  `nowIso` with second resolution (`review_YYYYMMDDHHMMSS`), so adding two reviews in the same
+  second produced duplicate Alpine `x-for :key` values and a page error
+  (`Cannot read properties of undefined (reading 'after')`). Fixed by generating
+  `review_<17-digit stamp>_<base36 seq>_<6 random base36 chars>` via `buildReviewId` with a
+  monotonic sequence counter; explicit and stored legacy IDs are preserved unchanged. Guarded by
+  `tests/phase15.task15.4.google-review-id-collisions.spec.js`.
 
 ### Resolved — 2026-12-05 (Task 10.7, subpath deployment)
 
@@ -1135,6 +1160,25 @@ Gate: **64/64**.
 - Commit `b5b5372` (`feat(ui): refine saved-lead and Google Reviews hierarchy`). Not pushed or
   deployed; site remains private under MABS Team SSO. Follow-up noted: second-resolution review IDs.
 
+### 2026-12-19 - Task 15.4: Google review ID collision fix
+
+- `google-reviews.js` adds a module-level monotonic `reviewIdSequence` and `buildReviewId(nowIso)`
+  producing `review_<17-digit millisecond stamp>_<base36 sequence>_<6 random base36 chars>`;
+  `normalizeReview` uses it only when no explicit `ID` / `id` is supplied.
+- Rapid same-second UI additions and batch imports now get unique IDs; Alpine keyed `x-for` rows
+  render without errors and status updates by ID affect only the selected review. Count / average /
+  pending / negative semantics and all storage keys / DOM IDs / copy are unchanged; legacy stored
+  IDs (`review_YYYYMMDDHHMMSS`) stay valid without migration.
+- `sw.js` cache `clienthub-v31-cache` -> `clienthub-v32-cache`; 15 existing references across 14
+  specs updated in the implementation commit.
+- New `tests/phase15.task15.4.google-review-id-collisions.spec.js` (4 tests): generator uniqueness
+  (200 same-timestamp calls), import / save / load round-trip + legacy preservation, browser rapid
+  same-second adds + status isolation + reload, v32 cache/source guard.
+- Targeted run (new spec + `google-reviews.spec.js`): 5 passed / 0 failed. Full local gate
+  `npx playwright test tests/ --reporter=line` -> **145 passed / 0 failed**.
+- Commit `91add56` (`fix(crm): prevent duplicate Google review IDs`). Not pushed or deployed; site
+  remains private under MABS Team SSO.
+
 ---
 
 ## Release Checklist
@@ -1144,9 +1188,9 @@ Run in order; stop at the first failure.
 - [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 141/141 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 145/145 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v31-cache`).
+      (currently `clienthub-v32-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

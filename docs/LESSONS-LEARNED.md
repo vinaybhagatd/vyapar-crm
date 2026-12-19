@@ -438,6 +438,16 @@ something that actually happened in this repository. Do not record speculation.
 - **Tighten compact review row vertical padding only, not horizontal rhythm.** Trimming
   `padding-top/bottom` to 8 px kept rows <= 96 px with a 44 px status select while preserving the
   12 px inline inset and the 14 px list radius.
+- **A monotonic sequence plus entropy is the simplest fix for generated IDs; leave explicit IDs alone.**
+  `normalizeReview` generated `review_YYYYMMDDHHMMSS` from `nowIso` at second resolution, so two
+  adds in the same second produced duplicate Alpine `:key` values and
+  `Cannot read properties of undefined (reading 'after')`. A module-level counter (base36) plus a
+  17-digit millisecond stamp and 6 random chars fixes synchronous loops, cross-tab import batches
+  and reloads without touching explicit `ID` / `id`, and legacy stored IDs need no migration.
+- **When a helper changes, check whether it is precached before stopping at the code diff.**
+  `google-reviews.js` is in `sw.js` `CORE_ASSETS`, so the fix also required `cache v31 -> v32` and
+  updating every literal pin in the same commit; verify with `git grep` and a spec that asserts
+  the old cache name is gone.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,

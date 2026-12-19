@@ -16,7 +16,37 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-19, Task 15.3)
+## Where we left off (2026-12-19, Task 15.4)
+
+- **Task 15.4 is complete (`91add56`, not pushed): Google review ID collision fix.**
+  - `google-reviews.js` adds a monotonic `reviewIdSequence` + `buildReviewId(nowIso)`, generating
+    `review_<17-digit millisecond stamp>_<base36 sequence>_<6 random base36 chars>` when no
+    explicit `ID` / `id` is supplied; explicit IDs and stored legacy `review_YYYYMMDDHHMMSS` IDs
+    stay unchanged (no migration).
+  - Rapid same-second `addGoogleReview()` calls and batch `parseReviewImport` entries now get
+    unique IDs; Alpine keyed `x-for` rows render with zero page errors and per-ID status updates
+    affect only the targeted review. UI, copy, layout, storage keys and summary semantics
+    unchanged.
+  - `sw.js` cache `clienthub-v31-cache` -> `clienthub-v32-cache`; 15 existing references across
+    14 specs updated in the implementation commit.
+  - New `tests/phase15.task15.4.google-review-id-collisions.spec.js` (4 tests): generator
+    uniqueness across 200 same-timestamp calls, import/save/load + legacy ID preservation, browser
+    rapid same-second adds + status isolation + reload, v32 cache/source guard.
+- **Gate:** `npx playwright test tests/ --reporter=line` -> **145 passed / 0 failed** (previously
+  141 + 4 new tests). Plain `npx playwright test` also picks up `verify-authenticated-pwa.spec.js`
+  (3 SSO-protected Netlify production checks that time out unauthenticated; not part of the local
+  gate).
+- **Still true:** `index.html` may contain no `<style>` (7.5.1 guard); every static class must
+  resolve from `vendor/tailwind.css` or `src/styles/tokens.css` (12.4 guard); new `.ch-*` rules
+  stay at column 0 in `tokens.css`; `#scan-card-btn` stays `.ch-btn-primary` blue (12.2 pin),
+  above the fixed nav and >= 400 px scanner height at 320/390; compact phone header <= 64 px with
+  subtitle hidden; Phase 6.4 review buttons remain in the footer; global status/review/backup
+  feedback stays outside tab panels (10.8 guard); no legacy palette classes in CRM/WhatsApp
+  (15.2 guard); Pages serves from `/vyapar-crm/` so no root-absolute asset refs.
+- **Next action:** no task is open. Pick the next UI/UX slice before writing code (candidates:
+  Voice Capture alignment with the token system, capture-form density polish); nothing is blocked.
+
+## Earlier baseline (2026-12-19, Task 15.3)
 
 - **Task 15.3 is complete (`b5b5372`, not pushed): saved-lead + Google Reviews hierarchy refinement**
   on top of Task 15.2's design-system alignment:
