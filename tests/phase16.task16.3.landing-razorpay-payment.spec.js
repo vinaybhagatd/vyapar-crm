@@ -65,7 +65,7 @@ test.describe('Phase 16.3 - Landing Razorpay Pro payment', () => {
         await page.setContent(html, { waitUntil: 'load' });
 
         await expect(page.locator('#pricing')).toBeVisible();
-        await expect(page.locator('#pro-price')).toHaveText('₹1,499');
+        await expect(page.locator('#pro-price')).toHaveText('&#8357;1,499');
         await expect(page.locator('#razorpay-pay-label')).toHaveText('Pay with Razorpay');
         await expect(page.locator('#razorpay-payment-status')).toBeHidden();
 

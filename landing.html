@@ -66,7 +66,7 @@
             </a>
         </div>
         <p class="mt-6 text-sm text-slate-400">
-            One-time Pro plan for <span class="font-semibold text-white" data-pro-price>₹1499</span>.
+            One-time Pro plan for <span class="font-semibold text-white" data-pro-price>&#8357;1499</span>.
             <a href="#pricing" class="text-blue-400 hover:text-blue-300 underline underline-offset-4">View pricing</a>
         </p>
     </section>
@@ -204,7 +204,7 @@
                 </div>
                 <div class="mb-6">
                     <span id="pro-price" data-price-inr="1499" data-pro-price
-                        class="text-5xl font-extrabold tracking-tight text-white">₹1499</span>
+                        class="text-5xl font-extrabold tracking-tight text-white">&#8357;1499</span>
                     <span class="text-slate-400 text-sm"> one-time</span>
                     <p class="text-xs text-slate-500 mt-2">No recurring charges. Pay once via UPI, cards, netbanking, or
                         wallets.</p>
@@ -251,7 +251,7 @@
             </a>
             <a href="#pricing"
                 class="inline-block border border-slate-700 hover:border-slate-500 text-slate-300 font-semibold px-8 py-4 rounded-xl text-lg transition bg-slate-800/50">
-                Get Pro — <span data-pro-price>₹1499</span>
+                Get Pro — <span data-pro-price>&#8357;1499</span>
             </a>
         </div>
     </footer>
@@ -272,7 +272,7 @@
             const statusEl = document.getElementById('razorpay-payment-status');
             if (!payBtn || !payLabel || !priceEl || !statusEl) return;
 
-            const formatInr = (amount) => '₹' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(amount);
+            const formatInr = (amount) => '&#8357;' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(amount);
             const isSafeHttpsUrl = (value) => {
                 if (typeof value !== 'string' || !value.trim()) return false;
                 try {
