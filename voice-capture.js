@@ -74,10 +74,71 @@ function mergeTranscript(existing, incoming) {
     return `${left} ${right}`;
 }
 
+const CONTEXT_VALUE_MAX_LENGTH = 160;
+const CONTEXT_LABELS = [
+    { field: 'event', source: '(?:met\\s+(?:you\\s+)?at|at\\s+the\\s+event|event(?:\\s+is)?)' },
+    { field: 'company', source: '(?:company(?:\\s+is)?|business(?:\\s+is)?|works\\s+at|working\\s+at)' },
+    { field: 'jobTitle', source: '(?:job\\s+title(?:\\s+is)?|role(?:\\s+is)?|designation(?:\\s+is)?|works\\s+as)' },
+    { field: 'hook', source: '(?:one[\\s-]?line\\s+hook(?:\\s+is)?|hook(?:\\s+is)?|note(?:\\s+is)?)' },
+    { field: 'proof', source: '(?:proof\\s+point(?:\\s+is)?|proof(?:\\s+is)?|quick\\s+result|result(?:\\s+is)?)' }
+].map((label) => Object.assign({}, label, {
+    anchored: new RegExp('^' + label.source + '$', 'i')
+}));
+const CONTEXT_STOP_RE = /\b(?:whatsapp|number|phone|mobile|contact|and|with|then)\b[\s,;:.|/\-—–]*$/i;
+const CONTEXT_EDGE_PUNCT_RE = /^[\s,;:.|/\-—–]+|[\s,;:.|/\-—–]+$/g;
+
+function cleanContextValue(raw) {
+    let value = String(raw || '').replace(CONTEXT_EDGE_PUNCT_RE, '').replace(/\s+/g, ' ').trim();
+    let previous = '';
+    while (value && value !== previous) {
+        previous = value;
+        value = value.replace(CONTEXT_STOP_RE, '').replace(CONTEXT_EDGE_PUNCT_RE, '').replace(/\s+/g, ' ').trim();
+    }
+    if (value.length > CONTEXT_VALUE_MAX_LENGTH) {
+        value = value.slice(0, CONTEXT_VALUE_MAX_LENGTH).replace(/\s+\S*$/, '').trim();
+    }
+    return value;
+}
+
+export function parseVoiceOutreachContext(transcript = '') {
+    const clean = String(transcript).trim().replace(/\s+/g, ' ');
+    const context = { company: '', jobTitle: '', event: '', hook: '', proof: '' };
+    if (!clean) return context;
+
+    const combined = new RegExp('\\b(?:' + CONTEXT_LABELS.map((label) => label.source).join('|') + ')\\b', 'gi');
+    const matches = [];
+    let match;
+    while ((match = combined.exec(clean)) !== null) {
+        const field = CONTEXT_LABELS.find((label) => label.anchored.test(match[0]));
+        if (field) {
+            matches.push({ field: field.field, index: match.index, end: match.index + match[0].length });
+        }
+        if (match[0].length === 0) combined.lastIndex += 1;
+    }
+
+    for (let index = 0; index < matches.length; index += 1) {
+        const current = matches[index];
+        if (context[current.field]) continue;
+        const nextStart = index + 1 < matches.length ? matches[index + 1].index : clean.length;
+        const value = cleanContextValue(clean.slice(current.end, nextStart));
+        if (value) context[current.field] = value;
+    }
+    return context;
+}
+
 export function parseVoiceLeadTranscript(transcript = '') {
     const clean = String(transcript).trim().replace(/\s+/g, ' ');
     if (!clean) {
-        return { name: '', whatsapp: '', rawTranscript: '' };
+        return {
+            name: '',
+            whatsapp: '',
+            company: '',
+            jobTitle: '',
+            event: '',
+            hook: '',
+            proof: '',
+            rawTranscript: ''
+        };
     }
 
     const lower = clean.toLowerCase();
@@ -92,11 +153,19 @@ export function parseVoiceLeadTranscript(transcript = '') {
         const spokenNumMatch = lower.match(/\b((?:plus\s+)?(?:(?:double|triple)\s+)?(?:zero|oh|o|one|two|to|too|three|four|for|five|six|seven|eight|ate|nine)(?:(?:[\s,-]+(?:double|triple)\s*)?(?:[\s,-]+)?(?:zero|oh|o|one|two|to|too|three|four|for|five|six|seven|eight|ate|nine)){5,})\b/i);
         if (spokenNumMatch) {
             phonePart = spokenNumMatch[1];
-            namePart = clean.slice(0, lower.indexOf(spokenNumMatch[0]));
+            const spokenIndex = lower.indexOf(spokenNumMatch[0]);
+            namePart = clean.slice(0, spokenIndex) + ' ' + clean.slice(spokenIndex + spokenNumMatch[0].length);
         }
     }
 
-    let name = namePart
+    const context = parseVoiceOutreachContext(namePart);
+    const firstLabel = (() => {
+        const combined = new RegExp('\\b(?:' + CONTEXT_LABELS.map((label) => label.source).join('|') + ')\\b', 'i');
+        return combined.exec(namePart);
+    })();
+    const nameSource = firstLabel ? namePart.slice(0, firstLabel.index) : namePart;
+
+    let name = nameSource
         .replace(/\b(my\s+)?name\s*(is|:)?/gi, ' ')
         .replace(/\b(whatsapp|number|phone|mobile|contact)\b/gi, ' ')
         .replace(/[,:;|-]+/g, ' ')
@@ -119,6 +188,11 @@ export function parseVoiceLeadTranscript(transcript = '') {
     return {
         name,
         whatsapp,
+        company: context.company,
+        jobTitle: context.jobTitle,
+        event: context.event,
+        hook: context.hook,
+        proof: context.proof,
         rawTranscript: clean
     };
 }

@@ -501,6 +501,9 @@
                     </div>
                     <span class="ch-help" x-text="boxes.length + ' text regions detected'"></span>
                 </div>
+                <p id="voice-capture-hint" class="ch-help">
+                    Voice tip: say Name and WhatsApp number, then company, role, event, hook or proof to prefill outreach context.
+                </p>
 
                 <!-- Raw OCR Text Preview -->
                 <div>
@@ -845,11 +848,16 @@
                                 class="w-full px-2.5 py-1.5 text-xs" />
                         </label>
                         <label class="text-[11px] font-medium ch-text-muted">
+                            <span class="block">Role / Job Title <span class="font-normal">({{jobTitle}})</span></span>
+                            <input id="whatsapp-job-title" type="text" x-model="whatsappJobTitle"
+                                placeholder="e.g. Founder / Ops Head" class="w-full px-2.5 py-1.5 text-xs" />
+                        </label>
+                        <label class="text-[11px] font-medium ch-text-muted">
                             <span class="block">1-Line Hook / Note <span class="font-normal">({{hook}})</span></span>
                             <input id="whatsapp-hook-note" type="text" x-model="whatsappHookNote"
                                 placeholder="e.g. your AI invoice demo" class="w-full px-2.5 py-1.5 text-xs" />
                         </label>
-                        <label class="text-[11px] font-medium ch-text-muted sm:col-span-2">
+                        <label class="text-[11px] font-medium ch-text-muted">
                             <span class="block">Proof / Result <span class="font-normal">({{proof}})</span></span>
                             <input id="whatsapp-proof-point" type="text" x-model="whatsappProofPoint"
                                 placeholder="e.g. a 6-person agency booked 11 calls last month"
@@ -1165,6 +1173,7 @@
                 whatsappEventContext: (function () {
                     try { return String(localStorage.getItem('clienthub_whatsapp_event_context') || ''); } catch (e) { return ''; }
                 })(),
+                whatsappJobTitle: '',
                 whatsappHookNote: '',
                 whatsappProofPoint: '',
                 whatsappReplyCtaEnabled: false,
@@ -1398,6 +1407,7 @@
                         return window.ClientHubWhatsAppLink.formatWhatsAppOutreachMessage(sampleLead, {
                             template: this.whatsappTemplate,
                             event: this.whatsappEventContext,
+                            jobTitle: this.whatsappJobTitle,
                             hook: this.whatsappHookNote,
                             proof: this.whatsappProofPoint
                         });
@@ -1417,6 +1427,7 @@
                             defaultCountryCode: '91',
                             template: this.whatsappTemplate,
                             event: this.whatsappEventContext,
+                            jobTitle: this.whatsappJobTitle,
                             hook: this.whatsappHookNote,
                             proof: this.whatsappProofPoint
                         });
@@ -1694,6 +1705,7 @@
                         defaultCountryCode: '91',
                         template: this.whatsappTemplate,
                         event: this.whatsappEventContext,
+                        jobTitle: this.whatsappJobTitle,
                         hook: this.whatsappHookNote,
                         proof: this.whatsappProofPoint
                     });
@@ -1918,7 +1930,14 @@
                         onResult: (parsed) => {
                             const name = parsed && parsed.name ? parsed.name : 'no name';
                             const phone = parsed && parsed.whatsapp ? parsed.whatsapp : 'no WhatsApp number';
-                            this.voiceStatusText = 'Captured: ' + name + ' | ' + phone;
+                            const extras = [];
+                            if (parsed && parsed.company) extras.push('company');
+                            if (parsed && parsed.jobTitle) extras.push('role');
+                            if (parsed && parsed.event) extras.push('event');
+                            if (parsed && parsed.hook) extras.push('hook');
+                            if (parsed && parsed.proof) extras.push('proof');
+                            this.voiceStatusText = 'Captured: ' + name + ' | ' + phone
+                                + (extras.length ? ' + ' + extras.join(', ') : '');
                             if (this._voiceApplyTimer) clearTimeout(this._voiceApplyTimer);
                             this._voiceApplyTimer = setTimeout(() => {
                                 if (parsed && parsed.name) {
@@ -1928,6 +1947,23 @@
                                 if (parsed && parsed.whatsapp) {
                                     this.lead.phone = parsed.whatsapp;
                                     this.markDirty('phone');
+                                }
+                                if (parsed && parsed.company) {
+                                    this.lead.company = parsed.company;
+                                    this.markDirty('company');
+                                }
+                                if (parsed && parsed.jobTitle) {
+                                    this.whatsappJobTitle = parsed.jobTitle;
+                                }
+                                if (parsed && parsed.event) {
+                                    this.whatsappEventContext = parsed.event;
+                                    this.rememberWhatsAppEventContext();
+                                }
+                                if (parsed && parsed.hook) {
+                                    this.whatsappHookNote = parsed.hook;
+                                }
+                                if (parsed && parsed.proof) {
+                                    this.whatsappProofPoint = parsed.proof;
                                 }
                                 this._voiceApplyTimer = null;
                             }, 800);
@@ -2429,9 +2465,37 @@
                                     this.lead.phone = parsed.whatsapp;
                                     if (typeof this.markDirty === 'function') this.markDirty('phone');
                                 }
+                                if (parsed && parsed.company) {
+                                    this.lead.company = parsed.company;
+                                    if (typeof this.markDirty === 'function') this.markDirty('company');
+                                }
+                                if (parsed && parsed.jobTitle) {
+                                    this.whatsappJobTitle = parsed.jobTitle;
+                                }
+                                if (parsed && parsed.event) {
+                                    this.whatsappEventContext = parsed.event;
+                                    if (typeof this.rememberWhatsAppEventContext === 'function') {
+                                        this.rememberWhatsAppEventContext();
+                                    } else {
+                                        try { localStorage.setItem('clienthub_whatsapp_event_context', String(parsed.event)); } catch (_err) {}
+                                    }
+                                }
+                                if (parsed && parsed.hook) {
+                                    this.whatsappHookNote = parsed.hook;
+                                }
+                                if (parsed && parsed.proof) {
+                                    this.whatsappProofPoint = parsed.proof;
+                                }
                                 const n = (parsed && parsed.name) ? parsed.name : 'no name';
                                 const p = (parsed && parsed.whatsapp) ? parsed.whatsapp : 'no WhatsApp number';
-                                this.voiceStatusText = 'Captured: ' + n + ' | ' + p;
+                                const extras = [];
+                                if (parsed && parsed.company) extras.push('company');
+                                if (parsed && parsed.jobTitle) extras.push('role');
+                                if (parsed && parsed.event) extras.push('event');
+                                if (parsed && parsed.hook) extras.push('hook');
+                                if (parsed && parsed.proof) extras.push('proof');
+                                this.voiceStatusText = 'Captured: ' + n + ' | ' + p
+                                    + (extras.length ? ' + ' + extras.join(', ') : '');
                             },
                             onError: (err) => {
                                 this.voiceListening = false;
