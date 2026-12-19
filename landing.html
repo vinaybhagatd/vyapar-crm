@@ -257,13 +257,12 @@
     </footer>
 
     <script>
-        // Razorpay payment settings — replace paymentLink with your Razorpay Payment Link.
-        // Example: 'https://rzp.io/l/your-clienthub-pro-link'
+        // Razorpay payment settings — hosted Razorpay.me payment link.
         const CLIENTHUB_PAYMENT = Object.freeze({
             gateway: 'razorpay',
             planName: 'ClientHub Pro',
             priceInr: 999,
-            paymentLink: ''
+            paymentLink: 'https://razorpay.me/@clienthub'
         });
 
         (function () {

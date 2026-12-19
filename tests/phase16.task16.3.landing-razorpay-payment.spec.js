@@ -43,7 +43,7 @@ test.describe('Phase 16.3 - Landing Razorpay Pro payment', () => {
         expect(html).toContain("gateway: 'razorpay'");
         expect(html).toContain("planName: 'ClientHub Pro'");
         expect(html).toContain('priceInr: 999');
-        expect(html).toContain('paymentLink:');
+        expect(html).toContain("paymentLink: 'https://razorpay.me/@clienthub'");
         expect(html).toContain('window.ClientHubPayment');
 
         // Hosted Payment Link only: no Razorpay secret or key material in the page.
