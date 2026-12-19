@@ -1183,14 +1183,22 @@ Gate: **64/64**.
 
 ## Release Checklist
 
+- [ ] Task 16.1 (2026-12-19) is complete and uncommitted-ready: WhatsApp outreach preset packs
+      (`event` / `founder` / `msme` / `custom`), Day 0 / Day 3 / Day 7 cadence, context tokens
+      (`{{name}}`, `{{company}}`, `{{jobTitle}}`, `{{event}}`, `{{hook}}`, `{{proof}}`) with clean
+      optional fallbacks, live Reply-Readiness (word count green <= 50 / amber 51-80 / red > 80),
+      soft spam hint, `+ Reply YES CTA` / `+ Polite Opt-out` toggles, timing chip, sticky
+      `clienthub_whatsapp_event_context`, and local `clienthub_whatsapp_presets_db` (v1) custom
+      presets + outcomes with preset performance readout. `sw.js` bumped to
+      `clienthub-v33-cache`; new `crm-whatsapp-presets.js` precached. Full local gate ->
+      **153 passed / 0 failed** (new `tests/phase16.task16.1.whatsapp-outreach-presets.spec.js`
+      has 8 tests). Not pushed or deployed.
 Run in order; stop at the first failure.
-
-- [ ] Scope review: diff touches only the current task; no future-phase code; no new dependencies.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 145/145 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 153/153 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v32-cache`).
+      (currently `clienthub-v33-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

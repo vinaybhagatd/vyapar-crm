@@ -16,7 +16,40 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-19, Task 15.4)
+## Where we left off (2026-12-19, Task 16.1)
+
+- **Task 16.1 is complete and ready to commit (not pushed): WhatsApp outreach presets, 3-touch cadence, reply readiness and local outcome tracking.**
+  - `crm-whatsapp-link.js` exports `WHATSAPP_OUTREACH_PACKS` (`event`, `founder`, `msme`,
+    `custom`), `WHATSAPP_OUTREACH_PRESETS` (exact Event / Founder / MSME Day 0 + Day 3 copy plus
+    Day 7 graceful-close touches and legacy `INTRO_FOLLOW_UP`), `getWhatsAppPresetById`,
+    `getWhatsAppPresetsByPack` and `evaluateWhatsAppReplyReadiness`. Token aliases now include
+    `{{name}}`, `{{company}}`, `{{jobTitle}}`, `{{event}}`, `{{hook}}`, `{{proof}}`; unfilled
+    optional tokens collapse cleanly (no raw `{{...}}`, double spaces or dangling separators in
+    preview or `wa.me` URL).
+  - New `crm-whatsapp-presets.js`: IndexedDB `clienthub_whatsapp_presets_db` (v1) with
+    `custom_presets` + `outcomes` stores and memory fallback; custom presets save Pack/Category +
+    Touch Stage (`Day 0` / `Day 3` / `Day 7`), legacy partial records default cleanly on read.
+  - `index.html` WhatsApp panel: compact pack filter pills, `#whatsapp-touch-stage`, inline
+    Event/Context (`#whatsapp-event-context`, sticky in `localStorage`
+    `clienthub_whatsapp_event_context`), 1-Line Hook/Note, Proof, live word badge + readiness pill
+    (green <= 50 / amber 51-80 / red > 80), soft spam hint, `+ Reply YES CTA` / `+ Polite Opt-out`
+    footer toggles, timing chip, custom preset save/delete, `#whatsapp-contacted-list` with
+    `Replied` / `Won / Meeting` actions and active-preset `Opened / Replied / Meetings` readout.
+    Existing five token chips, two checkbox rows and four saved-lead row actions unchanged.
+  - Column-0 `.ch-wa-*` helpers in `src/styles/tokens.css`; `sw.js` bumped to
+    `clienthub-v33-cache` + `crm-whatsapp-presets.js` precached; 16 cache-pin refs updated across
+    15 specs. New `tests/phase16.task16.1.whatsapp-outreach-presets.spec.js` (8 tests).
+- **Gate:** `npx playwright test tests/ --reporter=line` -> **153 passed / 0 failed**. Plain
+  `npx playwright test` also picks up `verify-authenticated-pwa.spec.js` (3 SSO-protected Netlify
+  production checks that time out unauthenticated; not part of the local gate).
+- **Still true:** `index.html` may contain no `<style>`; every static class must resolve from
+  `vendor/tailwind.css` or `src/styles/tokens.css`; new `.ch-*` rules stay at column 0 in
+  `tokens.css`; no legacy palette classes in CRM/WhatsApp; saved-lead rows keep exactly four
+  `.ch-action` controls; WhatsApp keeps five `.ch-tap.font-mono` chips and two `.ch-check` rows;
+  Pages serves from `/vyapar-crm/` so no root-absolute asset refs.
+- **Next action:** no task is open. Pick the next UI/UX slice before writing code; nothing blocked.
+
+## Earlier baseline (2026-12-19, Task 15.4)
 
 - **Task 15.4 is complete (`91add56`, not pushed): Google review ID collision fix.**
   - `google-reviews.js` adds a monotonic `reviewIdSequence` + `buildReviewId(nowIso)`, generating

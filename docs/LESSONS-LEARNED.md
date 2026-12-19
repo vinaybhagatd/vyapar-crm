@@ -448,6 +448,15 @@ something that actually happened in this repository. Do not record speculation.
   `google-reviews.js` is in `sw.js` `CORE_ASSETS`, so the fix also required `cache v31 -> v32` and
   updating every literal pin in the same commit; verify with `git grep` and a spec that asserts
   the old cache name is gone.
+- **Task 16.1 lesson (2026-12-19):** when adding per-lead outcome buttons (`Replied`,
+  `Won / Meeting`) for outreach presets, keep them in a compact "Contacted this session" list
+  inside the WhatsApp panel instead of touching saved-lead rows; Phase 15.3 pins exactly four
+  `.ch-action` controls per saved lead. Treat footer toggles as `.ch-action--chip` buttons with
+  `aria-pressed` (not `.ch-check` rows) to preserve the two-checkbox guard. Optional tokens must
+  be collapsed before interpolation and any unresolved `{{...}}` stripped afterwards; test both
+  the preview and the decoded `wa.me` URL. When testing queue outcomes, derive the opened lead ID
+  from `queuedContactedIds` rather than assuming record order. New precached scripts require the
+  cache bump (`clienthub-v33-cache`) and all 16 literal pins across specs.
 - Read `DESIGN.md`, this project context, and these lessons before implementing.
 - Verify facts against the repository, not against prose. As of 2026-12-05 `DESIGN.md` (v1.3) and
   `README.md` match the code — but a spec written before a model or asset existed is a hypothesis,
