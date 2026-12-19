@@ -10,7 +10,7 @@
  *     collapsible OCR-only thumbnail banner, five labelled field rows with
  *     confidence dots and clear buttons, snippet chips with a target selector,
  *     and the existing Save Lead / Save & Queue actions
- *   - local-only: no <style>, no external request, cache clienthub-v32-cache
+ *   - local-only: no <style>, no external request, cache clienthub-v33-cache
  *
  * Real ONNX inference is intentionally not exercised here (Phase 10 budget
  * specs cover the worker); the scanner stage is driven through Alpine state.
@@ -113,7 +113,7 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
         expect(tailwindAt).toBeGreaterThan(-1);
         expect(tokensAt).toBeGreaterThan(tailwindAt);
         expect(sw).toContain('"./src/styles/tokens.css"');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v32-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v33-cache';");
         expect(sw).not.toContain('clienthub-v25-cache');
 
         // Every scanner class used in markup exists in the tokens sheet.

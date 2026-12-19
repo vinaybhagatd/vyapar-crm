@@ -794,20 +794,68 @@
                 <!-- WhatsApp Outreach Preset & Template Controls -->
                 <div class="ch-panel space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label for="whatsapp-preset-select" class="text-xs font-semibold">
-                            WhatsApp Outreach Preset
-                        </label>
+                        <div>
+                            <label for="whatsapp-preset-select" class="text-xs font-semibold">
+                                WhatsApp Outreach Preset
+                            </label>
+                            <p class="text-[11px] ch-text-muted">Scenario pack + 3-touch cadence</p>
+                        </div>
                         <select id="whatsapp-preset-select" x-model="selectedWhatsAppPreset"
                             @change="applyWhatsAppPreset(selectedWhatsAppPreset)"
                             class="px-2.5 py-1 text-xs font-medium">
-                            <template x-for="preset in whatsappPresets" :key="preset.id">
-                                <option :value="preset.id" x-text="preset.label"></option>
+                            <template x-for="preset in filteredWhatsAppPresets" :key="preset.id">
+                                <option :value="preset.id"
+                                    x-text="(preset.touchStage ? preset.touchStage + ' · ' : '') + preset.label"></option>
                             </template>
+                        </select>
+                    </div>
+
+                    <div id="whatsapp-pack-filters" class="flex flex-wrap items-center gap-1.5"
+                        role="group" aria-label="WhatsApp preset packs">
+                        <template x-for="pack in whatsappPackFilters" :key="pack.id">
+                            <button type="button" @click="selectWhatsAppPack(pack.id)"
+                                class="ch-tap ch-action ch-action--chip"
+                                :class="selectedWhatsAppPack === pack.id ? 'ch-action--accent' : ''"
+                                :aria-pressed="selectedWhatsAppPack === pack.id ? 'true' : 'false'"
+                                x-text="pack.label"></button>
+                        </template>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label for="whatsapp-touch-stage" class="text-[11px] font-semibold">
+                            Touch stage
+                        </label>
+                        <select id="whatsapp-touch-stage" x-model="selectedWhatsAppTouchStage"
+                            @change="applyWhatsAppTouchStage(selectedWhatsAppTouchStage)"
+                            class="px-2.5 py-1 text-xs font-medium">
+                            <option value="Day 0">Day 0 · Same-day</option>
+                            <option value="Day 3">Day 3 · Value follow-up</option>
+                            <option value="Day 7">Day 7 · Graceful close</option>
                         </select>
                     </div>
 
                     <input id="whatsapp-message-template" type="text" x-model="whatsappTemplate"
                         class="w-full px-3 py-1.5 text-xs" />
+
+                    <div class="ch-wa-context grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label class="text-[11px] font-medium ch-text-muted">
+                            <span class="block">Event / Context <span class="font-normal">({{event}})</span></span>
+                            <input id="whatsapp-event-context" type="text" x-model="whatsappEventContext"
+                                @input="rememberWhatsAppEventContext()" placeholder="e.g. SaaS Rising, Bengaluru"
+                                class="w-full px-2.5 py-1.5 text-xs" />
+                        </label>
+                        <label class="text-[11px] font-medium ch-text-muted">
+                            <span class="block">1-Line Hook / Note <span class="font-normal">({{hook}})</span></span>
+                            <input id="whatsapp-hook-note" type="text" x-model="whatsappHookNote"
+                                placeholder="e.g. your AI invoice demo" class="w-full px-2.5 py-1.5 text-xs" />
+                        </label>
+                        <label class="text-[11px] font-medium ch-text-muted sm:col-span-2">
+                            <span class="block">Proof / Result <span class="font-normal">({{proof}})</span></span>
+                            <input id="whatsapp-proof-point" type="text" x-model="whatsappProofPoint"
+                                placeholder="e.g. a 6-person agency booked 11 calls last month"
+                                class="w-full px-2.5 py-1.5 text-xs" />
+                        </label>
+                    </div>
 
                     <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[11px] font-medium ch-text-muted">Insert token:</span>
@@ -820,10 +868,89 @@
                         </template>
                     </div>
 
+                    <div class="ch-wa-readiness">
+                        <span id="whatsapp-word-count" class="ch-pill"
+                            :class="'ch-pill--' + whatsappReadiness.tone"
+                            x-text="whatsappReadiness.wordCount + ' words'"></span>
+                        <span id="whatsapp-reply-readiness" class="ch-pill"
+                            :class="'ch-pill--' + whatsappReadiness.tone"
+                            x-text="whatsappReadiness.label"></span>
+                        <span id="whatsapp-timing-hint" class="ch-wa-timing">
+                            Best B2B windows: within 2 hrs of meeting, or Tue-Thu 10-12 / 2-4 PM.
+                        </span>
+                    </div>
+
+                    <p id="whatsapp-spam-hint" x-show="whatsappSpamHint" class="text-[11px] ch-text-warning"
+                        x-text="whatsappSpamHint"></p>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button id="whatsapp-reply-cta-toggle" type="button" @click="toggleWhatsAppReplyCta()"
+                            class="ch-tap ch-action ch-action--chip"
+                            :class="whatsappReplyCtaEnabled ? 'ch-action--success' : ''"
+                            :aria-pressed="whatsappReplyCtaEnabled ? 'true' : 'false'">
+                            + Reply YES CTA
+                        </button>
+                        <button id="whatsapp-optout-toggle" type="button" @click="toggleWhatsAppOptOut()"
+                            class="ch-tap ch-action ch-action--chip"
+                            :class="whatsappOptOutEnabled ? 'ch-action--warning' : ''"
+                            :aria-pressed="whatsappOptOutEnabled ? 'true' : 'false'">
+                            + Polite Opt-out
+                        </button>
+                    </div>
+
                     <p class="text-[11px] ch-text-muted">
                         <span class="font-semibold">Preview:</span>
                         <span id="whatsapp-template-preview" x-text="whatsappPreviewMessage"></span>
                     </p>
+
+                    <div class="ch-wa-performance">
+                        <span class="text-[11px] font-semibold">Preset Performance</span>
+                        <span id="whatsapp-preset-performance-text" class="text-[11px] ch-text-muted"
+                            x-text="whatsappPresetPerformance.text"></span>
+                    </div>
+
+                    <div class="ch-wa-custom grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label class="text-[11px] font-medium ch-text-muted">
+                            <span class="block">Save current message as</span>
+                            <input id="whatsapp-custom-preset-name" type="text" x-model="whatsappCustomPresetName"
+                                placeholder="Preset name" class="w-full px-2.5 py-1.5 text-xs" />
+                        </label>
+                        <label class="text-[11px] font-medium ch-text-muted">
+                            <span class="block">Pack / Category</span>
+                            <select id="whatsapp-custom-preset-pack" x-model="whatsappCustomPresetPack"
+                                class="w-full px-2.5 py-1.5 text-xs">
+                                <option value="custom">Custom</option>
+                                <option value="event">Event &amp; Expo</option>
+                                <option value="founder">Founder &amp; SaaS</option>
+                                <option value="msme">MSME &amp; Local Business</option>
+                            </select>
+                        </label>
+                        <label class="text-[11px] font-medium ch-text-muted">
+                            <span class="block">Touch Stage</span>
+                            <select id="whatsapp-custom-preset-stage" x-model="whatsappCustomPresetStage"
+                                class="w-full px-2.5 py-1.5 text-xs">
+                                <option value="Day 0">Day 0</option>
+                                <option value="Day 3">Day 3</option>
+                                <option value="Day 7">Day 7</option>
+                            </select>
+                        </label>
+                        <div class="flex flex-wrap items-end gap-1.5">
+                            <button id="whatsapp-save-custom-preset" type="button"
+                                @click="saveWhatsAppCustomPreset()"
+                                class="ch-tap ch-btn ch-btn--accent">
+                                Save Preset
+                            </button>
+                            <button id="whatsapp-delete-custom-preset" type="button"
+                                x-show="activeWhatsAppPreset && activeWhatsAppPreset.Source === 'custom'"
+                                @click="deleteWhatsAppCustomPreset()"
+                                class="ch-tap ch-action ch-action--danger">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+
+                    <p id="whatsapp-preset-notice" x-show="whatsappPresetNotice"
+                        class="text-[11px] ch-text-muted" x-text="whatsappPresetNotice"></p>
                 </div>
 
                 <!-- WhatsApp Outreach Queue Filter & Batch-Open Controls -->
@@ -904,6 +1031,35 @@
                             @click="resetOutreachSession()" class="ch-tap ch-action ch-action--ghost"
                             x-text="'Reset session (' + queuedContactedIds.length + ' opened)'"></button>
                     </div>
+
+                    <div id="whatsapp-contacted-list" class="ch-wa-contacted"
+                        x-show="whatsappContactedLeads.length > 0">
+                        <div class="ch-wa-contacted__head">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide">Contacted this session</span>
+                            <span class="text-[11px] ch-text-muted">Mark the replies that came back</span>
+                        </div>
+                        <template x-for="lead in whatsappContactedLeads" :key="lead.ID">
+                            <div class="ch-wa-contacted-row" :data-wa-contacted="lead.ID">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-semibold" x-text="lead.Name || 'Unnamed Lead'"></p>
+                                    <p class="text-[11px] ch-text-muted"
+                                        x-text="[lead.Business, lead.City].filter(Boolean).join(' · ')"></p>
+                                </div>
+                                <div class="ch-wa-contacted-row__actions">
+                                    <button type="button" :data-wa-replied="lead.ID"
+                                        @click="markWhatsAppOutcome(lead.ID, 'replied')"
+                                        class="ch-tap ch-action ch-action--success"
+                                        :aria-pressed="lead.outcomeReplied ? 'true' : 'false'"
+                                        x-text="lead.outcomeReplied ? 'Replied ✓' : 'Replied'"></button>
+                                    <button type="button" :data-wa-won="lead.ID"
+                                        @click="markWhatsAppOutcome(lead.ID, 'won')"
+                                        class="ch-tap ch-action ch-action--warning"
+                                        :aria-pressed="lead.outcomeWon ? 'true' : 'false'"
+                                        x-text="lead.outcomeWon ? 'Meeting ✓' : 'Won / Meeting'"></button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
                 </div>
 
             </div>
@@ -916,6 +1072,7 @@
     <script src="crm-lead-dedup.js"></script>
     <script src="crm-lead-export.js"></script>
     <script src="crm-lead-import.js"></script>
+    <script src="crm-whatsapp-presets.js"></script>
     <script src="crm-whatsapp-link.js"></script>
     <script src="crm-whatsapp-queue.js"></script>
     <script src="google-reviews.js"></script>
@@ -999,8 +1156,23 @@
                     text: ''
                 },
                 googleReviewsNotice: '',
-                selectedWhatsAppPreset: 'INTRO_FOLLOW_UP',
-                whatsappTemplate: 'Hi {{Name}}, following up from ClientHub regarding {{Business}}. Let me know a good time to connect.',
+                selectedWhatsAppPreset: 'event_day0',
+                selectedWhatsAppPack: 'event',
+                selectedWhatsAppTouchStage: 'Day 0',
+                whatsappTemplate: 'Hi {{name}}, great meeting you at {{event}} today! {{hook}} Happy to stay connected—what are you focusing on most at {{company}} right now?',
+                whatsappCustomPresets: [],
+                whatsappPresetOutcomes: [],
+                whatsappEventContext: (function () {
+                    try { return String(localStorage.getItem('clienthub_whatsapp_event_context') || ''); } catch (e) { return ''; }
+                })(),
+                whatsappHookNote: '',
+                whatsappProofPoint: '',
+                whatsappReplyCtaEnabled: false,
+                whatsappOptOutEnabled: false,
+                whatsappCustomPresetName: '',
+                whatsappCustomPresetPack: 'custom',
+                whatsappCustomPresetStage: 'Day 0',
+                whatsappPresetNotice: '',
                 queueSearchQuery: '',
                 queueStatusFilter: 'ALL',
                 queueDueTodayOnly: false,
@@ -1136,17 +1308,81 @@
                         byStatus
                     };
                 },
-                get whatsappPresets() {
-                    if (window.ClientHubWhatsAppLink && Array.isArray(window.ClientHubWhatsAppLink.WHATSAPP_OUTREACH_PRESETS)) {
-                        return window.ClientHubWhatsAppLink.WHATSAPP_OUTREACH_PRESETS;
+                get whatsappPackFilters() {
+                    if (window.ClientHubWhatsAppLink && Array.isArray(window.ClientHubWhatsAppLink.WHATSAPP_OUTREACH_PACKS)) {
+                        return window.ClientHubWhatsAppLink.WHATSAPP_OUTREACH_PACKS;
                     }
                     return [
-                        {
-                            id: 'INTRO_FOLLOW_UP',
-                            label: 'Initial Intro & Follow-Up',
-                            template: 'Hi {{Name}}, following up from ClientHub regarding {{Business}}. Let me know a good time to connect.'
-                        }
+                        { id: 'event', label: 'Event & Expo' },
+                        { id: 'founder', label: 'Founder & SaaS' },
+                        { id: 'msme', label: 'MSME & Local Business' },
+                        { id: 'custom', label: 'Custom' }
                     ];
+                },
+                get whatsappPresets() {
+                    const builtIns = (window.ClientHubWhatsAppLink && Array.isArray(window.ClientHubWhatsAppLink.WHATSAPP_OUTREACH_PRESETS))
+                        ? window.ClientHubWhatsAppLink.WHATSAPP_OUTREACH_PRESETS
+                        : [{
+                            id: 'INTRO_FOLLOW_UP',
+                            pack: 'custom',
+                            packLabel: 'Custom',
+                            label: 'Initial Intro & Follow-Up',
+                            touchStage: 'Day 0',
+                            template: 'Hi {{Name}}, following up from ClientHub regarding {{Business}}. Let me know a good time to connect.'
+                        }];
+                    return builtIns.concat(Array.isArray(this.whatsappCustomPresets) ? this.whatsappCustomPresets : []);
+                },
+                get filteredWhatsAppPresets() {
+                    if (window.ClientHubWhatsAppLink && typeof window.ClientHubWhatsAppLink.getWhatsAppPresetsByPack === 'function') {
+                        return window.ClientHubWhatsAppLink.getWhatsAppPresetsByPack(
+                            this.selectedWhatsAppPack,
+                            this.whatsappCustomPresets
+                        );
+                    }
+                    return this.whatsappPresets.filter((preset) => (preset.pack || 'custom') === this.selectedWhatsAppPack);
+                },
+                get activeWhatsAppPreset() {
+                    return this.whatsappPresets.find((preset) => preset.id === this.selectedWhatsAppPreset) || null;
+                },
+                get whatsappReadiness() {
+                    if (window.ClientHubWhatsAppLink && typeof window.ClientHubWhatsAppLink.evaluateWhatsAppReplyReadiness === 'function') {
+                        return window.ClientHubWhatsAppLink.evaluateWhatsAppReplyReadiness(this.whatsappTemplate);
+                    }
+                    const words = String(this.whatsappTemplate || '').trim().split(/\s+/).filter(Boolean).length;
+                    return { wordCount: words, tone: words > 80 ? 'danger' : words > 50 ? 'warning' : 'success', label: words > 80 ? 'Shorten for better replies' : words > 50 ? 'Getting long' : 'Concise', spamHint: '' };
+                },
+                get whatsappSpamHint() {
+                    return this.whatsappReadiness.spamHint || '';
+                },
+                get whatsappPresetPerformance() {
+                    const presetId = this.selectedWhatsAppPreset;
+                    const outcomes = (Array.isArray(this.whatsappPresetOutcomes) ? this.whatsappPresetOutcomes : [])
+                        .filter((outcome) => outcome && outcome.presetId === presetId);
+                    const opened = outcomes.filter((outcome) => outcome.OpenedAt).length;
+                    const replied = outcomes.filter((outcome) => outcome.RepliedAt).length;
+                    const won = outcomes.filter((outcome) => outcome.WonAt).length;
+                    const replyRate = opened > 0 ? Math.round((replied / opened) * 100) : 0;
+                    return {
+                        opened,
+                        replied,
+                        won,
+                        replyRate,
+                        text: `Opened: ${opened} • Replied: ${replied} (${replyRate}%) • Meetings: ${won}`
+                    };
+                },
+                get whatsappContactedLeads() {
+                    const ids = Array.isArray(this.queuedContactedIds) ? this.queuedContactedIds : [];
+                    const outcomes = Array.isArray(this.whatsappPresetOutcomes) ? this.whatsappPresetOutcomes : [];
+                    return ids
+                        .map((id) => (Array.isArray(this.savedLeads) ? this.savedLeads.find((lead) => lead && lead.ID === id) : null))
+                        .filter(Boolean)
+                        .map((lead) => {
+                            const outcome = outcomes.find((item) => item && item.presetId === this.selectedWhatsAppPreset && item.leadId === lead.ID) || {};
+                            return Object.assign({}, lead, {
+                                outcomeReplied: Boolean(outcome.RepliedAt),
+                                outcomeWon: Boolean(outcome.WonAt)
+                            });
+                        });
                 },
                 get whatsappPreviewMessage() {
                     const sampleLead = {
@@ -1155,11 +1391,15 @@
                         City: this.crmFields.City || (this.savedLeads[0] && this.savedLeads[0].City) || 'Thane',
                         Niche: this.crmFields.Niche || (this.savedLeads[0] && this.savedLeads[0].Niche) || 'Logistics',
                         Status: this.crmFields.Status || (this.savedLeads[0] && this.savedLeads[0].Status) || 'NEW',
-                        FollowUpDate: this.crmFields.FollowUpDate || (this.savedLeads[0] && this.savedLeads[0].FollowUpDate) || '2026-11-25'
+                        FollowUpDate: this.crmFields.FollowUpDate || (this.savedLeads[0] && this.savedLeads[0].FollowUpDate) || '2026-11-25',
+                        JobTitle: this.lead.jobTitle || (this.savedLeads[0] && (this.savedLeads[0].JobTitle || this.savedLeads[0].jobTitle)) || ''
                     };
                     if (window.ClientHubWhatsAppLink && typeof window.ClientHubWhatsAppLink.formatWhatsAppOutreachMessage === 'function') {
                         return window.ClientHubWhatsAppLink.formatWhatsAppOutreachMessage(sampleLead, {
-                            template: this.whatsappTemplate
+                            template: this.whatsappTemplate,
+                            event: this.whatsappEventContext,
+                            hook: this.whatsappHookNote,
+                            proof: this.whatsappProofPoint
                         });
                     }
                     return this.whatsappTemplate;
@@ -1175,7 +1415,10 @@
                     if (window.ClientHubWhatsAppQueue && typeof window.ClientHubWhatsAppQueue.buildOutreachQueueItems === 'function') {
                         return window.ClientHubWhatsAppQueue.buildOutreachQueueItems(this.savedLeads, criteria, {
                             defaultCountryCode: '91',
-                            template: this.whatsappTemplate
+                            template: this.whatsappTemplate,
+                            event: this.whatsappEventContext,
+                            hook: this.whatsappHookNote,
+                            proof: this.whatsappProofPoint
                         });
                     }
                     return { totalMatched: 0, eligibleCount: 0, ineligibleCount: 0, items: [] };
@@ -1263,12 +1506,33 @@
                     }
                     await this.refreshSavedLeads();
                 },
+                selectWhatsAppPack(packId) {
+                    const target = packId || 'event';
+                    this.selectedWhatsAppPack = target;
+                    const presets = this.filteredWhatsAppPresets;
+                    if (presets.length > 0) {
+                        this.selectedWhatsAppPreset = presets[0].id;
+                        this.applyWhatsAppPreset(presets[0].id);
+                    }
+                },
                 applyWhatsAppPreset(presetId) {
-                    if (window.ClientHubWhatsAppLink && typeof window.ClientHubWhatsAppLink.getWhatsAppPresetById === 'function') {
-                        const preset = window.ClientHubWhatsAppLink.getWhatsAppPresetById(presetId);
-                        if (preset && preset.template) {
-                            this.whatsappTemplate = preset.template;
-                        }
+                    const preset = (window.ClientHubWhatsAppLink && typeof window.ClientHubWhatsAppLink.getWhatsAppPresetById === 'function')
+                        ? window.ClientHubWhatsAppLink.getWhatsAppPresetById(presetId, this.whatsappCustomPresets)
+                        : this.whatsappPresets.find((item) => item.id === presetId);
+                    if (preset && preset.template) {
+                        this.whatsappTemplate = preset.template;
+                        this.selectedWhatsAppTouchStage = preset.touchStage || 'Day 0';
+                        this.whatsappReplyCtaEnabled = false;
+                        this.whatsappOptOutEnabled = false;
+                    }
+                },
+                applyWhatsAppTouchStage(stage) {
+                    const target = stage || 'Day 0';
+                    this.selectedWhatsAppTouchStage = target;
+                    const preset = this.filteredWhatsAppPresets.find((item) => item.touchStage === target);
+                    if (preset) {
+                        this.selectedWhatsAppPreset = preset.id;
+                        this.applyWhatsAppPreset(preset.id);
                     }
                 },
                 insertWhatsAppToken(token) {
@@ -1276,13 +1540,162 @@
                     const base = String(this.whatsappTemplate || '').trim();
                     this.whatsappTemplate = base ? `${base} ${token}` : token;
                 },
+                rememberWhatsAppEventContext() {
+                    try {
+                        localStorage.setItem('clienthub_whatsapp_event_context', String(this.whatsappEventContext || ''));
+                    } catch (e) { }
+                },
+                toggleWhatsAppFooter(kind, sentence) {
+                    const key = kind === 'cta' ? 'whatsappReplyCtaEnabled' : 'whatsappOptOutEnabled';
+                    const next = !this[key];
+                    this[key] = next;
+                    let template = String(this.whatsappTemplate || '').trim();
+                    if (next) {
+                        if (!template.includes(sentence)) {
+                            template = template ? `${template} ${sentence}` : sentence;
+                        }
+                    } else {
+                        template = template.split(sentence).join(' ').trim();
+                    }
+                    this.whatsappTemplate = template.replace(/\s{2,}/g, ' ').trim();
+                },
+                toggleWhatsAppReplyCta() {
+                    this.toggleWhatsAppFooter('cta', 'Just reply YES if relevant.');
+                },
+                toggleWhatsAppOptOut() {
+                    this.toggleWhatsAppFooter('optout', "Not relevant? Reply STOP and I won't follow up.");
+                },
+                async loadWhatsAppPresets() {
+                    const api = window.ClientHubWhatsAppPresets;
+                    if (!api) return;
+                    try {
+                        if (typeof api.listCustomPresets === 'function') {
+                            this.whatsappCustomPresets = await api.listCustomPresets();
+                        }
+                        if (typeof api.listOutcomes === 'function') {
+                            this.whatsappPresetOutcomes = await api.listOutcomes();
+                        }
+                    } catch (e) {
+                        this.whatsappPresetNotice = 'Local preset storage is unavailable in this browser.';
+                    }
+                },
+                async refreshWhatsAppOutcomes() {
+                    const api = window.ClientHubWhatsAppPresets;
+                    if (!api || typeof api.listOutcomes !== 'function') return;
+                    try {
+                        this.whatsappPresetOutcomes = await api.listOutcomes();
+                    } catch (e) { }
+                },
+                async saveWhatsAppCustomPreset() {
+                    const api = window.ClientHubWhatsAppPresets;
+                    const label = String(this.whatsappCustomPresetName || '').trim();
+                    const template = String(this.whatsappTemplate || '').trim();
+                    if (!api || typeof api.saveCustomPreset !== 'function') {
+                        this.whatsappPresetNotice = 'Local preset storage is unavailable in this browser.';
+                        return null;
+                    }
+                    if (!label) {
+                        this.whatsappPresetNotice = 'Give the preset a short name before saving.';
+                        return null;
+                    }
+                    if (!template) {
+                        this.whatsappPresetNotice = 'Add a message template before saving.';
+                        return null;
+                    }
+                    try {
+                        const saved = await api.saveCustomPreset({
+                            label,
+                            pack: this.whatsappCustomPresetPack,
+                            touchStage: this.whatsappCustomPresetStage,
+                            template
+                        });
+                        this.whatsappCustomPresets = typeof api.listCustomPresets === 'function'
+                            ? await api.listCustomPresets()
+                            : this.whatsappCustomPresets;
+                        this.selectedWhatsAppPack = saved.pack || 'custom';
+                        this.selectedWhatsAppPreset = saved.id;
+                        this.selectedWhatsAppTouchStage = saved.touchStage || 'Day 0';
+                        this.whatsappTemplate = saved.template;
+                        this.whatsappCustomPresetName = '';
+                        this.whatsappPresetNotice = `Saved "${saved.label}" to ${saved.touchStage}.`;
+                        return saved;
+                    } catch (e) {
+                        this.whatsappPresetNotice = e && e.message ? e.message : 'Could not save the preset.';
+                        return null;
+                    }
+                },
+                async deleteWhatsAppCustomPreset() {
+                    const api = window.ClientHubWhatsAppPresets;
+                    const preset = this.activeWhatsAppPreset;
+                    if (!api || !preset || typeof api.deleteCustomPreset !== 'function' || preset.Source !== 'custom') {
+                        return false;
+                    }
+                    try {
+                        await api.deleteCustomPreset(preset.id || preset.ID);
+                        this.whatsappCustomPresets = typeof api.listCustomPresets === 'function'
+                            ? await api.listCustomPresets()
+                            : this.whatsappCustomPresets.filter((item) => item.id !== preset.id);
+                        this.selectedWhatsAppPack = 'custom';
+                        const remaining = this.filteredWhatsAppPresets;
+                        if (remaining.length > 0) {
+                            this.selectedWhatsAppPreset = remaining[0].id;
+                            this.applyWhatsAppPreset(remaining[0].id);
+                        }
+                        this.whatsappPresetNotice = `Deleted "${preset.label}".`;
+                        return true;
+                    } catch (e) {
+                        this.whatsappPresetNotice = 'Could not delete the preset.';
+                        return false;
+                    }
+                },
+                async recordWhatsAppOpened(entries) {
+                    const api = window.ClientHubWhatsAppPresets;
+                    if (!api || typeof api.recordOutcome !== 'function' || !Array.isArray(entries) || entries.length === 0) return;
+                    for (const entry of entries) {
+                        const leadId = entry && (entry.id || entry.leadId);
+                        if (!leadId) continue;
+                        try {
+                            await api.recordOutcome({
+                                presetId: this.selectedWhatsAppPreset,
+                                leadId,
+                                leadName: entry.name || entry.leadName || '',
+                                eventType: 'opened'
+                            });
+                        } catch (e) { }
+                    }
+                    await this.refreshWhatsAppOutcomes();
+                },
+                async markWhatsAppOutcome(leadId, eventType) {
+                    const api = window.ClientHubWhatsAppPresets;
+                    if (!api || typeof api.recordOutcome !== 'function' || !leadId) return null;
+                    const lead = (Array.isArray(this.savedLeads) ? this.savedLeads : []).find((item) => item && item.ID === leadId);
+                    try {
+                        const saved = await api.recordOutcome({
+                            presetId: this.selectedWhatsAppPreset,
+                            leadId,
+                            leadName: lead ? (lead.Name || '') : '',
+                            eventType
+                        });
+                        await this.refreshWhatsAppOutcomes();
+                        this.whatsappPresetNotice = eventType === 'won'
+                            ? `Marked ${lead ? lead.Name : 'lead'} as a meeting.`
+                            : `Marked ${lead ? lead.Name : 'lead'} as replied.`;
+                        return saved;
+                    } catch (e) {
+                        this.whatsappPresetNotice = 'Could not save the outcome.';
+                        return null;
+                    }
+                },
                 getLeadWhatsAppUrl(item) {
                     if (!window.ClientHubWhatsAppLink || typeof window.ClientHubWhatsAppLink.buildWhatsAppChatUrl !== 'function') {
                         return null;
                     }
                     return window.ClientHubWhatsAppLink.buildWhatsAppChatUrl(item, {
                         defaultCountryCode: '91',
-                        template: this.whatsappTemplate
+                        template: this.whatsappTemplate,
+                        event: this.whatsappEventContext,
+                        hook: this.whatsappHookNote,
+                        proof: this.whatsappProofPoint
                     });
                 },
                 setActiveTab(tab) {
@@ -1326,6 +1739,7 @@
                     }
                     this.initWorker(modelConfig);
                     await this.refreshSavedLeads();
+                    await this.loadWhatsAppPresets();
                     this.refreshGoogleReviewSummary();
                 },
                 initWorker(modelConfig) {
@@ -1818,6 +2232,7 @@
                     const summary = window.ClientHubWhatsAppQueue.batchOpenOutreachQueue(items, { maxBatchSize: 1 });
                     const openedEntries = this.resolveOpenedQueueEntries(items, summary);
                     await this.markOpenedLeadsContacted(openedEntries);
+                    await this.recordWhatsAppOpened(openedEntries);
                     this.saveNotice = summary.openedCount > 0
                         ? `Opened WhatsApp chat for "${(openedEntries[0] && openedEntries[0].name) || (Array.isArray(summary.openedIds) && summary.openedIds[0]) || "lead"}"`
                         : 'Popup blocked by browser — allow popups for batch outreach.';
@@ -1831,6 +2246,7 @@
                     });
                     const openedEntries = this.resolveOpenedQueueEntries(items, summary);
                     await this.markOpenedLeadsContacted(openedEntries);
+                    await this.recordWhatsAppOpened(openedEntries);
                     this.saveNotice = `Opened ${summary.openedCount} of ${summary.attempted || summary.openedCount} queued WhatsApp chat(s)` +
                         (summary.blockedCount > 0 ? ` (${summary.blockedCount} blocked by popup blocker)` : '');
                     return summary;

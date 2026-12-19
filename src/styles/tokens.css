@@ -2507,3 +2507,88 @@
     grid-row: 2;
   }
 }
+
+/* =============================================================================
+   Task 16.1 - WhatsApp outreach presets and reply readiness
+   ========================================================================== */
+
+.ch-wa-context,
+.ch-wa-custom {
+  min-width: 0;
+}
+
+.ch-wa-readiness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ch-wa-timing {
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.ch-wa-performance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-panel);
+  background-color: var(--ch-surface);
+}
+
+.ch-wa-contacted {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ch-hairline-soft);
+}
+
+.ch-wa-contacted__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ch-wa-contacted-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-control);
+  background-color: var(--ch-surface);
+}
+
+.ch-wa-contacted-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@media (max-width: 639px) {
+  .ch-wa-contacted-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ch-wa-contacted-row__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+
+  .ch-wa-contacted-row__actions .ch-action {
+    width: 100%;
+  }
+}

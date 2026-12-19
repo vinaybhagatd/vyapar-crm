@@ -130,7 +130,7 @@ test.describe('Phase 15.1 - Capture-first mobile hierarchy', () => {
         expect(backupAt).toBeLessThan(tabsAt);
 
         // Precached shell assets changed, so the offline cache advances.
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v32-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v33-cache';");
         expect(sw).not.toContain('clienthub-v28-cache');
         expect(sw).toContain('"./index.html"');
         expect(sw).toContain('"./src/styles/tokens.css"');

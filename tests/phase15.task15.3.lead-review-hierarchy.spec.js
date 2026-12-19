@@ -220,7 +220,7 @@ test.describe('Phase 15.3 - Saved-lead and Google Reviews hierarchy refinement',
         expect(css).toContain('@media (min-width: 360px) and (max-width: 639px)');
 
         // Precached shell assets changed, so the offline cache advances.
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v32-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v33-cache';");
         expect(sw).not.toContain('clienthub-v30-cache');
         expect(sw).toContain('"./src/styles/tokens.css"');
         expect(sw).toContain('"./index.html"');
