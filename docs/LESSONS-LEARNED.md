@@ -448,6 +448,10 @@ something that actually happened in this repository. Do not record speculation.
   `google-reviews.js` is in `sw.js` `CORE_ASSETS`, so the fix also required `cache v31 -> v32` and
   updating every literal pin in the same commit; verify with `git grep` and a spec that asserts
   the old cache name is gone.
+- **Task 16.3 lesson (2026-12-19):** on a static landing page, use a gateway's hosted Payment Link
+  instead of shipping API keys; keep the link in one `paymentLink` config value and validate
+  `https:`. Use the native `hidden` attribute (not only a Tailwind `hidden` class) for status
+  regions so placeholder/error states stay hidden even if the CDN stylesheet fails to load.
 - **Task 16.2 lesson (2026-12-19):** when stripping a spoken phone number from a transcript before
   parsing labelled context, remove just the matched phone span (prefix + suffix) instead of
   slicing only the prefix; otherwise labels spoken after the number (`company`, `event`, ...) are

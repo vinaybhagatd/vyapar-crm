@@ -1183,6 +1183,17 @@ Gate: **64/64**.
 
 ## Release Checklist
 
+- [ ] Task 16.3 (2026-12-19) is complete: landing page Razorpay Pro payment. `landing.html` adds
+      a one-time ClientHub Pro pricing section (`₹999` placeholder), `#razorpay-pay-btn` hosted
+      Payment Link integration and a single `CLIENTHUB_PAYMENT` config block (`gateway`, `planName`,
+      `priceInr`, `paymentLink`). No backend, no Razorpay Key Secret, only HTTPS links accepted.
+      Empty placeholder reveals the accessible `#razorpay-payment-status` setup message instead of
+      navigating; a configured link navigates to Razorpay hosted checkout. Price text syncs across
+      pricing card, pay button, hero note and footer CTA via `data-pro-price`. New
+      `tests/phase16.task16.3.landing-razorpay-payment.spec.js` (3 tests). `index.html` and `sw.js`
+      unchanged (no cache bump). Full local gate -> **161 passed / 0 failed**. Deploy target is the
+      GitHub Pages `landing.html`; replace `paymentLink` + optional `priceInr` before accepting real
+      payments.
 - [ ] Task 16.2 (2026-12-19) is complete: Voice Capture outreach context bridge. Labelled
       speech (`company`, `role`, `event`, `hook`, `proof` + legacy name/WhatsApp) parses in
       `voice-capture.js` via `parseVoiceOutreachContext` / enriched `parseVoiceLeadTranscript`
@@ -1207,7 +1218,7 @@ Gate: **64/64**.
 Run in order; stop at the first failure.
 - [ ] Syntax: `node --check <file>.js` for every changed JS file. **Never** `node --check index.html`.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
-- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 158/158 (update this count when specs change).
+- [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 161/161 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
       (currently `clienthub-v34-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run

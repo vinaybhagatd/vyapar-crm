@@ -16,7 +16,27 @@ Implement only the current task.
 
 ---
 
-## Where we left off (2026-12-19, Task 16.2)
+## Where we left off (2026-12-19, Task 16.3)
+
+- **Task 16.3 is complete: landing page Razorpay Pro payment.**
+  - `landing.html` adds a one-time ClientHub Pro pricing section (`₹999` placeholder), desktop
+    header Pricing link, hero pricing note and footer Pro CTA.
+  - Hosted **Razorpay Payment Link** integration with a single `CLIENTHUB_PAYMENT` config block
+    (`gateway`, `planName`, `priceInr`, `paymentLink`). No backend, no Razorpay Key Secret, only
+    HTTPS links accepted. `window.ClientHubPayment` exposes resolved config.
+  - Empty placeholder keeps the visitor on-page and reveals `#razorpay-payment-status` (native
+    `hidden` attribute, `role="status"`, `aria-live="polite"`). A configured link navigates to the
+    hosted Razorpay checkout. Price text syncs across pricing card, button, hero and footer via
+    `data-pro-price`.
+  - `index.html` / `sw.js` unchanged (no cache bump). New
+    `tests/phase16.task16.3.landing-razorpay-payment.spec.js` (3 tests).
+- **Gate:** `npx playwright test tests/ --reporter=line` -> **161 passed / 0 failed** (one flaky
+  parallel run of Phase 15.1 passed isolated and on rerun).
+- **Placeholder to replace before real payments:** set `paymentLink` to the Razorpay Payment Link
+  URL in `landing.html`; set `priceInr` (and static no-JS fallback text) to the final price.
+- **Next action:** no task is open. Pick the next UI/UX slice before writing code; nothing blocked.
+
+## Earlier baseline (2026-12-19, Task 16.2)
 
 - **Task 16.2 is complete and ready to commit (not pushed): Voice Capture -> WhatsApp outreach context bridge.**
   - `voice-capture.js` exports `parseVoiceOutreachContext` and enriches
