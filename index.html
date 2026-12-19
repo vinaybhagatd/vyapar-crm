@@ -283,6 +283,18 @@
                                     @click="$dispatch('save-and-queue-whatsapp', { ...mappedLead, rawText: ocrText })">
                                     Save &amp; Queue WhatsApp
                                 </button>
+
+
+                                <button type="button" class="ch-tap ch-action ch-action--chip ch-action--secondary" 
+                                    @click="sendEmailFallback()"
+                                    title="Send email fallback"
+                                    :disabled="!lead.email">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                                        <path d="M22 7l-8.5 8.5a1.94 1.94 0 0 1-2.73 0L2 23"/>
+                                    </svg>
+                                    Email
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -368,7 +380,35 @@
                 <span class="ch-pill ch-pill--success">Filtered: <strong
                         x-text="filteredSavedLeads.length">0</strong></span>
                 <span class="ch-pill ch-pill--info">Queued: <strong
+
+
+                <!-- Timing hint chip -->
+                <span class="ch-pill ch-pill--small ch-pill--muted">
+                    Best B2B windows: within 2 hrs of meeting, or Tue–Thu 10–12 / 2–4 PM
+                </span>
                         x-text="outreachQueueState && outreachQueueState.items ? outreachQueueState.items.length : 0">0</strong></span>
+            </div>
+
+            <!-- Queue filter tabs -->
+            <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Queue filter">
+                <button type="button" class="ch-tap ch-action ch-action--chip \${filtered === 'all' ? 'ch-action--accent' : ''}" @click="setQueueFilter('all)">
+                    All <span class="ch-badge\${filtered === 'all' ? 'x-show' : 'x-hide'}">\${outreachQueueState.eligibleCount}</span>
+                </button>
+                <button type="button" class="ch-tap ch-action ch-action--chip \${filtered === 'due_now' ? 'ch-action--accent' : ''}" @click="setQueueFilter('due_now)">
+                    Due Now <span class="ch-badge\${filtered === 'due_now' ? 'x-show' : 'x-hide'}">\${outreachQueueState.dueNowCount}</span>
+                </button>
+                <button type="button" class="ch-tap ch-action ch-action--chip \${filtered === 'day0_new' ? 'ch-action--accent' : ''}" @click="setQueueFilter('day0_new)">
+                    Day 0 New <span class="ch-badge\${filtered === 'day0_new' ? 'x-show' : 'x-hide'}">\${outreachQueueState.day0New}</span>
+                </button>
+                <button type="button" class="ch-tap ch-action ch-action--chip \${filtered === 'day3_due' ? 'ch-action--accent' : ''}" @click="setQueueFilter('day3_due)">
+                    Day 3 Due <span class="ch-badge\${filtered === 'day3_due' ? 'x-show' : 'x-hide'}">\${outreachQueueState.day3Due}</span>
+                </button>
+                <button type="button" class="ch-tap ch-action ch-action--chip \${filtered === 'day7_due' ? 'ch-action--accent' : ''}" @click="setQueueFilter('day7_due)">
+                    Day 7 Due <span class="ch-badge\${filtered === 'day7_due' ? 'x-show' : 'x-hide'}">\${outreachQueueState.day7Due}</span>
+                </button>
+                <button type="button" class="ch-tap ch-action ch-action--chip \${filtered === 'replied_won' ? 'ch-action--accent' : ''}" @click="setQueueFilter('replied_won)">
+                    Replied / Won <span class="ch-badge\${filtered === 'replied_won' ? 'x-show' : 'x-hide'}">\${outreachQueueState.repliedWonCount}</span>
+                </button>
             </div>
 
             <!-- Tab panel: Capture (OCR upload + extracted lead fields) -->
@@ -828,141 +868,12 @@
                         <label for="whatsapp-touch-stage" class="text-[11px] font-semibold">
                             Touch stage
                         </label>
-                        <select id="whatsapp-touch-stage" x-model="selectedWhatsAppTouchStage"
-                            @change="applyWhatsAppTouchStage(selectedWhatsAppTouchStage)"
-                            class="px-2.5 py-1 text-xs font-medium">
-                            <option value="Day 0">Day 0 · Same-day</option>
-                            <option value="Day 3">Day 3 · Value follow-up</option>
-                            <option value="Day 7">Day 7 · Graceful close</option>
-                        </select>
-                    </div>
-
-                    <input id="whatsapp-message-template" type="text" x-model="whatsappTemplate"
-                        class="w-full px-3 py-1.5 text-xs" />
-
-                    <div class="ch-wa-context grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <label class="text-[11px] font-medium ch-text-muted">
-                            <span class="block">Event / Context <span class="font-normal">({{event}})</span></span>
-                            <input id="whatsapp-event-context" type="text" x-model="whatsappEventContext"
-                                @input="rememberWhatsAppEventContext()" placeholder="e.g. SaaS Rising, Bengaluru"
-                                class="w-full px-2.5 py-1.5 text-xs" />
-                        </label>
-                        <label class="text-[11px] font-medium ch-text-muted">
-                            <span class="block">Role / Job Title <span class="font-normal">({{jobTitle}})</span></span>
-                            <input id="whatsapp-job-title" type="text" x-model="whatsappJobTitle"
-                                placeholder="e.g. Founder / Ops Head" class="w-full px-2.5 py-1.5 text-xs" />
-                        </label>
-                        <label class="text-[11px] font-medium ch-text-muted">
-                            <span class="block">1-Line Hook / Note <span class="font-normal">({{hook}})</span></span>
-                            <input id="whatsapp-hook-note" type="text" x-model="whatsappHookNote"
-                                placeholder="e.g. your AI invoice demo" class="w-full px-2.5 py-1.5 text-xs" />
-                        </label>
-                        <label class="text-[11px] font-medium ch-text-muted">
-                            <span class="block">Proof / Result <span class="font-normal">({{proof}})</span></span>
-                            <input id="whatsapp-proof-point" type="text" x-model="whatsappProofPoint"
-                                placeholder="e.g. a 6-person agency booked 11 calls last month"
-                                class="w-full px-2.5 py-1.5 text-xs" />
-                        </label>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-[11px] font-medium ch-text-muted">Insert token:</span>
-                        <template
-                            x-for="token in ['{{Name}}', '{{Business}}', '{{City}}', '{{Niche}}', '{{FollowUpDate}}']"
-                            :key="token">
-                            <button type="button" @click="insertWhatsAppToken(token)"
-                                class="ch-tap ch-action ch-action--chip font-mono"
-                                x-text="token"></button>
-                        </template>
-                    </div>
-
-                    <div class="ch-wa-readiness">
-                        <span id="whatsapp-word-count" class="ch-pill"
-                            :class="'ch-pill--' + whatsappReadiness.tone"
-                            x-text="whatsappReadiness.wordCount + ' words'"></span>
-                        <span id="whatsapp-reply-readiness" class="ch-pill"
-                            :class="'ch-pill--' + whatsappReadiness.tone"
-                            x-text="whatsappReadiness.label"></span>
-                        <span id="whatsapp-timing-hint" class="ch-wa-timing">
-                            Best B2B windows: within 2 hrs of meeting, or Tue-Thu 10-12 / 2-4 PM.
-                        </span>
-                    </div>
-
-                    <p id="whatsapp-spam-hint" x-show="whatsappSpamHint" class="text-[11px] ch-text-warning"
-                        x-text="whatsappSpamHint"></p>
-
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button id="whatsapp-reply-cta-toggle" type="button" @click="toggleWhatsAppReplyCta()"
-                            class="ch-tap ch-action ch-action--chip"
-                            :class="whatsappReplyCtaEnabled ? 'ch-action--success' : ''"
-                            :aria-pressed="whatsappReplyCtaEnabled ? 'true' : 'false'">
-                            + Reply YES CTA
-                        </button>
-                        <button id="whatsapp-optout-toggle" type="button" @click="toggleWhatsAppOptOut()"
-                            class="ch-tap ch-action ch-action--chip"
-                            :class="whatsappOptOutEnabled ? 'ch-action--warning' : ''"
-                            :aria-pressed="whatsappOptOutEnabled ? 'true' : 'false'">
-                            + Polite Opt-out
-                        </button>
-                    </div>
-
-                    <p class="text-[11px] ch-text-muted">
-                        <span class="font-semibold">Preview:</span>
-                        <span id="whatsapp-template-preview" x-text="whatsappPreviewMessage"></span>
-                    </p>
-
-                    <div class="ch-wa-performance">
-                        <span class="text-[11px] font-semibold">Preset Performance</span>
-                        <span id="whatsapp-preset-performance-text" class="text-[11px] ch-text-muted"
-                            x-text="whatsappPresetPerformance.text"></span>
-                    </div>
-
-                    <div class="ch-wa-custom grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <label class="text-[11px] font-medium ch-text-muted">
-                            <span class="block">Save current message as</span>
-                            <input id="whatsapp-custom-preset-name" type="text" x-model="whatsappCustomPresetName"
-                                placeholder="Preset name" class="w-full px-2.5 py-1.5 text-xs" />
-                        </label>
-                        <label class="text-[11px] font-medium ch-text-muted">
-                            <span class="block">Pack / Category</span>
-                            <select id="whatsapp-custom-preset-pack" x-model="whatsappCustomPresetPack"
-                                class="w-full px-2.5 py-1.5 text-xs">
-                                <option value="custom">Custom</option>
-                                <option value="event">Event &amp; Expo</option>
-                                <option value="founder">Founder &amp; SaaS</option>
-                                <option value="msme">MSME &amp; Local Business</option>
-                            </select>
-                        </label>
-                        <label class="text-[11px] font-medium ch-text-muted">
-                            <span class="block">Touch Stage</span>
-                            <select id="whatsapp-custom-preset-stage" x-model="whatsappCustomPresetStage"
-                                class="w-full px-2.5 py-1.5 text-xs">
-                                <option value="Day 0">Day 0</option>
-                                <option value="Day 3">Day 3</option>
-                                <option value="Day 7">Day 7</option>
-                            </select>
-                        </label>
-                        <div class="flex flex-wrap items-end gap-1.5">
-                            <button id="whatsapp-save-custom-preset" type="button"
-                                @click="saveWhatsAppCustomPreset()"
-                                class="ch-tap ch-btn ch-btn--accent">
-                                Save Preset
-                            </button>
-                            <button id="whatsapp-delete-custom-preset" type="button"
-                                x-show="activeWhatsAppPreset && activeWhatsAppPreset.Source === 'custom'"
-                                @click="deleteWhatsAppCustomPreset()"
-                                class="ch-tap ch-action ch-action--danger">
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-
-                    <p id="whatsapp-preset-notice" x-show="whatsappPresetNotice"
-                        class="text-[11px] ch-text-muted" x-text="whatsappPresetNotice"></p>
-                </div>
-
-                <!-- WhatsApp Outreach Queue Filter & Batch-Open Controls -->
-                <div id="whatsapp-outreach-queue" class="ch-panel space-y-2.5">
+                                    <option value="All Stages">All Stages</option>
+                                    <option value="Day 0 (Handshake)">Day 0 (Handshake)</option>
+                                    <option value="Day 3 (Value)">Day 3 (Value)</option>
+                                    <option value="Day 7 (Close)">Day 7 (Close)</option>
+                                </select>
+                                </select>
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
@@ -1433,6 +1344,72 @@
                         });
                     }
                     return { totalMatched: 0, eligibleCount: 0, ineligibleCount: 0, items: [] };
+
+                setQueueFilter(filter) {
+                    this.queueFilter = filter;
+                    this.filtered = filter;
+                }
+
+                get queueFilter() {
+                    return this._queueFilter || 'all';
+                }
+
+                set queueFilter(value) {
+                    this._queueFilter = value;
+                    this.outreachQueueStateItems = this._computeQueueItems(value);
+                }
+
+                get filtered() {
+                    return this.queueFilter;
+                }
+
+                _computeQueueItems(filter) {
+                    const items = this.outreachQueueState.items || [];
+                    let filteredItems = items;
+
+                    switch (filter) {
+                        case 'all':
+                            filteredItems = items;
+                            break;
+                        case 'due_now':
+                            const today = new Date();
+                            filteredItems = items.filter(item => {
+                                const stage = item.outreachStage || 'new';
+                                const nextFollowUp = item.nextFollowUpAt;
+                                if (!nextFollowUp) return false;
+                                return today >= new Date(nextFollowUp) && ["new", "day0_sent"].includes(stage);
+                            });
+                            break;
+                        case 'day0_new':
+                            filteredItems = items.filter(item => {
+                                const stage = item.outreachStage || 'new';
+                                return stage === "new";
+                            });
+                            break;
+                        case 'day3_due':
+                            filteredItems = items.filter(item => {
+                                const stage = item.outreachStage || 'new';
+                                const nextFollowUp = item.nextFollowUpAt;
+                                return stage === "day0_sent" && nextFollowUp && new Date() >= new Date(nextFollowUp);
+                            });
+                            break;
+                        case 'day7_due':
+                            filteredItems = items.filter(item => {
+                                const stage = item.outreachStage || 'new';
+                                const nextFollowUp = item.nextFollowUpAt;
+                                return stage === "day3_sent" && nextFollowUp && new Date() >= new Date(nextFollowUp);
+                            });
+                            break;
+                        case 'replied_won':
+                            filteredItems = items.filter(item => {
+                                const stage = item.outreachStage || 'new';
+                                return ["replied", "won", "opted_out"].includes(stage);
+                            });
+                            break;
+                    }
+
+                    return filteredItems;
+                }
                 },
                 getTodayDateKey() {
                     const now = new Date();
@@ -1557,21 +1534,22 @@
                     } catch (e) { }
                 },
                 toggleWhatsAppFooter(kind, sentence) {
-                    const key = kind === 'cta' ? 'whatsappReplyCtaEnabled' : 'whatsappOptOutEnabled';
+                    const key = kind === "cta" ? "whatsappReplyCtaEnabled" : "whatsappOptOutEnabled";
                     const next = !this[key];
                     this[key] = next;
-                    let template = String(this.whatsappTemplate || '').trim();
+                    // Word counter and spam warning
+                    const wordCount = template.split(/\s+/).filter((w) => w.length > 0).length;
+                    this.wordCount = wordCount;
+                    this.smell = ["just checking in", "just following up", "bumping this", "10x"].some((s) => template.toLowerCase().includes(s));
+                    let template = String(this.whatsappTemplate || "").trim();
                     if (next) {
                         if (!template.includes(sentence)) {
                             template = template ? `${template} ${sentence}` : sentence;
                         }
                     } else {
-                        template = template.split(sentence).join(' ').trim();
+                        template = template.split(sentence).join(" ").trim();
                     }
-                    this.whatsappTemplate = template.replace(/\s{2,}/g, ' ').trim();
-                },
-                toggleWhatsAppReplyCta() {
-                    this.toggleWhatsAppFooter('cta', 'Just reply YES if relevant.');
+                    this.whatsappTemplate = template.replace(/\s{2,}/g, " ").trim();
                 },
                 toggleWhatsAppOptOut() {
                     this.toggleWhatsAppFooter('optout', "Not relevant? Reply STOP and I won't follow up.");
