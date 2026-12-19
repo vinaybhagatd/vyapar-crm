@@ -1007,6 +1007,7 @@
 }
 
 #tab-panel-crm h2,
+#tab-panel-crm h3,
 #tab-panel-whatsapp h3 {
   color: var(--ch-ink);
   font-size: 16px;
@@ -1021,17 +1022,13 @@
 
 #crm-summary-counters > * {
   min-height: 76px;
-  border-color: var(--ch-hairline-soft);
-  border-radius: var(--ch-radius-panel);
-  background: var(--ch-surface-subtle);
-  color: var(--ch-ink);
 }
 
 #saved-leads-filters {
   padding: 12px;
   border: 1px solid var(--ch-hairline-soft);
   border-radius: var(--ch-radius-panel);
-  background: #fbfcff;
+  background: var(--ch-surface-subtle);
 }
 
 #saved-leads-list {
@@ -1048,7 +1045,7 @@
 }
 
 #saved-leads-list > div:hover {
-  background-color: #f7faff;
+  background-color: var(--ch-surface-subtle);
 }
 
 #whatsapp-preset-select,
@@ -1059,7 +1056,7 @@
 }
 
 #whatsapp-outreach-queue {
-  background: #f8fafc;
+  background: var(--ch-surface-subtle);
 }
 
 #whatsapp-template-preview {
@@ -2152,5 +2149,204 @@
 @media (max-width: 359px) {
   #backup-reminder-banner .ch-btn {
     padding-inline: 8px;
+  }
+}
+
+/* =============================================================================
+   Task 15.2 - CRM and WhatsApp design-system alignment
+   ========================================================================== */
+
+.ch-text-muted {
+  color: var(--ch-ink-2);
+}
+
+.ch-text-warning {
+  color: var(--ch-warning-fg);
+}
+
+.ch-list {
+  overflow: hidden;
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: 14px;
+  background-color: var(--ch-surface);
+}
+
+.ch-list > * + * {
+  border-top: 1px solid var(--ch-hairline-soft);
+}
+
+.ch-stat--warning {
+  border-color: var(--ch-warning-border);
+}
+
+.ch-stat--warning .ch-stat__label {
+  color: var(--ch-warning-fg);
+}
+
+.ch-stat--danger {
+  border-color: var(--ch-danger-border);
+}
+
+.ch-stat--danger .ch-stat__label {
+  color: var(--ch-danger-fg);
+}
+
+.ch-stat--success {
+  border-color: var(--ch-success-border);
+}
+
+.ch-stat--success .ch-stat__label {
+  color: var(--ch-success-fg);
+}
+
+.ch-stat--action {
+  cursor: pointer;
+  font-family: var(--ch-font);
+  text-align: left;
+  transition: background-color var(--ch-duration) var(--ch-ease);
+}
+
+.ch-stat--action:hover {
+  background-color: var(--ch-surface-subtle-hover);
+}
+
+.ch-stat__detail {
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+.ch-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ch-space-1);
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--ch-hairline-soft);
+  border-radius: var(--ch-radius-control);
+  background-color: var(--ch-surface);
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--ch-shadow);
+  transition: background-color var(--ch-duration) var(--ch-ease),
+    border-color var(--ch-duration) var(--ch-ease),
+    color var(--ch-duration) var(--ch-ease);
+}
+
+.ch-action:hover {
+  background-color: var(--ch-surface-subtle);
+  color: var(--ch-ink);
+}
+
+.ch-action--success {
+  border-color: var(--ch-success-border);
+  color: var(--ch-success-fg);
+}
+
+.ch-action--success:hover {
+  background-color: var(--ch-success-bg);
+  color: var(--ch-success-fg);
+}
+
+.ch-action--warning {
+  border-color: var(--ch-warning-border);
+  color: var(--ch-warning-fg);
+}
+
+.ch-action--warning:hover {
+  background-color: var(--ch-warning-bg);
+  color: var(--ch-warning-fg);
+}
+
+.ch-action--danger {
+  border-color: var(--ch-danger-border);
+  color: var(--ch-danger-fg);
+}
+
+.ch-action--danger:hover {
+  background-color: var(--ch-danger-bg);
+  color: var(--ch-danger-fg);
+}
+
+.ch-action--accent {
+  border-color: var(--ch-accent);
+  color: var(--ch-accent-ink);
+}
+
+.ch-action--accent:hover {
+  background-color: var(--ch-accent-tint);
+  color: var(--ch-accent-ink);
+}
+
+.ch-action--ghost {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--ch-ink-2);
+}
+
+.ch-action--ghost:hover {
+  background-color: var(--ch-surface-subtle);
+  color: var(--ch-ink);
+}
+
+.ch-action--chip {
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--ch-radius-inset);
+  font-family: var(--ch-font-mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.ch-file {
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--ch-ink-2);
+  font-family: var(--ch-font);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.ch-file::file-selector-button {
+  margin-right: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--ch-hairline-strong);
+  border-radius: var(--ch-radius-control);
+  background-color: var(--ch-surface-subtle);
+  color: var(--ch-ink);
+  font-family: var(--ch-font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ch-file:hover::file-selector-button {
+  background-color: var(--ch-surface-subtle-hover);
+}
+
+.ch-check input[type="checkbox"] {
+  accent-color: var(--ch-accent-ink);
+}
+
+@media (max-width: 639px) {
+  #tab-panel-crm .ch-btn,
+  #tab-panel-whatsapp .ch-btn {
+    min-height: var(--ch-tap-target);
+  }
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  .ch-action.ch-tap {
+    min-height: var(--ch-tap-target);
   }
 }

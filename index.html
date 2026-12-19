@@ -515,52 +515,49 @@
 
             <!-- Tab panel: Leads / CRM (saved leads, import, pipeline, lead list) -->
             <div id="tab-panel-crm" role="tabpanel" aria-labelledby="tab-crm" x-show="isTabVisible('crm')"
-                class="border rounded-xl p-4">
+                class="border rounded-xl p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-sm font-bold text-slate-800">
+                    <h2>
                         Saved CRM Leads (<span id="saved-leads-filtered-count"
                             x-text="filteredSavedLeads.length">0</span>/<span id="saved-leads-count"
                             x-text="savedLeads.length">0</span>)
                     </h2>
                     <div class="flex flex-wrap items-center gap-3">
                         <button id="export-csv-btn" type="button" @click="exportLeads('csv')"
-                            class="ch-tap text-xs font-semibold px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-50">
+                            class="ch-tap ch-action">
                             Export CSV
                         </button>
                         <button id="export-json-btn" type="button" @click="exportLeads('json')"
-                            class="ch-tap text-xs font-semibold px-2.5 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-50">
+                            class="ch-tap ch-action">
                             Export JSON
                         </button>
                         <button id="refresh-leads-btn" type="button" @click="refreshSavedLeads()"
-                            class="ch-tap text-xs font-semibold text-slate-600 hover:text-slate-900">
+                            class="ch-tap ch-action ch-action--ghost">
                             Refresh List
                         </button>
                     </div>
                 </div>
                 <!-- JSON Backup Import -->
-                <div
-                    class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                    <label for="import-json-input" class="text-xs font-medium text-slate-700">
+                <div class="ch-panel flex flex-wrap items-center justify-between gap-2">
+                    <label for="import-json-input" class="text-xs font-semibold">
                         Import JSON Backup (Deduplicated)
                     </label>
                     <input id="import-json-input" type="file" accept=".json,application/json"
-                        @change="handleJsonImportFile($event)"
-                        class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white hover:file:bg-slate-700 cursor-pointer" />
+                        @change="handleJsonImportFile($event)" class="ch-file" />
                 </div>
 
                 <!-- Google Reviews Reputation & Request Workflow -->
-                <section id="google-reviews-panel"
-                    class="border border-amber-200 bg-amber-50/40 rounded-xl p-3 space-y-3">
+                <section id="google-reviews-panel" class="ch-panel space-y-3">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h3 class="text-sm font-bold text-slate-900">Google Reviews</h3>
-                            <p class="text-[11px] text-slate-600">
+                            <h3>Google Reviews</h3>
+                            <p class="ch-help">
                                 Configure the business location, request genuine feedback, and track review follow-up.
                             </p>
                         </div>
                         <a id="open-google-review-link" :href="googleReviewUrl || '#'"
                             x-show="googleReviewUrl" target="_blank" rel="noopener noreferrer"
-                            class="ch-tap px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-500">
+                            class="ch-tap ch-btn ch-btn--accent">
                             Open Review Page
                         </a>
                     </div>
@@ -590,21 +587,25 @@
                     </div>
 
                     <div id="google-review-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                            <span class="block text-[11px] uppercase tracking-wide text-slate-500">Average</span>
-                            <strong id="google-review-average" class="text-base" x-text="googleReviewSummaryValue.average || '0.0'"></strong>
+                        <div class="ch-stat">
+                            <span class="ch-stat__label">Average</span>
+                            <strong id="google-review-average" class="ch-stat__value"
+                                x-text="googleReviewSummaryValue.average || '0.0'"></strong>
                         </div>
-                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                            <span class="block text-[11px] uppercase tracking-wide text-slate-500">Reviews</span>
-                            <strong id="google-review-count" class="text-base" x-text="googleReviewSummaryValue.total"></strong>
+                        <div class="ch-stat">
+                            <span class="ch-stat__label">Reviews</span>
+                            <strong id="google-review-count" class="ch-stat__value"
+                                x-text="googleReviewSummaryValue.total"></strong>
                         </div>
-                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                            <span class="block text-[11px] uppercase tracking-wide text-amber-700">Pending</span>
-                            <strong id="google-review-pending" class="text-base" x-text="googleReviewSummaryValue.pendingCount"></strong>
+                        <div class="ch-stat ch-stat--warning">
+                            <span class="ch-stat__label">Pending</span>
+                            <strong id="google-review-pending" class="ch-stat__value"
+                                x-text="googleReviewSummaryValue.pendingCount"></strong>
                         </div>
-                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
-                            <span class="block text-[11px] uppercase tracking-wide text-rose-700">Needs Response</span>
-                            <strong id="google-review-negative" class="text-base" x-text="googleReviewSummaryValue.negativeCount"></strong>
+                        <div class="ch-stat ch-stat--danger">
+                            <span class="ch-stat__label">Needs Response</span>
+                            <strong id="google-review-negative" class="ch-stat__value"
+                                x-text="googleReviewSummaryValue.negativeCount"></strong>
                         </div>
                     </div>
 
@@ -633,21 +634,21 @@
                             class="ch-btn ch-btn--secondary">Add Review</button>
                     </div>
 
-                    <div id="google-reviews-list" class="divide-y divide-amber-100 border border-amber-200 rounded-lg bg-white">
-                        <p x-show="googleReviews.length === 0" class="p-3 text-xs text-slate-500">
+                    <div id="google-reviews-list" class="ch-list">
+                        <p x-show="googleReviews.length === 0" class="p-3 text-xs ch-text-muted">
                             No synchronized reviews yet.
                         </p>
                         <template x-for="review in googleReviews" :key="review.ID">
                             <div class="p-3 flex flex-wrap items-start justify-between gap-3" :data-google-review-id="review.ID">
                                 <div class="min-w-0">
-                                    <p class="text-xs font-semibold text-slate-900">
+                                    <p class="text-xs font-semibold">
                                         <span x-text="review.Author || 'Google reviewer'"></span>
-                                        <span class="text-amber-700" x-text="' · ' + review.Rating + '/5'"></span>
+                                        <span class="ch-text-warning" x-text="' · ' + review.Rating + '/5'"></span>
                                     </p>
-                                    <p class="text-xs text-slate-600 mt-0.5" x-text="review.Text || 'No review text imported.'"></p>
+                                    <p class="text-xs ch-text-muted mt-0.5" x-text="review.Text || 'No review text imported.'"></p>
                                 </div>
                                 <select :value="review.Status" @change="updateGoogleReviewStatus(review, $event.target.value)"
-                                    class="rounded border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700">
+                                    class="px-2 py-1 text-[11px] font-semibold">
                                     <option value="PENDING">PENDING</option>
                                     <option value="RESPONDED">RESPONDED</option>
                                     <option value="RESOLVED">RESOLVED</option>
@@ -659,48 +660,46 @@
 
                 <!-- Follow-Up & Pipeline Status Summary Counters -->
                 <div id="crm-summary-counters" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div class="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
-                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-amber-800">Due
-                            Today</span>
-                        <strong id="counter-due-today" class="text-base font-bold text-amber-950"
+                    <div class="ch-stat ch-stat--warning">
+                        <span class="ch-stat__label">Due Today</span>
+                        <strong id="counter-due-today" class="ch-stat__value"
                             x-text="crmSummaryCounters.dueToday">0</strong>
                     </div>
 
-                    <div class="rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2">
-                        <span
-                            class="block text-[11px] font-semibold uppercase tracking-wide text-rose-800">Overdue</span>
-                        <strong id="counter-overdue" class="text-base font-bold text-rose-950"
+                    <div class="ch-stat ch-stat--danger">
+                        <span class="ch-stat__label">Overdue</span>
+                        <strong id="counter-overdue" class="ch-stat__value"
                             x-text="crmSummaryCounters.overdue">0</strong>
                     </div>
 
                     <button type="button"
                         @click="savedLeadsStatusFilter = savedLeadsStatusFilter === 'NEW' ? 'ALL' : 'NEW'"
-                        class="text-left rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 hover:bg-slate-100">
-                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-600">New /
-                            Contacted</span>
-                        <span class="text-sm font-bold text-slate-900">
-                            <strong id="counter-status-new" x-text="crmSummaryCounters.byStatus.NEW">0</strong>
-                            <span class="text-xs font-normal text-slate-500">new ·</span>
-                            <strong id="counter-status-contacted"
+                        class="ch-stat ch-stat--action">
+                        <span class="ch-stat__label">New / Contacted</span>
+                        <span class="ch-stat__detail">
+                            <strong id="counter-status-new" class="ch-stat__value"
+                                x-text="crmSummaryCounters.byStatus.NEW">0</strong>
+                            new ·
+                            <strong id="counter-status-contacted" class="ch-stat__value"
                                 x-text="crmSummaryCounters.byStatus.CONTACTED">0</strong>
-                            <span class="text-xs font-normal text-slate-500">contacted</span>
+                            contacted
                         </span>
                     </button>
 
                     <button type="button"
                         @click="savedLeadsStatusFilter = savedLeadsStatusFilter === 'QUALIFIED' ? 'ALL' : 'QUALIFIED'"
-                        class="text-left rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 hover:bg-emerald-100/70">
-                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Pipeline
-                            / Won</span>
-                        <span class="text-sm font-bold text-emerald-950">
-                            <strong id="counter-status-follow-up"
+                        class="ch-stat ch-stat--action ch-stat--success">
+                        <span class="ch-stat__label">Pipeline / Won</span>
+                        <span class="ch-stat__detail">
+                            <strong id="counter-status-follow-up" class="ch-stat__value"
                                 x-text="crmSummaryCounters.byStatus.FOLLOW_UP">0</strong>
-                            <span class="text-xs font-normal text-emerald-700">f/u ·</span>
-                            <strong id="counter-status-qualified"
+                            f/u ·
+                            <strong id="counter-status-qualified" class="ch-stat__value"
                                 x-text="crmSummaryCounters.byStatus.QUALIFIED">0</strong>
-                            <span class="text-xs font-normal text-emerald-700">qual ·</span>
-                            <strong id="counter-status-won" x-text="crmSummaryCounters.byStatus.WON">0</strong>
-                            <span class="text-xs font-normal text-emerald-700">won</span>
+                            qual ·
+                            <strong id="counter-status-won" class="ch-stat__value"
+                                x-text="crmSummaryCounters.byStatus.WON">0</strong>
+                            won
                             <span class="sr-only" id="counter-status-lost"
                                 x-text="crmSummaryCounters.byStatus.LOST">0</span>
                         </span>
@@ -711,9 +710,9 @@
                 <div id="saved-leads-filters" class="flex flex-wrap items-center gap-2">
                     <input id="saved-leads-search-input" type="text" x-model="savedLeadsSearchQuery"
                         placeholder="Search saved leads (name, business, city, niche, phone)..."
-                        class="flex-1 min-w-[200px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                        class="flex-1 min-w-[200px] px-3 py-1.5 text-xs" />
                     <select id="saved-leads-status-filter" x-model="savedLeadsStatusFilter"
-                        class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        class="px-2.5 py-1.5 text-xs font-medium">
                         <option value="ALL">All Statuses</option>
                         <option value="NEW">NEW</option>
                         <option value="CONTACTED">CONTACTED</option>
@@ -724,19 +723,18 @@
                     </select>
                     <button id="clear-saved-leads-filters-btn" type="button"
                         x-show="savedLeadsSearchQuery.trim() !== '' || savedLeadsStatusFilter !== 'ALL'"
-                        @click="clearSavedLeadsFilters()"
-                        class="ch-tap px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                        @click="clearSavedLeadsFilters()" class="ch-tap ch-action">
                         Clear Filters
                     </button>
                 </div>
 
                 <!-- Saved Leads Rows -->
-                <div id="saved-leads-list" class="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                <div id="saved-leads-list" class="ch-list">
                     <template x-if="savedLeads.length === 0">
-                        <p class="p-4 text-xs text-slate-500">No CRM leads saved yet.</p>
+                        <p class="p-4 text-xs ch-text-muted">No CRM leads saved yet.</p>
                     </template>
                     <template x-if="savedLeads.length > 0 && filteredSavedLeads.length === 0">
-                        <p id="saved-leads-empty-filter" class="p-4 text-xs text-slate-500">
+                        <p id="saved-leads-empty-filter" class="p-4 text-xs ch-text-muted">
                             No saved leads match the active filters.
                         </p>
                     </template>
@@ -744,12 +742,12 @@
                         <div class="p-3 flex flex-wrap items-center justify-between gap-3" :data-lead-id="item.ID">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-sm font-semibold text-slate-900"
+                                    <span class="text-sm font-semibold"
                                         x-text="item.Name || 'Unnamed Lead'"></span>
                                     <label :for="'row-status-' + item.ID" class="sr-only">Lead Status</label>
                                     <select :id="'row-status-' + item.ID" :data-status-select="item.ID"
                                         :value="item.Status" @change="updateSavedLeadStatus(item, $event.target.value)"
-                                        class="text-[11px] font-semibold px-2 py-0.5 rounded border border-slate-300 bg-slate-100 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 cursor-pointer">
+                                        class="text-[11px] font-semibold px-2 py-0.5 cursor-pointer">
                                         <option value="NEW">NEW</option>
                                         <option value="CONTACTED">CONTACTED</option>
                                         <option value="FOLLOW_UP">FOLLOW_UP</option>
@@ -758,28 +756,28 @@
                                         <option value="LOST">LOST</option>
                                     </select>
                                 </div>
-                                <p class="text-xs text-slate-600 mt-0.5"
+                                <p class="text-xs ch-text-muted mt-0.5"
                                     x-text="[item.Business, item.Phone, item.Email, item.City, item.Niche].filter(Boolean).join(' · ')">
                                 </p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <a x-show="getLeadWhatsAppUrl(item)" :href="getLeadWhatsAppUrl(item) || '#'"
                                     :data-whatsapp-lead="item.ID" target="_blank" rel="noopener noreferrer"
-                                    class="ch-tap px-2.5 py-1 rounded border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700 hover:bg-emerald-100">
+                                    class="ch-tap ch-action ch-action--success">
                                     WhatsApp
                                 </a>
                                 <a x-show="googleReviewUrl" :href="getGoogleReviewRequestUrl(item) || '#'"
                                     :data-google-review-request="item.ID" target="_blank" rel="noopener noreferrer"
                                     @click="markGoogleReviewRequested(item)"
-                                    class="ch-tap px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-xs font-medium text-amber-800 hover:bg-amber-100">
+                                    class="ch-tap ch-action ch-action--warning">
                                     Request Review
                                 </a>
                                 <button type="button" @click="loadSavedLead(item)"
-                                    class="ch-tap px-2.5 py-1 rounded border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                                    class="ch-tap ch-action">
                                     Edit
                                 </button>
                                 <button type="button" :data-delete-lead="item.ID" @click="removeSavedLead(item.ID)"
-                                    class="ch-tap px-2.5 py-1 rounded border border-rose-200 bg-rose-50 text-xs font-medium text-rose-700 hover:bg-rose-100">
+                                    class="ch-tap ch-action ch-action--danger">
                                     Delete
                                 </button>
                             </div>
@@ -790,14 +788,14 @@
             <div id="tab-panel-whatsapp" role="tabpanel" aria-labelledby="tab-whatsapp"
                 x-show="isTabVisible('whatsapp')" class="border rounded-xl p-4 space-y-3">
                 <!-- WhatsApp Outreach Preset & Template Controls -->
-                <div class="bg-emerald-50/50 border border-emerald-200/80 rounded-lg p-3 space-y-2">
+                <div class="ch-panel space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label for="whatsapp-preset-select" class="text-xs font-semibold text-slate-800">
+                        <label for="whatsapp-preset-select" class="text-xs font-semibold">
                             WhatsApp Outreach Preset
                         </label>
                         <select id="whatsapp-preset-select" x-model="selectedWhatsAppPreset"
                             @change="applyWhatsAppPreset(selectedWhatsAppPreset)"
-                            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900">
+                            class="px-2.5 py-1 text-xs font-medium">
                             <template x-for="preset in whatsappPresets" :key="preset.id">
                                 <option :value="preset.id" x-text="preset.label"></option>
                             </template>
@@ -805,41 +803,40 @@
                     </div>
 
                     <input id="whatsapp-message-template" type="text" x-model="whatsappTemplate"
-                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                        class="w-full px-3 py-1.5 text-xs" />
 
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-[11px] font-medium text-slate-500">Insert token:</span>
+                        <span class="text-[11px] font-medium ch-text-muted">Insert token:</span>
                         <template
                             x-for="token in ['{{Name}}', '{{Business}}', '{{City}}', '{{Niche}}', '{{FollowUpDate}}']"
                             :key="token">
                             <button type="button" @click="insertWhatsAppToken(token)"
-                                class="ch-tap px-2 py-0.5 rounded bg-white border border-slate-300 text-[11px] font-mono text-slate-700 hover:bg-slate-100"
+                                class="ch-tap ch-action ch-action--chip font-mono"
                                 x-text="token"></button>
                         </template>
                     </div>
 
-                    <p class="text-[11px] text-slate-600">
-                        <span class="font-semibold text-slate-700">Preview:</span>
+                    <p class="text-[11px] ch-text-muted">
+                        <span class="font-semibold">Preview:</span>
                         <span id="whatsapp-template-preview" x-text="whatsappPreviewMessage"></span>
                     </p>
                 </div>
 
                 <!-- WhatsApp Outreach Queue Filter & Batch-Open Controls -->
-                <div id="whatsapp-outreach-queue"
-                    class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5">
+                <div id="whatsapp-outreach-queue" class="ch-panel space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="text-xs font-bold uppercase tracking-wide text-slate-800">
+                                <h3 class="text-xs font-bold uppercase tracking-wide">
                                     WhatsApp Outreach Queue
                                 </h3>
                                 <span id="queue-session-progress"
-                                    class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900"
+                                    class="ch-pill ch-pill--success"
                                     x-text="queuedContactedIds.length + ' opened this session · ' + outreachQueueState.eligibleCount + ' left'">
                                     0 opened this session · 0 left
                                 </span>
                             </div>
-                            <p class="text-[11px] text-slate-500 mt-0.5">
+                            <p class="text-[11px] ch-text-muted mt-0.5">
                                 Ready to message: <strong id="queue-eligible-count"
                                     x-text="outreachQueueState.eligibleCount">0</strong>
                                 <span x-show="outreachQueueState.ineligibleCount > 0"
@@ -853,13 +850,13 @@
                             <button id="open-next-queue-btn" type="button" @click="openNextQueuedLead()"
                                 :disabled="outreachQueueState.eligibleCount === 0"
                                 title="Open the next queued lead in WhatsApp one by one"
-                                class="ch-tap px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-600 disabled:opacity-40 cursor-pointer">
+                                class="ch-tap ch-btn-whatsapp disabled:opacity-40 cursor-pointer">
                                 Open Next (1)
                             </button>
                             <button id="batch-open-queue-btn" type="button" @click="batchOpenQueuedLeads()"
                                 :disabled="outreachQueueState.eligibleCount === 0"
                                 title="Manually open up to batch limit WhatsApp chats"
-                                class="ch-tap px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer"
+                                class="ch-tap ch-action ch-action--success disabled:opacity-40 cursor-pointer"
                                 x-text="'Batch Open (' + Math.min(queueBatchSize, outreachQueueState.eligibleCount) + ')'">
                                 Batch Open (0)
                             </button>
@@ -877,9 +874,9 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input id="queue-search-input" type="text" x-model="queueSearchQuery"
                             placeholder="Filter by name, city, niche..."
-                            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                            class="px-2.5 py-1.5 text-xs" />
                         <select id="queue-status-filter" x-model="queueStatusFilter"
-                            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900">
+                            class="px-2.5 py-1.5 text-xs">
                             <option value="ALL">All Statuses</option>
                             <option value="NEW">NEW</option>
                             <option value="CONTACTED">CONTACTED</option>
@@ -888,21 +885,19 @@
                             <option value="WON">WON</option>
                             <option value="LOST">LOST</option>
                         </select>
-                        <label class="ch-check inline-flex items-center gap-2 text-xs text-slate-700 px-2">
-                            <input id="queue-due-only-checkbox" type="checkbox" x-model="queueDueTodayOnly"
-                                class="rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+                        <label class="ch-check inline-flex items-center gap-2 text-xs px-2">
+                            <input id="queue-due-only-checkbox" type="checkbox" x-model="queueDueTodayOnly" />
                             <span>Follow-up due today or earlier</span>
                         </label>
                     </div>
 
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] ch-text-muted">
                         <label class="ch-check inline-flex items-center gap-1.5">
-                            <input id="queue-auto-mark-contacted" type="checkbox" x-model="queueAutoMarkContacted"
-                                class="rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+                            <input id="queue-auto-mark-contacted" type="checkbox" x-model="queueAutoMarkContacted" />
                             <span>Mark NEW leads as CONTACTED when opened</span>
                         </label>
                         <button id="reset-outreach-session-btn" x-show="queuedContactedIds.length > 0" type="button"
-                            @click="resetOutreachSession()" class="ch-tap font-semibold text-slate-700 hover:underline"
+                            @click="resetOutreachSession()" class="ch-tap ch-action ch-action--ghost"
                             x-text="'Reset session (' + queuedContactedIds.length + ' opened)'"></button>
                     </div>
                 </div>
