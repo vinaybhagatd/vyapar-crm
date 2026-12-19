@@ -38,7 +38,7 @@ test.describe('Phase 16.3 - Landing Razorpay Pro payment', () => {
         expect(html).toContain('id="razorpay-payment-status"');
         expect(html).toContain('id="pro-price"');
         expect(html).toContain('data-price-inr="999"');
-        expect(html).toContain('Pay ₹999 with Razorpay');
+        expect(html).toContain('Pay with Razorpay');
         expect(html).toContain('Secured by Razorpay');
         expect(html).toContain("gateway: 'razorpay'");
         expect(html).toContain("planName: 'ClientHub Pro'");
@@ -66,7 +66,7 @@ test.describe('Phase 16.3 - Landing Razorpay Pro payment', () => {
 
         await expect(page.locator('#pricing')).toBeVisible();
         await expect(page.locator('#pro-price')).toHaveText('₹999');
-        await expect(page.locator('#razorpay-pay-label')).toHaveText('Pay ₹999 with Razorpay');
+        await expect(page.locator('#razorpay-pay-label')).toHaveText('Pay with Razorpay');
         await expect(page.locator('#razorpay-payment-status')).toBeHidden();
 
         const config = await page.evaluate(() => window.ClientHubPayment);
