@@ -27,10 +27,16 @@
                 <span class="text-xl font-extrabold tracking-tight text-white">Client<span
                         class="text-blue-500">Hub</span></span>
             </div>
-            <a href="https://clienthub-crm.netlify.app/"
-                class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-lg font-semibold text-sm transition shadow-lg shadow-blue-600/30">
-                Launch App 🚀
-            </a>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a href="#pricing"
+                    class="hidden sm:inline-flex items-center text-sm font-semibold text-slate-300 hover:text-white transition px-2 py-2">
+                    Pricing
+                </a>
+                <a href="https://clienthub-crm.netlify.app/"
+                    class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-lg font-semibold text-sm transition shadow-lg shadow-blue-600/30">
+                    Launch App 🚀
+                </a>
+            </div>
         </div>
     </header>
 
@@ -59,6 +65,10 @@
                 Explore Features
             </a>
         </div>
+        <p class="mt-6 text-sm text-slate-400">
+            One-time Pro plan for <span class="font-semibold text-white" data-pro-price>₹999</span>.
+            <a href="#pricing" class="text-blue-400 hover:text-blue-300 underline underline-offset-4">View pricing</a>
+        </p>
     </section>
 
     <section class="max-w-2xl mx-auto my-12 p-6 bg-slate-900 rounded-2xl border border-slate-800 text-slate-100 shadow-xl">
@@ -169,16 +179,137 @@
         </div>
     </section>
 
+    <!-- Pricing & Razorpay Payment Section -->
+    <section id="pricing" class="py-20 px-4 bg-slate-800/40 border-y border-slate-800">
+        <div class="max-w-5xl mx-auto">
+            <div class="text-center mb-12">
+                <span
+                    class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 inline-block mb-4">
+                    One-time payment • No subscription
+                </span>
+                <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">Simple Pro Pricing</h2>
+                <p class="text-slate-400 max-w-xl mx-auto">Pay once and keep ClientHub Pro. Secure checkout powered by
+                    Razorpay.</p>
+            </div>
+            <div class="max-w-lg mx-auto rounded-2xl bg-slate-900 border border-slate-700/70 p-5 sm:p-8 shadow-xl">
+                <div class="flex items-start justify-between gap-4 mb-6">
+                    <div>
+                        <h3 class="text-2xl font-bold text-white">ClientHub Pro</h3>
+                        <p class="text-sm text-slate-400 mt-1">For field sales & MSME growth teams</p>
+                    </div>
+                    <span
+                        class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                        One-time
+                    </span>
+                </div>
+                <div class="mb-6">
+                    <span id="pro-price" data-price-inr="999" data-pro-price
+                        class="text-5xl font-extrabold tracking-tight text-white">₹999</span>
+                    <span class="text-slate-400 text-sm"> one-time</span>
+                    <p class="text-xs text-slate-500 mt-2">No recurring charges. Pay once via UPI, cards, netbanking, or
+                        wallets.</p>
+                </div>
+                <ul class="space-y-3 text-sm text-slate-300 mb-8">
+                    <li class="flex items-start gap-2">
+                        <span class="text-emerald-400">✓</span> Camera card scanner with OCR parsing
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-emerald-400">✓</span> Local CRM and lead pipeline filters
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-emerald-400">✓</span> Voice Capture and WhatsApp outreach presets
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-emerald-400">✓</span> Offline-first PWA on phone, tablet, or desktop
+                    </li>
+                </ul>
+                <a id="razorpay-pay-btn" href="#pricing"
+                    class="w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 sm:px-6 py-4 rounded-xl text-base sm:text-lg transition shadow-xl shadow-blue-600/30">
+                    🔒 <span id="razorpay-pay-label">Pay ₹999 with Razorpay</span>
+                </a>
+                <p id="razorpay-payment-note" class="mt-3 text-center text-xs text-slate-400">
+                    Secured by Razorpay • UPI, Cards, Netbanking &amp; Wallets
+                </p>
+                <p id="razorpay-payment-status" role="status" aria-live="polite" hidden
+                    class="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                    Razorpay Payment Link is not configured yet. Add your Payment Link in the payment settings in
+                    landing.html.
+                </p>
+            </div>
+        </div>
+    </section>
+
     <!-- Footer CTA -->
     <footer class="border-t border-slate-800 py-16 px-4 text-center bg-slate-900">
         <h2 class="text-2xl md:text-3xl font-bold text-white mb-4">Ready to Accelerate Your Field Sales?</h2>
         <p class="text-slate-400 mb-8 max-w-lg mx-auto">No app store installs or sign-ups required. Open the web app
             instantly on phone, tablet, or desktop.</p>
-        <a href="https://clienthub-crm.netlify.app/"
-            class="inline-block bg-blue-600 hover:bg-blue-500 text-white font-bold px-8 py-4 rounded-xl text-lg transition shadow-xl shadow-blue-600/30">
-            Launch ClientHub PWA 🚀
-        </a>
+        <div class="flex flex-col sm:flex-row gap-4 justify-center items-center">
+            <a href="https://clienthub-crm.netlify.app/"
+                class="inline-block bg-blue-600 hover:bg-blue-500 text-white font-bold px-8 py-4 rounded-xl text-lg transition shadow-xl shadow-blue-600/30">
+                Launch ClientHub PWA 🚀
+            </a>
+            <a href="#pricing"
+                class="inline-block border border-slate-700 hover:border-slate-500 text-slate-300 font-semibold px-8 py-4 rounded-xl text-lg transition bg-slate-800/50">
+                Get Pro — <span data-pro-price>₹999</span>
+            </a>
+        </div>
     </footer>
+
+    <script>
+        // Razorpay payment settings — replace paymentLink with your Razorpay Payment Link.
+        // Example: 'https://rzp.io/l/your-clienthub-pro-link'
+        const CLIENTHUB_PAYMENT = Object.freeze({
+            gateway: 'razorpay',
+            planName: 'ClientHub Pro',
+            priceInr: 999,
+            paymentLink: ''
+        });
+
+        (function () {
+            const payBtn = document.getElementById('razorpay-pay-btn');
+            const payLabel = document.getElementById('razorpay-pay-label');
+            const priceEl = document.getElementById('pro-price');
+            const statusEl = document.getElementById('razorpay-payment-status');
+            if (!payBtn || !payLabel || !priceEl || !statusEl) return;
+
+            const formatInr = (amount) => '₹' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(amount);
+            const isSafeHttpsUrl = (value) => {
+                if (typeof value !== 'string' || !value.trim()) return false;
+                try {
+                    return new URL(value.trim()).protocol === 'https:';
+                } catch (_error) {
+                    return false;
+                }
+            };
+            const paymentLink = isSafeHttpsUrl(CLIENTHUB_PAYMENT.paymentLink)
+                ? CLIENTHUB_PAYMENT.paymentLink.trim()
+                : '';
+            const priceText = formatInr(CLIENTHUB_PAYMENT.priceInr);
+
+            priceEl.textContent = priceText;
+            priceEl.setAttribute('data-price-inr', String(CLIENTHUB_PAYMENT.priceInr));
+            document.querySelectorAll('[data-pro-price]').forEach((el) => {
+                el.textContent = priceText;
+            });
+            payLabel.textContent = 'Pay ' + priceText + ' with Razorpay';
+            payBtn.href = paymentLink || '#pricing';
+
+            payBtn.addEventListener('click', function (event) {
+                if (paymentLink) return;
+                event.preventDefault();
+                statusEl.hidden = false;
+            });
+
+            window.ClientHubPayment = Object.freeze({
+                gateway: 'razorpay',
+                planName: CLIENTHUB_PAYMENT.planName,
+                priceInr: CLIENTHUB_PAYMENT.priceInr,
+                paymentLink: paymentLink,
+                isConfigured: Boolean(paymentLink)
+            });
+        })();
+    </script>
 
 </body>
 
