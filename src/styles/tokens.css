@@ -15,51 +15,57 @@
 
 :root {
   /* ── Surfaces ──────────────────────────────────────────────────────────── */
-  --ch-canvas: #f5f5f7;
-  --ch-surface: #ffffff;
-  --ch-surface-subtle: rgba(0, 0, 0, 0.05);
-  --ch-surface-subtle-hover: rgba(0, 0, 0, 0.08);
+  --ch-canvas: #0f172a;
+  --ch-surface: #1e293b;
+  --ch-surface-subtle: rgba(255, 255, 255, 0.05);
+  --ch-surface-subtle-hover: rgba(255, 255, 255, 0.09);
   --ch-surface-sunken: #0f172a;
-  --ch-surface-overlay: rgba(15, 23, 42, 0.55);
+  --ch-surface-overlay: rgba(2, 6, 23, 0.7);
+  --ch-surface-elevated: #334155;
 
   /* ── Ink ───────────────────────────────────────────────────────────────── */
-  --ch-ink: #1d1d1f;              /* 15.46:1 on canvas */
-  --ch-ink-2: #48484a;            /*  8.38:1 on canvas */
-  --ch-ink-3: #6e6e73;            /*  5.10:1 on canvas */
+  --ch-ink: #f1f5f9;              /* 13.35:1 on card */
+  --ch-ink-2: #cbd5e1;            /*  9.85:1 on card */
+  --ch-ink-3: #94a3b8;            /*  5.71:1 on card */
   --ch-ink-invert: #ffffff;
   --ch-ink-invert-dim: rgba(255, 255, 255, 0.72);
-  --ch-ink-code: #e6e8ee;
-  --ch-invert-border: rgba(255, 255, 255, 0.12);
-  --ch-invert-hover: rgba(255, 255, 255, 0.7);
+  --ch-ink-code: #e2e8f0;         /* 14.48:1 on sunken */
+  --ch-invert-border: rgba(255, 255, 255, 0.16);
+  --ch-invert-hover: rgba(255, 255, 255, 0.10);
 
   /* ── Lines ─────────────────────────────────────────────────────────────── */
-  --ch-hairline: rgba(0, 0, 0, 0.15);
-  --ch-hairline-soft: #e8e8e8;
-  --ch-hairline-strong: #cfcfd4;
+  --ch-hairline: rgba(255, 255, 255, 0.16);
+  --ch-hairline-soft: #475569;
+  --ch-hairline-strong: #64748b;  /* 3.07:1 on card */
 
   /* ── Accent ────────────────────────────────────────────────────────────── */
-  --ch-accent: #007aff;           /* graphics + focus ring only (4.02:1)   */
-  --ch-accent-ink: #0066cc;       /* accent TEXT — AA 5.57:1 on white       */
-  --ch-accent-tint: rgba(0, 122, 255, 0.06);
-  --ch-accent-tint-hover: rgba(0, 122, 255, 0.12);
+  --ch-accent: #6366f1;           /* graphics + focus ring (3.27:1 on card) */
+  --ch-accent-ink: #a5b4fc;       /* accent TEXT — 7.34:1 on card           */
+  --ch-accent-tint: rgba(99, 102, 241, 0.14);
+  --ch-accent-tint-hover: rgba(99, 102, 241, 0.22);
   --ch-accent-ring: 0 0 0 2px var(--ch-accent);
+  --ch-primary: #4f46e5;          /* primary button — white 6.29:1 */
+  --ch-primary-hover: #4338ca;    /* primary hover — white 7.90:1 */
+  --ch-whatsapp: #16a34a;         /* WhatsApp green accent */
+  --ch-whatsapp-bg: #15803d;      /* filled action — white 5.02:1 */
+  --ch-whatsapp-bg-hover: #166534;/* filled hover — white 7.13:1 */
 
   /* ── Semantic states ───────────────────────────────────────────────────── */
-  --ch-success-bg: #e7f5ec;
-  --ch-success-fg: #0a6b34;       /* 5.90:1 */
-  --ch-success-border: #b7e0c6;
+  --ch-success-bg: rgba(22, 163, 74, 0.16);
+  --ch-success-fg: #86efac;       /* 12.71:1 on canvas */
+  --ch-success-border: rgba(34, 197, 94, 0.42);
 
-  --ch-warning-bg: #fdf3e2;
-  --ch-warning-fg: #7a4a05;       /* 6.80:1 */
-  --ch-warning-border: #f0d9ae;
+  --ch-warning-bg: rgba(245, 158, 11, 0.16);
+  --ch-warning-fg: #fcd34d;       /* 12.38:1 on canvas */
+  --ch-warning-border: rgba(245, 158, 11, 0.42);
 
-  --ch-danger-bg: #fdeceb;
-  --ch-danger-fg: #8f1d18;        /* 7.80:1 */
-  --ch-danger-border: #f3c9c5;
+  --ch-danger-bg: rgba(239, 68, 68, 0.16);
+  --ch-danger-fg: #fca5a5;        /*  9.41:1 on canvas */
+  --ch-danger-border: rgba(248, 113, 113, 0.42);
 
-  --ch-info-bg: #e8f1fd;
-  --ch-info-fg: #0b4a8f;          /* 7.71:1 */
-  --ch-info-border: #c6dcf8;
+  --ch-info-bg: rgba(99, 102, 241, 0.16);
+  --ch-info-fg: #93c5fd;          /* 10.08:1 on canvas */
+  --ch-info-border: rgba(99, 102, 241, 0.42);
 
   /* ── Radii ─────────────────────────────────────────────────────────────── */
   --ch-radius-card: 24px;
@@ -132,7 +138,7 @@
 
   /* ── Progress meter ────────────────────────────────────────────────────── */
   --ch-progress-height: 6px;
-  --ch-progress-track: rgba(0, 0, 0, 0.08);
+  --ch-progress-track: rgba(255, 255, 255, 0.12);
 
   /* ── Scanner ───────────────────────────────────────────────────────────── */
   --ch-scanner-aspect: 4 / 3;
@@ -216,6 +222,13 @@
   text-transform: uppercase;
 }
 
+.ch-pill--small {
+  max-width: 100%;
+  min-height: 20px;
+  padding: 2px 8px;
+  white-space: normal;
+}
+
 .ch-pill--muted {
   color: var(--ch-ink-2);
 }
@@ -247,7 +260,7 @@
 .ch-pill--on-dark {
   background-color: var(--ch-invert-border);
   border-color: var(--ch-invert-border);
-  color: var(--ch-success-border);
+  color: var(--ch-success-fg);
 }
 
 /* ── Buttons ──────────────────────────────────────────────────────────────── */
@@ -281,12 +294,12 @@
 }
 
 .ch-btn--primary {
-  background-color: var(--ch-accent-ink);
+  background-color: var(--ch-primary);
   color: var(--ch-ink-invert);
 }
 
 .ch-btn--primary:hover:not(:disabled) {
-  background-color: #0055ad;
+  background-color: var(--ch-primary-hover);
 }
 
 .ch-btn--secondary {
@@ -752,7 +765,7 @@
 .ch-page {
   min-width: 320px;
   background:
-    radial-gradient(ellipse at 50% -18rem, rgba(0, 122, 255, 0.08), transparent 38rem),
+    radial-gradient(ellipse at 50% -18rem, rgba(99, 102, 241, 0.14), transparent 38rem),
     var(--ch-canvas);
 }
 
@@ -768,7 +781,7 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
   background-color: #0f172a;
-  background-image: linear-gradient(112deg, #101c34 0%, #162b4c 68%, #123951 100%);
+  background-image: linear-gradient(112deg, #0f172a 0%, #1e1b4b 62%, #312e81 100%);
 }
 
 .ch-header img {
@@ -805,7 +818,7 @@
   padding: clamp(16px, 2vw, 24px);
   border: 1px solid var(--ch-hairline-soft);
   border-radius: 16px;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+  background: var(--ch-surface);
   box-shadow: none;
 }
 
@@ -882,22 +895,23 @@
 }
 
 .ch-btn-primary {
-  background: var(--ch-accent-ink);
+  background: var(--ch-primary);
   color: var(--ch-ink-invert);
 }
 
 .ch-btn-primary:hover {
-  background: #0055ad;
+  background: var(--ch-primary-hover);
   color: var(--ch-ink-invert);
 }
 
 .ch-btn-whatsapp {
-  background: #16834b;
+  border-color: var(--ch-whatsapp);
+  background: var(--ch-whatsapp-bg);
   color: var(--ch-ink-invert);
 }
 
 .ch-btn-whatsapp:hover {
-  background: #116c3e;
+  background: var(--ch-whatsapp-bg-hover);
   color: var(--ch-ink-invert);
 }
 
@@ -971,7 +985,7 @@
 
 #tab-panel-capture {
   border-radius: var(--ch-radius-panel);
-  background-color: #fbfcff;
+  background-color: var(--ch-surface);
 }
 
 #ocr-capture-controls {
@@ -1051,6 +1065,7 @@
 #whatsapp-preset-select,
 #whatsapp-message-template,
 #whatsapp-outreach-queue {
+  max-width: 100%;
   border-color: var(--ch-hairline-soft);
   border-radius: var(--ch-radius-panel);
 }
@@ -1146,25 +1161,25 @@
 #ch-card-scanner {
   --hs-scanner-canvas: #0B1623;
   --hs-scanner-dock: #0F1E2E;
-  --hs-coral: #FF7A59;
-  --hs-coral-strong: #C7431F;
-  --hs-coral-strong-hover: #B93E1E;
-  --hs-obsidian: #33475B;
-  --hs-secondary: #516F90;
-  --hs-canvas: #F5F8FA;
-  --hs-border: #CBD6E2;
-  --hs-divider: #EAF0F6;
-  --hs-teal: #0091AE;
-  --hs-teal-ink: #00748C;
+  --hs-coral: var(--ch-accent);
+  --hs-coral-strong: var(--ch-primary);
+  --hs-coral-strong-hover: var(--ch-primary-hover);
+  --hs-obsidian: var(--ch-ink);
+  --hs-secondary: var(--ch-ink-2);
+  --hs-canvas: var(--ch-canvas);
+  --hs-border: var(--ch-hairline-strong);
+  --hs-divider: var(--ch-surface-elevated);
+  --hs-teal: var(--ch-accent);
+  --hs-teal-ink: var(--ch-accent-ink);
   --hs-emerald: #00BDA5;
-  --hs-emerald-ink: #006B5B;
+  --hs-emerald-ink: var(--ch-success-fg);
   --hs-warning: #F5C26B;
-  --hs-warning-ink: #B45309;
-  --hs-empty-dot: #7C8FA5;
+  --hs-warning-ink: var(--ch-warning-fg);
+  --hs-empty-dot: var(--ch-ink-3);
   width: 100%;
   padding: 0;
   overflow: visible;
-  background: #ffffff;
+  background: var(--ch-surface);
 }
 
 /* Stage 1 + 2: immersive viewfinder */
@@ -1562,7 +1577,7 @@
   align-items: center;
   gap: 4px;
   padding: 6px;
-  background: #ffffff;
+  background: var(--ch-surface);
   border-bottom: 1px solid var(--hs-border);
   border-radius: 15px 15px 0 0;
 }
@@ -1653,7 +1668,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px;
-  background: #ffffff;
+  background: var(--ch-surface);
   border: 1px solid var(--hs-border);
   border-radius: 8px;
 }
@@ -1679,8 +1694,8 @@
   align-self: flex-start;
   padding: 2px 8px;
   border-radius: 9999px;
-  background: rgba(0, 189, 165, 0.14);
-  color: #007a6b;
+  background: rgba(22, 163, 74, 0.18);
+  color: var(--hs-emerald-ink);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
@@ -1704,7 +1719,7 @@
   padding: 0 10px;
   border: 1px solid var(--hs-border);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--ch-surface);
   color: var(--hs-teal-ink);
   font-size: 12px;
   font-weight: 600;
@@ -1724,7 +1739,7 @@
 
 .ch-hs-form-card {
   margin: 0;
-  background: #ffffff;
+  background: var(--ch-surface);
   border: 1px solid var(--hs-border);
   border-radius: 8px;
   overflow: hidden;
@@ -1737,7 +1752,7 @@
 
 .ch-hs-field.is-target,
 .ch-hs-field:focus-within {
-  background: #f8fbfd;
+  background: #312e81;
   box-shadow: inset 3px 0 0 var(--hs-teal);
 }
 
@@ -1809,7 +1824,7 @@
 .ch-hs-field__input:focus {
   outline: none;
   border-bottom-color: var(--hs-teal);
-  box-shadow: 0 2px 0 0 rgba(0, 145, 174, 0.25);
+  box-shadow: 0 2px 0 0 rgba(99, 102, 241, 0.25);
 }
 
 .ch-hs-field__clear {
@@ -1828,8 +1843,8 @@
 }
 
 .ch-hs-field__clear:hover {
-  background: #dbe5ef;
-  color: var(--hs-obsidian);
+  background: var(--ch-hairline-soft);
+  color: var(--ch-ink);
 }
 
 .ch-hs-dot {
@@ -1855,7 +1870,7 @@
 .ch-hs-snippets {
   margin: 0;
   padding: 10px 12px;
-  background: #ffffff;
+  background: var(--ch-surface);
   border: 1px solid var(--hs-border);
   border-radius: 8px;
 }
@@ -1908,7 +1923,7 @@
   padding: 2px 6px;
   border: 1px solid var(--hs-border);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--ch-surface);
   color: var(--hs-obsidian);
   font-size: 12px;
 }
@@ -2293,6 +2308,17 @@
 }
 
 .ch-action--ghost:hover {
+  background-color: var(--ch-surface-subtle);
+  color: var(--ch-ink);
+}
+
+.ch-action--secondary {
+  background-color: var(--ch-surface);
+  border-color: var(--ch-hairline-strong);
+  color: var(--ch-ink-2);
+}
+
+.ch-action--secondary:hover {
   background-color: var(--ch-surface-subtle);
   color: var(--ch-ink);
 }
