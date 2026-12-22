@@ -161,7 +161,7 @@ test.describe('Phase 14.2 - HubSpot scanner UI refinement', () => {
         expect(html).not.toMatch(/(?:href|src)="https?:\/\//);
         expect(tokens).not.toContain('@import');
         expect(tokens).not.toMatch(/url\(\s*["']?https?:/);
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v34-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v35-cache';");
         expect(sw).not.toContain('clienthub-v26-cache');
         expect(sw).toContain('"./src/styles/tokens.css"');
 

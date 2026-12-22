@@ -113,7 +113,7 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
         expect(tailwindAt).toBeGreaterThan(-1);
         expect(tokensAt).toBeGreaterThan(tailwindAt);
         expect(sw).toContain('"./src/styles/tokens.css"');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v34-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v35-cache';");
         expect(sw).not.toContain('clienthub-v25-cache');
 
         // Every scanner class used in markup exists in the tokens sheet.

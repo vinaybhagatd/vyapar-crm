@@ -256,7 +256,7 @@ test.describe('Phase 15.4 - Google review ID collision fix', () => {
         const source = fs.readFileSync(path.join(PROJECT_ROOT, 'google-reviews.js'), 'utf8');
         const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
 
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v34-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v35-cache';");
         expect(sw).not.toContain('clienthub-v31-cache');
         expect(sw).toContain('"./google-reviews.js"');
         expect(source).toContain('function buildReviewId(nowIso)');
