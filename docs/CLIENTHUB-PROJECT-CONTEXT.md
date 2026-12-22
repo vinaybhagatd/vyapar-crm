@@ -1220,7 +1220,7 @@ Run in order; stop at the first failure.
 - [ ] Targeted spec green: `npx playwright test tests/<current>.spec.js`.
 - [ ] Full gate green: `npx playwright test tests/ --reporter=line` → expect 161/161 (update this count when specs change).
 - [ ] If `sw.js` `CORE_ASSETS` or any precached file changed → bump `CACHE_NAME`
-      (currently `clienthub-v35-cache`).
+      (currently `clienthub-v36-cache`).
 - [ ] If `index.html` asset references or `manifest.json` changed → run
       `npx playwright test tests/phase10.task10.7.subpath-portability.spec.js`; no `href="/` or
       `src="/` asset reference may exist, because Pages serves the app from `/vyapar-crm/`.

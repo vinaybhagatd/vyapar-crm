@@ -524,7 +524,7 @@ test.describe('Phase 16.1 - WhatsApp outreach presets', () => {
         }
     });
 
-    test('ships the new local script and token helpers under clienthub-v35-cache', () => {
+    test('ships the new local script and token helpers under clienthub-v36-cache', () => {
         const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
         const css = fs.readFileSync(path.join(PROJECT_ROOT, 'src', 'styles', 'tokens.css'), 'utf8');
         const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
@@ -550,7 +550,7 @@ test.describe('Phase 16.1 - WhatsApp outreach presets', () => {
             expect(css).toMatch(new RegExp(`^\\.${cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[\\{:,]`, 'm'));
         }
 
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v35-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v36-cache';");
         expect(sw).not.toContain('clienthub-v32-cache');
         expect(sw).toContain('"./crm-whatsapp-presets.js"');
         expect(sw).toContain('"./crm-whatsapp-link.js"');
