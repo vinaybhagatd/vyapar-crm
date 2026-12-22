@@ -17,3 +17,6 @@ applyTo: "**/*.{js,html,md,toml}"
   Check team/site SSO and password protection, and verify with an HTTP/public browser probe.
 - Bump `sw.js` `CACHE_NAME` whenever a precached UI asset changes. Returning browsers otherwise
   continue serving stale HTML or JavaScript.
+- Before launching or testing ClientHub, ensure `tests/ui-overlap-detection.spec.js` is present and
+  implements the Playwright/DOM overlap checks; implement or repair it if needed, then run
+  `npm run test:ui-overlap` before launching the app or running other tests.
