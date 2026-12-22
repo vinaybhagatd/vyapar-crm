@@ -37,3 +37,7 @@ Rules:
 - Preserve passing tests
 - Use full file paths
 - Stop if tests fail
+- Before launching and testing ClientHub every time, implement and run the Playwright/DOM overlap-detection script:
+  `C:\Users\LMTest\promotional\WhatsApp Marketing and Automation Suite\tests\ui-overlap-detection.spec.js`
+  Run it from `C:\Users\LMTest\promotional\WhatsApp Marketing and Automation Suite` with `npm run test:ui-overlap`
+  (or set `$env:CLIENTHUB_URL` to test an already-running local server, then remove the variable).
