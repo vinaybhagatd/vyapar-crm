@@ -20,3 +20,5 @@ applyTo: "**/*.{js,html,md,toml}"
 - Before launching or testing ClientHub, ensure `tests/ui-overlap-detection.spec.js` is present and
   implements the Playwright/DOM overlap checks; implement or repair it if needed, then run
   `npm run test:ui-overlap` before launching the app or running other tests.
+- Treat existing untracked files and unrelated worktree edits as user-owned. Inventory and preserve
+  them; do not stage, commit, or clean them up without explicit user direction.
