@@ -126,7 +126,7 @@ test.describe('Phase 12.2 - Capture panel design tokens', () => {
             });
 
             // Canvas + header identity.
-            expect(surface.body.bg).toBe('rgb(245, 245, 247)');
+            expect(surface.body.bg).toBe('rgb(15, 23, 42)');
             expect(surface.header.bg).toBe('rgb(15, 23, 42)');
             expect(surface.heading.fg).toBe('rgb(255, 255, 255)');
 
@@ -141,9 +141,9 @@ test.describe('Phase 12.2 - Capture panel design tokens', () => {
             expect(surface.field.radius).toBe('10px');
             expect(surface.statusPill.radius).toBe('1000px');
             expect(surface.code.bg).toBe('rgb(15, 23, 42)');
-            expect(surface.primaryBtn.bg).toBe('rgb(0, 102, 204)'); // accent-ink, AA on white
+            expect(surface.primaryBtn.bg).toBe('rgb(79, 70, 229)'); // --ch-primary, AA with white text
             expect(surface.primaryBtn.fg).toBe('rgb(255, 255, 255)');
-            expect(surface.secondaryBtn.bg).toBe('rgb(255, 255, 255)');
+            expect(surface.secondaryBtn.bg).toBe('rgb(30, 41, 59)');
         } finally {
             await new Promise((resolve) => server.close(resolve));
         }
@@ -211,7 +211,7 @@ test.describe('Phase 12.2 - Capture panel design tokens', () => {
             expect(desktop.crmRadius).toBe('16px');
             expect(desktop.outreachRadius).toBe('16px');
             expect(desktop.pickerDisplay).toBe('none');
-            expect(desktop.scanButtonColor).toBe('rgb(0, 102, 204)');
+            expect(desktop.scanButtonColor).toBe('rgb(79, 70, 229)');
 
             await page.setViewportSize({ width: 390, height: 844 });
             const mobile = await page.evaluate(() => ({

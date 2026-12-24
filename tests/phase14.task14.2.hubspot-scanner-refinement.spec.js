@@ -120,7 +120,7 @@ function contrastRatio(a, b) {
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-const WHITE = { r: 255, g: 255, b: 255, a: 1 };
+const CARD = { r: 30, g: 41, b: 59, a: 1 }; // #1e293b dark card surface
 
 async function seedReview(page, { emptyText = false } = {}) {
     await page.evaluate((empty) => {
@@ -232,7 +232,7 @@ test.describe('Phase 14.2 - HubSpot scanner UI refinement', () => {
             expect(Number(stack.dockZ)).toBeGreaterThan(0);
             expect(Number(stack.barZ)).toBeGreaterThan(0);
             expect(stack.shutterCoreBg).toBe('rgb(255, 255, 255)');
-            expect(stack.scanBg).toBe('rgb(0, 102, 204)');
+            expect(stack.scanBg).toBe('rgb(79, 70, 229)');
         } finally {
             await s.close();
         }
@@ -263,29 +263,29 @@ test.describe('Phase 14.2 - HubSpot scanner UI refinement', () => {
             });
 
             const saveBg = parseRgb(palette.saveBg);
-            expect(palette.saveBg).toBe('rgb(199, 67, 31)');
+            expect(palette.saveBg).toBe('rgb(79, 70, 229)');
             expect(contrastRatio(parseRgb(palette.saveColor), saveBg)).toBeGreaterThanOrEqual(4.5);
 
-            expect(palette.retakeColor).toBe('rgb(0, 116, 140)');
-            expect(contrastRatio(parseRgb(palette.retakeColor), WHITE)).toBeGreaterThanOrEqual(4.5);
-            expect(palette.toggleColor).toBe('rgb(0, 116, 140)');
-            expect(contrastRatio(parseRgb(palette.toggleColor), WHITE)).toBeGreaterThanOrEqual(4.5);
+            expect(palette.retakeColor).toBe('rgb(165, 180, 252)');
+            expect(contrastRatio(parseRgb(palette.retakeColor), CARD)).toBeGreaterThanOrEqual(4.5);
+            expect(palette.toggleColor).toBe('rgb(165, 180, 252)');
+            expect(contrastRatio(parseRgb(palette.toggleColor), CARD)).toBeGreaterThanOrEqual(4.5);
 
-            expect(palette.badgeColor).toBe('rgb(0, 122, 107)');
-            expect(contrastRatio(parseRgb(palette.badgeColor), blendOver(palette.badgeBg, 'rgb(255, 255, 255)')))
+            expect(palette.badgeColor).toBe('rgb(134, 239, 172)');
+            expect(contrastRatio(parseRgb(palette.badgeColor), blendOver(palette.badgeBg, 'rgb(30, 41, 59)')))
                 .toBeGreaterThanOrEqual(4.5);
 
             expect(palette.statusTexts).toEqual([
                 'High confidence', 'High confidence', 'High confidence', 'Needs review', 'High confidence'
             ]);
             for (const color of palette.statusColors) {
-                expect(contrastRatio(parseRgb(color), WHITE)).toBeGreaterThanOrEqual(4.5);
+                expect(contrastRatio(parseRgb(color), CARD)).toBeGreaterThanOrEqual(4.5);
             }
             expect(palette.dotColors).toEqual([
-                'rgb(0, 107, 91)', 'rgb(0, 107, 91)', 'rgb(0, 107, 91)', 'rgb(180, 83, 9)', 'rgb(0, 107, 91)'
+                'rgb(134, 239, 172)', 'rgb(134, 239, 172)', 'rgb(134, 239, 172)', 'rgb(252, 211, 77)', 'rgb(134, 239, 172)'
             ]);
             for (const color of palette.dotColors) {
-                expect(contrastRatio(parseRgb(color), WHITE)).toBeGreaterThanOrEqual(3);
+                expect(contrastRatio(parseRgb(color), CARD)).toBeGreaterThanOrEqual(3);
             }
 
             // Clearing a field flips both dot and text to the empty/missing state.
@@ -296,10 +296,10 @@ test.describe('Phase 14.2 - HubSpot scanner UI refinement', () => {
                 status: getComputedStyle(row.querySelector('.ch-hs-field__status')).color,
                 dot: getComputedStyle(row.querySelector('.ch-hs-dot')).backgroundColor
             }));
-            expect(emptyState.status).toBe('rgb(81, 111, 144)');
-            expect(emptyState.dot).toBe('rgb(124, 143, 165)');
-            expect(contrastRatio(parseRgb(emptyState.status), WHITE)).toBeGreaterThanOrEqual(4.5);
-            expect(contrastRatio(parseRgb(emptyState.dot), WHITE)).toBeGreaterThanOrEqual(3);
+            expect(emptyState.status).toBe('rgb(203, 213, 225)');
+            expect(emptyState.dot).toBe('rgb(148, 163, 184)');
+            expect(contrastRatio(parseRgb(emptyState.status), CARD)).toBeGreaterThanOrEqual(4.5);
+            expect(contrastRatio(parseRgb(emptyState.dot), CARD)).toBeGreaterThanOrEqual(3);
 
             // OCR parsing records job-title confidence instead of leaving it permanently at review.
             const parsedConfidence = await page.evaluate(() => {
@@ -485,9 +485,9 @@ test.describe('Phase 14.2 - HubSpot scanner UI refinement', () => {
             expect(snippet.selectLabel).toBe('Assign GSTIN 27ABCDE1234F1Z5 to a field');
             expect(snippet.emailTarget).toBe(true);
             expect(snippet.nameTarget).toBe(false);
-            expect(snippet.emailShadow).toContain('rgb(0, 145, 174)');
+            expect(snippet.emailShadow).toContain('rgb(99, 102, 241)');
             // The row tint fades in over 120 ms; poll the computed colour instead of racing the transition.
-            await expect(page.locator('.ch-hs-field').nth(1)).toHaveCSS('background-color', 'rgb(248, 251, 253)');
+            await expect(page.locator('.ch-hs-field').nth(1)).toHaveCSS('background-color', 'rgb(49, 46, 129)');
 
             await page.locator('.ch-hs-snippet__chip').click();
             await expect(page.locator('#scan-field-email')).toHaveValue('mira@example.com GSTIN 27ABCDE1234F1Z5');

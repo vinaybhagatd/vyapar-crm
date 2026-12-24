@@ -194,8 +194,8 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
             expect(ui.core.h).toBe(58);
             expect(ui.core.bg).toBe('rgb(255, 255, 255)');
 
-            // Pin from Phase 12.2 also enforced here: the primary Scan Card button stays blue.
-            expect(ui.scanBtn.bg).toBe('rgb(0, 102, 204)');
+            // Pin from Phase 12.2 also enforced here: the primary Scan Card button stays indigo.
+            expect(ui.scanBtn.bg).toBe('rgb(79, 70, 229)');
             expect(ui.scanBtn.h).toBeGreaterThanOrEqual(44);
             expect(ui.gallery.h).toBeGreaterThanOrEqual(44);
 
@@ -259,7 +259,7 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
             expect(scan.aligned).toBe(true);
             expect(scan.cornerColor).toBe('rgb(0, 189, 165)');
             expect(scan.lineDisplay).not.toBe('none');
-            expect(scan.lineBg).toContain('rgb(255, 122, 89)');
+            expect(scan.lineBg).toContain('rgb(99, 102, 241)');
             expect(scan.lineBg).toContain('rgb(0, 189, 165)');
             expect(scan.animation).toBe('chHsScanSweep');
             expect(scan.pillText).toContain('Extracting contact details');
@@ -336,15 +336,15 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
                 };
             });
 
-            expect(layout.panelBg).toBe('rgb(245, 248, 250)');
-            expect(layout.panelInk).toBe('rgb(51, 71, 91)');
+            expect(layout.panelBg).toBe('rgb(15, 23, 42)');
+            expect(layout.panelInk).toBe('rgb(241, 245, 249)');
             expect(layout.barPosition).toBe('sticky');
             expect(layout.barTop).toBe('0px');
-            expect(layout.barBg).toBe('rgb(255, 255, 255)');
-            expect(layout.barBorder).toBe('rgb(203, 214, 226)');
-            // Task 14.2 contrast tokens: teal-ink #00748C (5.42:1), coral-strong #C7431F (4.94:1).
-            expect(layout.retakeColor).toBe('rgb(0, 116, 140)');
-            expect(layout.saveBg).toBe('rgb(199, 67, 31)');
+            expect(layout.barBg).toBe('rgb(30, 41, 59)');
+            expect(layout.barBorder).toBe('rgb(100, 116, 139)');
+            // Dark theme tokens: accent-ink #A5B4FC (7.34:1 on card), primary #4F46E5 (6.29:1 with white).
+            expect(layout.retakeColor).toBe('rgb(165, 180, 252)');
+            expect(layout.saveBg).toBe('rgb(79, 70, 229)');
             expect(layout.saveRadius).toBe('6px');
             expect(layout.saveWraps).toBe(false);
             expect(layout.retakeH).toBeGreaterThanOrEqual(44);
@@ -359,7 +359,7 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
             expect(layout.dots[4]).toContain('ch-hs-dot--review');
             expect(layout.clears).toBe(5);
             expect(layout.chipText).toBe('GSTIN 27ABCDE1234F1Z5');
-            expect(layout.chipBg).toBe('rgb(234, 240, 246)');
+            expect(layout.chipBg).toBe('rgb(51, 65, 85)');
             expect(layout.selectCount).toBe(1);
             expect(layout.actions).toEqual(['Save Lead to CRM', 'Save & Queue WhatsApp']);
             expect(layout.fontFamily).toContain('-apple-system');

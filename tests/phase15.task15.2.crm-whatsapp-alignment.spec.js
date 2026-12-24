@@ -121,21 +121,19 @@ async function seedCrmAndWhatsApp(page) {
 }
 
 const LEGACY_PALETTE_RGB = new Set([
-    // slate-50 .. slate-800
-    'rgb(248, 250, 252)', 'rgb(241, 245, 249)', 'rgb(226, 232, 240)', 'rgb(203, 213, 225)',
-    'rgb(100, 116, 139)', 'rgb(71, 85, 105)', 'rgb(51, 65, 85)', 'rgb(30, 41, 59)',
-    // amber-50 .. amber-950
-    'rgb(255, 251, 235)', 'rgb(254, 243, 199)', 'rgb(253, 230, 138)', 'rgb(252, 211, 77)',
-    'rgb(245, 158, 11)', 'rgb(217, 119, 6)', 'rgb(180, 83, 9)', 'rgb(146, 64, 14)',
-    'rgb(69, 26, 3)',
+    // Legacy light-theme surfaces/ink that the restored dark palette no longer uses.
+    // Authorized DR-1 dark slate, amber and indigo tokens are intentionally not
+    // treated as legacy values here (see docs/CLIENTHUB-DARK-THEME-RESTORATION.md).
+    'rgb(248, 250, 252)', 'rgb(226, 232, 240)',
+    // amber-50 .. amber-200, amber-700 .. amber-950
+    'rgb(255, 251, 235)', 'rgb(254, 243, 199)', 'rgb(253, 230, 138)',
+    'rgb(217, 119, 6)', 'rgb(180, 83, 9)', 'rgb(146, 64, 14)', 'rgb(69, 26, 3)',
     // emerald-50 .. emerald-900
     'rgb(236, 253, 245)', 'rgb(209, 250, 229)', 'rgb(167, 243, 208)', 'rgb(110, 231, 183)',
-    'rgb(16, 185, 129)', 'rgb(5, 150, 105)', 'rgb(4, 120, 87)', 'rgb(6, 95, 70)',
-    'rgb(6, 78, 59)',
+    'rgb(16, 185, 129)', 'rgb(5, 150, 105)', 'rgb(4, 120, 87)', 'rgb(6, 95, 70)', 'rgb(6, 78, 59)',
     // rose-50 .. rose-900
     'rgb(255, 241, 242)', 'rgb(255, 228, 230)', 'rgb(254, 205, 211)', 'rgb(253, 164, 175)',
-    'rgb(251, 113, 133)', 'rgb(244, 63, 94)', 'rgb(225, 29, 72)', 'rgb(190, 18, 60)',
-    'rgb(159, 18, 57)'
+    'rgb(251, 113, 133)', 'rgb(244, 63, 94)', 'rgb(225, 29, 72)', 'rgb(190, 18, 60)', 'rgb(159, 18, 57)'
 ]);
 
 const LEGACY_CLASS_PATTERN = /^(?:(?:hover|focus|focus-visible|focus-within|active|disabled|file|sm|md|lg|xl):)*(?:bg|text|border|divide|ring|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d+)?(?:\/\d+)?$/;
@@ -447,66 +445,66 @@ test.describe('Phase 15.2 - CRM / WhatsApp design-system alignment', () => {
             }, [...LEGACY_PALETTE_RGB]);
 
             // Neutral Google Reviews panel + accent-tint CTA, not amber fills.
-            expect(crm.googlePanel.bg).toBe('rgba(0, 0, 0, 0.05)');
-            expect(crm.googlePanel.border).toBe('rgb(232, 232, 232)');
+            expect(crm.googlePanel.bg).toBe('rgba(255, 255, 255, 0.05)');
+            expect(crm.googlePanel.border).toBe('rgb(71, 85, 105)');
             expect(crm.googlePanel.radius).toBe('10px');
             expect(crm.googlePanel.shadow).toBe('none');
-            expect(crm.googleHeading.color).toBe('rgb(29, 29, 31)');
+            expect(crm.googleHeading.color).toBe('rgb(241, 245, 249)');
             expect(crm.googleHeading.fontSize).toBe('16px');
-            expect(crm.openReview.bg).toBe('rgba(0, 122, 255, 0.06)');
-            expect(crm.openReview.color).toBe('rgb(0, 102, 204)');
+            expect(crm.openReview.bg).toBe('rgba(99, 102, 241, 0.14)');
+            expect(crm.openReview.color).toBe('rgb(165, 180, 252)');
             expect(crm.openReview.radius).toBe('1000px');
             expect(crm.openReview.height).toBe(36);
             expect(crm.openReview.shadow).toBe('none');
 
             // Desktop fine-pointer .ch-btn actions stay 36 px.
             expect(crm.saveConfig.height).toBe(36);
-            expect(crm.saveConfig.bg).toBe('rgb(0, 102, 204)');
+            expect(crm.saveConfig.bg).toBe('rgb(79, 70, 229)');
             expect(crm.saveConfig.radius).toBe('1000px');
             expect(crm.saveConfig.shadow).toBe('none');
             expect(crm.addReview.height).toBe(36);
-            expect(crm.addReview.bg).toBe('rgb(255, 255, 255)');
-            expect(crm.addReview.border).toBe('rgb(207, 207, 212)');
+            expect(crm.addReview.bg).toBe('rgb(30, 41, 59)');
+            expect(crm.addReview.border).toBe('rgb(100, 116, 139)');
 
             // Google summary tiles are neutral stats with semantic labels only.
             expect(crm.googleTiles).toHaveLength(4);
             for (const tile of crm.googleTiles) {
-                expect(tile.bg).toBe('rgba(0, 0, 0, 0.05)');
+                expect(tile.bg).toBe('rgba(255, 255, 255, 0.05)');
                 expect(tile.radius).toBe('10px');
                 expect(tile.shadow).toBe('none');
-                expect(tile.valueColor).toBe('rgb(29, 29, 31)');
+                expect(tile.valueColor).toBe('rgb(241, 245, 249)');
             }
             expect(crm.googleTiles.map((tile) => tile.labelColor)).toEqual([
-                'rgb(72, 72, 74)', 'rgb(72, 72, 74)', 'rgb(122, 74, 5)', 'rgb(143, 29, 24)'
+                'rgb(203, 213, 225)', 'rgb(203, 213, 225)', 'rgb(252, 211, 77)', 'rgb(252, 165, 165)'
             ]);
-            expect(crm.googleTiles[2].border).toBe('rgb(240, 217, 174)');
-            expect(crm.googleTiles[3].border).toBe('rgb(243, 201, 197)');
-            expect(crm.reviewList.bg).toBe('rgb(255, 255, 255)');
-            expect(crm.reviewList.border).toBe('rgb(232, 232, 232)');
+            expect(crm.googleTiles[2].border).toBe('rgba(245, 158, 11, 0.42)');
+            expect(crm.googleTiles[3].border).toBe('rgba(248, 113, 113, 0.42)');
+            expect(crm.reviewList.bg).toBe('rgb(30, 41, 59)');
+            expect(crm.reviewList.border).toBe('rgb(71, 85, 105)');
             expect(crm.reviewList.radius).toBe('14px');
 
             // Neutral import / filter / list surfaces.
-            expect(crm.importPanel.bg).toBe('rgba(0, 0, 0, 0.05)');
+            expect(crm.importPanel.bg).toBe('rgba(255, 255, 255, 0.05)');
             expect(crm.importPanel.radius).toBe('10px');
-            expect(crm.filters.bg).toBe('rgba(0, 0, 0, 0.05)');
+            expect(crm.filters.bg).toBe('rgba(255, 255, 255, 0.05)');
             expect(crm.filters.radius).toBe('10px');
-            expect(crm.filterInput.border).toBe('rgb(207, 207, 212)');
+            expect(crm.filterInput.border).toBe('rgb(100, 116, 139)');
             expect(crm.filterInput.radius).toBe('10px');
-            expect(crm.savedList.bg).toBe('rgb(255, 255, 255)');
-            expect(crm.savedList.border).toBe('rgb(232, 232, 232)');
+            expect(crm.savedList.bg).toBe('rgb(30, 41, 59)');
+            expect(crm.savedList.border).toBe('rgb(71, 85, 105)');
             expect(crm.savedList.radius).toBe('14px');
 
             // Row actions: neutral white resting surface with semantic ink only.
-            expect(crm.savedRowActions.whatsapp.bg).toBe('rgb(255, 255, 255)');
-            expect(crm.savedRowActions.whatsapp.color).toBe('rgb(10, 107, 52)');
-            expect(crm.savedRowActions.whatsapp.border).toBe('rgb(183, 224, 198)');
+            expect(crm.savedRowActions.whatsapp.bg).toBe('rgb(30, 41, 59)');
+            expect(crm.savedRowActions.whatsapp.color).toBe('rgb(134, 239, 172)');
+            expect(crm.savedRowActions.whatsapp.border).toBe('rgba(34, 197, 94, 0.42)');
             expect(crm.savedRowActions.whatsapp.radius).toBe('8px');
             expect(crm.savedRowActions.whatsapp.height).toBe(32);
-            expect(crm.savedRowActions.request.color).toBe('rgb(122, 74, 5)');
-            expect(crm.savedRowActions.request.border).toBe('rgb(240, 217, 174)');
-            expect(crm.savedRowActions.edit.color).toBe('rgb(72, 72, 74)');
-            expect(crm.savedRowActions.del.color).toBe('rgb(143, 29, 24)');
-            expect(crm.savedRowActions.del.border).toBe('rgb(243, 201, 197)');
+            expect(crm.savedRowActions.request.color).toBe('rgb(252, 211, 77)');
+            expect(crm.savedRowActions.request.border).toBe('rgba(245, 158, 11, 0.42)');
+            expect(crm.savedRowActions.edit.color).toBe('rgb(203, 213, 225)');
+            expect(crm.savedRowActions.del.color).toBe('rgb(252, 165, 165)');
+            expect(crm.savedRowActions.del.border).toBe('rgba(248, 113, 113, 0.42)');
             for (const action of Object.values(crm.savedRowActions)) {
                 expect(action.shadow).toBe('none');
             }
@@ -514,17 +512,17 @@ test.describe('Phase 15.2 - CRM / WhatsApp design-system alignment', () => {
             // CRM counters: neutral stat tiles, semantic label/border ink.
             expect(crm.counters).toHaveLength(4);
             for (const tile of crm.counters) {
-                expect(tile.bg).toBe('rgba(0, 0, 0, 0.05)');
+                expect(tile.bg).toBe('rgba(255, 255, 255, 0.05)');
                 expect(tile.radius).toBe('10px');
                 expect(tile.shadow).toBe('none');
-                expect(tile.valueColor).toBe('rgb(29, 29, 31)');
+                expect(tile.valueColor).toBe('rgb(241, 245, 249)');
                 expect(tile.height).toBeGreaterThanOrEqual(76);
             }
             expect(crm.counters.map((tile) => tile.labelColor)).toEqual([
-                'rgb(122, 74, 5)', 'rgb(143, 29, 24)', 'rgb(72, 72, 74)', 'rgb(10, 107, 52)'
+                'rgb(252, 211, 77)', 'rgb(252, 165, 165)', 'rgb(203, 213, 225)', 'rgb(134, 239, 172)'
             ]);
             expect(crm.counters.map((tile) => tile.border)).toEqual([
-                'rgb(240, 217, 174)', 'rgb(243, 201, 197)', 'rgb(232, 232, 232)', 'rgb(183, 224, 198)'
+                'rgba(245, 158, 11, 0.42)', 'rgba(248, 113, 113, 0.42)', 'rgb(71, 85, 105)', 'rgba(34, 197, 94, 0.42)'
             ]);
             expect(crm.counterValueSize).toBe('17px');
             expect(crm.legacyValues).toEqual([]);
@@ -573,36 +571,36 @@ test.describe('Phase 15.2 - CRM / WhatsApp design-system alignment', () => {
                 };
             }, [...LEGACY_PALETTE_RGB]);
 
-            expect(whatsapp.presetPanel.bg).toBe('rgba(0, 0, 0, 0.05)');
+            expect(whatsapp.presetPanel.bg).toBe('rgba(255, 255, 255, 0.05)');
             expect(whatsapp.presetPanel.radius).toBe('10px');
-            expect(whatsapp.presetPanel.border).toBe('rgb(232, 232, 232)');
+            expect(whatsapp.presetPanel.border).toBe('rgb(71, 85, 105)');
             expect(whatsapp.presetPanel.shadow).toBe('none');
-            expect(whatsapp.queue.bg).toBe('rgba(0, 0, 0, 0.05)');
+            expect(whatsapp.queue.bg).toBe('rgba(255, 255, 255, 0.05)');
             expect(whatsapp.queue.radius).toBe('10px');
             expect(whatsapp.queue.shadow).toBe('none');
-            expect(whatsapp.session.bg).toBe('rgb(231, 245, 236)');
-            expect(whatsapp.session.color).toBe('rgb(10, 107, 52)');
-            expect(whatsapp.session.border).toBe('rgb(183, 224, 198)');
+            expect(whatsapp.session.bg).toBe('rgba(22, 163, 74, 0.16)');
+            expect(whatsapp.session.color).toBe('rgb(134, 239, 172)');
+            expect(whatsapp.session.border).toBe('rgba(34, 197, 94, 0.42)');
             expect(whatsapp.session.radius).toBe('1000px');
-            expect(whatsapp.openNext.bg).toBe('rgb(22, 131, 75)');
+            expect(whatsapp.openNext.bg).toBe('rgb(21, 128, 61)');
             expect(whatsapp.openNext.color).toBe('rgb(255, 255, 255)');
             expect(whatsapp.openNext.radius).toBe('1000px');
             expect(whatsapp.openNext.height).toBe(44);
             expect(whatsapp.openNext.shadow).toBe('none');
-            expect(whatsapp.batchOpen.bg).toBe('rgb(255, 255, 255)');
-            expect(whatsapp.batchOpen.color).toBe('rgb(10, 107, 52)');
-            expect(whatsapp.batchOpen.border).toBe('rgb(183, 224, 198)');
+            expect(whatsapp.batchOpen.bg).toBe('rgb(30, 41, 59)');
+            expect(whatsapp.batchOpen.color).toBe('rgb(134, 239, 172)');
+            expect(whatsapp.batchOpen.border).toBe('rgba(34, 197, 94, 0.42)');
             expect(whatsapp.batchOpen.radius).toBe('8px');
             expect(whatsapp.batchOpen.height).toBe(32);
             expect(whatsapp.batchOpen.shadow).toBe('none');
             expect(whatsapp.reset.bg).toBe('rgba(0, 0, 0, 0)');
-            expect(whatsapp.reset.color).toBe('rgb(72, 72, 74)');
+            expect(whatsapp.reset.color).toBe('rgb(203, 213, 225)');
             expect(whatsapp.reset.height).toBe(32);
             expect(whatsapp.chips).toHaveLength(5);
             for (let i = 0; i < whatsapp.chips.length; i += 1) {
                 expect(whatsapp.chipClasses[i]).toContain('ch-tap');
                 expect(whatsapp.chipClasses[i]).toContain('font-mono');
-                expect(whatsapp.chips[i].bg).toBe('rgb(255, 255, 255)');
+                expect(whatsapp.chips[i].bg).toBe('rgb(30, 41, 59)');
                 expect(whatsapp.chips[i].radius).toBe('6px');
                 expect(whatsapp.chips[i].height).toBe(24);
                 expect(whatsapp.chips[i].shadow).toBe('none');

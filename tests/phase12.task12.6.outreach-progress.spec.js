@@ -145,7 +145,7 @@ test.describe('Phase 12.6 - Outreach progress meter', () => {
 
         // Component contract.
         expect(css).toContain('--ch-progress-height: 6px;');
-        expect(css).toContain('--ch-progress-track: rgba(0, 0, 0, 0.08);');
+        expect(css).toContain('--ch-progress-track: rgba(255, 255, 255, 0.12);');
         expect(css).toMatch(/\.ch-progress\s*\{[^}]*height:\s*var\(--ch-progress-height\)/);
         expect(css).toMatch(/\.ch-progress\s*\{[^}]*overflow:\s*hidden/);
         expect(css).toMatch(/\.ch-progress__fill\s*\{[^}]*background-color:\s*var\(--ch-success-fg\)/);
@@ -211,7 +211,7 @@ test.describe('Phase 12.6 - Outreach progress meter', () => {
                 }
 
                 const state = await barState(page);
-                const expectedTrackBg = 'rgba(0, 0, 0, 0.08)';
+                const expectedTrackBg = 'rgba(255, 255, 255, 0.12)';
 
                 expect(state.role).toBe('progressbar');
                 expect(state.label).toBe('Outreach queue progress');
@@ -276,7 +276,7 @@ test.describe('Phase 12.6 - Outreach progress meter', () => {
             const state = await settledBarState(page);
             expect(state.text).toBe('1 of 2 opened');
             expect(state.fill.width).toBeCloseTo(state.track.width / 2, 0);
-            expect(state.fill.bg).toBe('rgb(10, 107, 52)'); // --ch-success-fg
+            expect(state.fill.bg).toBe('rgb(134, 239, 172)'); // --ch-success-fg (dark theme)
             expect(state.fill.image).toBe('none');
 
             // The header names the next lead; the item shape is lowercase, so a
