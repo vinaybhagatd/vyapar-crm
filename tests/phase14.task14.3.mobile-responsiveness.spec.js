@@ -209,7 +209,7 @@ test.describe('Phase 14.3 - Mobile responsiveness follow-up', () => {
         expect(html).toContain('x-show="!isCompactViewport || activeTab === \'capture\'"');
 
         // Precached shell assets changed, so the offline cache advances.
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v36-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v37-cache';");
         expect(sw).not.toContain('clienthub-v27-cache');
         expect(sw).toContain('"./src/styles/tokens.css"');
     });

@@ -356,21 +356,25 @@
             <!-- Workspace tabs: Capture / Leads / WhatsApp (collapsed to one panel on phones) -->
             <div id="workspace-tablist" role="tablist" aria-label="Workspace sections" class="ch-tabs overflow-x-auto">
                 <button id="tab-capture" type="button" role="tab" data-tab="capture" aria-controls="tab-panel-capture"
-                    :aria-selected="activeTab === 'capture'" @click="setActiveTab('capture')"
-                    @keydown.arrow-right.prevent="setActiveTab('crm')"
-                    @keydown.arrow-left.prevent="setActiveTab('whatsapp')" class="ch-tab">
+                    :aria-selected="activeTab === 'capture'" :tabindex="activeTab === 'capture' ? 0 : -1"
+                    @click="setActiveTab('capture')" @keydown.arrow-right.prevent="moveTabFocus(1)"
+                    @keydown.arrow-left.prevent="moveTabFocus(-1)" @keydown.home.prevent="setActiveTab('capture', true)"
+                    @keydown.end.prevent="setActiveTab('whatsapp', true)" class="ch-tab">
                     Capture
                 </button>
                 <button id="tab-crm" type="button" role="tab" data-tab="crm" aria-controls="tab-panel-crm"
-                    :aria-selected="activeTab === 'crm'" @click="setActiveTab('crm')"
-                    @keydown.arrow-right.prevent="setActiveTab('whatsapp')"
-                    @keydown.arrow-left.prevent="setActiveTab('capture')" class="ch-tab">
+                    :aria-selected="activeTab === 'crm'" :tabindex="activeTab === 'crm' ? 0 : -1"
+                    @click="setActiveTab('crm')" @keydown.arrow-right.prevent="moveTabFocus(1)"
+                    @keydown.arrow-left.prevent="moveTabFocus(-1)" @keydown.home.prevent="setActiveTab('capture', true)"
+                    @keydown.end.prevent="setActiveTab('whatsapp', true)" class="ch-tab">
                     Leads / CRM
                 </button>
                 <button id="tab-whatsapp" type="button" role="tab" data-tab="whatsapp"
                     aria-controls="tab-panel-whatsapp" :aria-selected="activeTab === 'whatsapp'"
-                    @click="setActiveTab('whatsapp')" @keydown.arrow-right.prevent="setActiveTab('capture')"
-                    @keydown.arrow-left.prevent="setActiveTab('crm')" class="ch-tab">
+                    :tabindex="activeTab === 'whatsapp' ? 0 : -1" @click="setActiveTab('whatsapp')"
+                    @keydown.arrow-right.prevent="moveTabFocus(1)" @keydown.arrow-left.prevent="moveTabFocus(-1)"
+                    @keydown.home.prevent="setActiveTab('capture', true)"
+                    @keydown.end.prevent="setActiveTab('whatsapp', true)" class="ch-tab">
                     WhatsApp Outreach
                 </button>
             </div>
@@ -1699,9 +1703,21 @@
                         proof: this.whatsappProofPoint
                     });
                 },
-                setActiveTab(tab) {
+                moveTabFocus(direction) {
+                    const tabOrder = ['capture', 'crm', 'whatsapp'];
+                    const currentIndex = Math.max(0, tabOrder.indexOf(this.activeTab));
+                    const nextIndex = (currentIndex + direction + tabOrder.length) % tabOrder.length;
+                    this.setActiveTab(tabOrder[nextIndex], true);
+                },
+                setActiveTab(tab, focusTab = false) {
                     if (!tab) return;
                     this.activeTab = tab;
+                    if (focusTab) {
+                        const tabEl = document.getElementById('tab-' + tab);
+                        if (tabEl && typeof tabEl.focus === 'function') {
+                            tabEl.focus();
+                        }
+                    }
                     if (!this.isCompactViewport) {
                         const panelEl = document.getElementById('tab-panel-' + tab);
                         if (panelEl && typeof panelEl.scrollIntoView === 'function') {
