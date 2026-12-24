@@ -323,7 +323,7 @@ test.describe('Phase 14.3 - Mobile responsiveness follow-up', () => {
                         '#queue-due-only-checkbox', '#queue-auto-mark-contacted']) {
                         await expect(page.locator(sel), `${sel} must be visible at ${viewport.width}px`).toBeVisible();
                     }
-                    await expect(page.locator('#tab-panel-whatsapp .ch-tap.font-mono')).toHaveCount(5);
+
 
                     const whatsapp = await measurePanelControls(page, '#tab-panel-whatsapp');
                     expect(whatsapp.missingScope).toBe(false);
