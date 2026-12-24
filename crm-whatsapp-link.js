@@ -23,7 +23,7 @@
             pack: 'event',
             packLabel: 'Event & Expo',
             label: 'Same-Day Handshake',
-            touchStage: "Day 0 (Handshake)",
+            touchStage: "Day 0",
             template: 'Hi {{name}}, great meeting you at {{event}} today! {{hook}} Happy to stay connected—what are you focusing on most at {{company}} right now?'
         }),
         Object.freeze({
@@ -31,7 +31,7 @@
             pack: 'event',
             packLabel: 'Event & Expo',
             label: 'Value Follow-Up',
-            touchStage: "Day 3 (Value)",
+            touchStage: "Day 3",
             template: 'Hi {{name}}, quick thought after {{event}}—{{proof}}. Happy to share a 2-line breakdown if useful for {{company}}?'
         }),
         Object.freeze({
@@ -39,7 +39,7 @@
             pack: 'event',
             packLabel: 'Event & Expo',
             label: 'Graceful Close',
-            touchStage: "Day 7 (Close)",
+            touchStage: "Day 7",
             template: 'Hi {{name}}, last note from my side after {{event}}. If timing is off, no stress at all—should I check back next month?'
         }),
         Object.freeze({
@@ -47,7 +47,7 @@
             pack: 'founder',
             packLabel: 'Founder & SaaS',
             label: 'Mutual Builder Intro',
-            touchStage: "Day 0 (Handshake)",
+            touchStage: "Day 0",
             template: "Hi {{name}}, noticed what you're building at {{company}} ({{hook}}). We built a lightweight offline tool for founder follow-ups on WhatsApp. Open to swapping notes?"
         }),
         Object.freeze({
@@ -55,7 +55,7 @@
             pack: 'founder',
             packLabel: 'Founder & SaaS',
             label: 'Proof Point',
-            touchStage: "Day 3 (Value)",
+            touchStage: "Day 3",
             template: "Hi {{name}}, quick example from a fellow founder: {{proof}}. Worth a 5-min look? Just reply YES and I'll send a short demo."
         }),
         Object.freeze({
@@ -63,7 +63,7 @@
             pack: 'founder',
             packLabel: 'Founder & SaaS',
             label: 'Graceful Close',
-            touchStage: "Day 7 (Close)",
+            touchStage: "Day 7",
             template: "Hi {{name}}, last note for now—if {{company}}'s timing isn't right, no worries at all. Should I check back next month?"
         }),
         Object.freeze({
@@ -71,7 +71,7 @@
             pack: 'msme',
             packLabel: 'MSME & Local Business',
             label: 'Direct Value Opener',
-            touchStage: "Day 0 (Handshake)",
+            touchStage: "Day 0",
             template: 'Hi {{name}}, nice connecting regarding {{company}}. We help businesses turn visiting cards into instant WhatsApp follow-ups without manual typing. Want to see how it works?'
         }),
         Object.freeze({
@@ -79,7 +79,7 @@
             pack: 'msme',
             packLabel: 'MSME & Local Business',
             label: 'Simple Case Note',
-            touchStage: "Day 3 (Value)",
+            touchStage: "Day 3",
             template: "Hi {{name}}, sharing a quick result—{{proof}}. Reply YES if you'd like me to share how to set this up for {{company}}."
         }),
         Object.freeze({
@@ -87,7 +87,7 @@
             pack: 'msme',
             packLabel: 'MSME & Local Business',
             label: 'Graceful Close',
-            touchStage: "Day 7 (Close)",
+            touchStage: "Day 7",
             template: "Hi {{name}}, last note from my side for {{company}}. If now isn't the right time, no stress—should I check back next month?"
         }),
         Object.freeze({
@@ -95,7 +95,7 @@
             pack: 'custom',
             packLabel: 'Custom',
             label: 'Initial Intro & Follow-Up',
-            touchStage: "Day 0 (Handshake)",
+            touchStage: "Day 0",
             template: DEFAULT_WHATSAPP_TEMPLATE
         }),
 
@@ -105,7 +105,7 @@
             pack: 'msme_hinglish',
             packLabel: 'MSME Hinglish',
             label: 'Hinglish Handshake',
-            touchStage: 'day0',
+            touchStage: 'Day 0',
             template: 'Hi {{name}} ji, {{event}} mein aapse milkar achha laga! {{hook}} {{company}} ke liye agar visiting cards se direct WhatsApp follow-up automate karna ho toh batayiyega.'
         }),
 
@@ -114,7 +114,7 @@
             pack: 'msme_hinglish',
             packLabel: 'MSME Hinglish',
             label: 'Hinglish Value Follow-Up',
-            touchStage: 'day3',
+            touchStage: 'Day 3',
             template: 'Hi {{name}} ji, {{company}} ke liye ek quick update—{{proof}}. Agar 2-min demo dekhna ho toh bas YES reply kar dijiye.'
         }),
 
@@ -123,7 +123,7 @@
             pack: 'msme_hinglish',
             packLabel: 'MSME Hinglish',
             label: 'Hinglish Graceful Close',
-            touchStage: 'day7',
+            touchStage: 'Day 7',
             template: 'Hi {{name}} ji, {{event}} ke baad mera yeh last follow-up hai. Samajhta hoon {{company}} mein kaam busy rehta hai—agar abhi zaroorat nahi hai toh bilkul koi baat nahi. Not relevant? Reply STOP aur main dubara message nahi karunga.'
         }),
 
@@ -133,7 +133,7 @@
             pack: 'email_founder',
             packLabel: 'Founder Email',
             label: 'Founder Day 0 Email',
-            touchStage: 'day0',
+            touchStage: 'Day 0',
             channel: 'email',
             emailSubject: 'Great meeting you at {{event}}',
             template: 'Hi {{name}},\n\nIt was great meeting you at {{event}} today. I enjoyed hearing about {{hook}} and what you are building at {{company}}.\n\nSince you prefer email over WhatsApp, I am following up here instead. I am building ClientHub, a lightweight, offline-first PWA that turns visiting cards into organized follow-ups so founders do not lose track of event leads.\n\nIf you are open to it, I would love to swap notes or share a quick 2-minute walkthrough sometime next week. Just reply to this email whenever it is convenient.'
@@ -144,7 +144,7 @@
             pack: 'email_founder',
             packLabel: 'Founder Email',
             label: 'Founder Day 3 Email',
-            touchStage: 'day3',
+            touchStage: 'Day 3',
             channel: 'email',
             emailSubject: 'Quick follow-up for {{company}}',
             template: 'Hi {{name}},\n\nQuick follow-up after {{event}} — I wanted to share one practical takeaway that might be useful for {{company}}: {{proof}}.\n\nWith ClientHub, founders can scan visiting cards offline and queue structured Day 0–7 follow-ups without manual data entry or risking spam flags.\n\nIf a 2-minute walkthrough would be helpful, just reply YES and I will send over a quick link. No stress at all if timing is tight right now.'
@@ -155,7 +155,7 @@
             pack: 'email_founder',
             packLabel: 'Founder Email',
             label: 'Founder Day 7 Email',
-            touchStage: 'day7',
+            touchStage: 'Day 7',
             channel: 'email',
             emailSubject: 'Closing the loop — {{company}}',
             template: 'Hi {{name}},\n\nWrapping up my follow-ups from {{event}}, so this will be my last note for now.\n\nI know things move fast at {{company}} — if capturing event leads or streamlining WhatsApp follow-ups is not a priority right now, no stress at all.\n\nIf timing opens up later, just reply to this thread and I will be happy to share a quick look at ClientHub. Wishing you and the team the best!'
@@ -351,7 +351,7 @@
         // Determine subject based on outreach stage
         let subject;
         if (stage === 'day0_sent' || stage === 'day0') {
-            subject = \Great meeting you at {{event}}\.replace('{{event}}', (rec.Event || rec.event || rec.EventName || ''));
+            subject = 'Great meeting you at {{event}}'.replace('{{event}}', (rec.Event || rec.event || rec.EventName || ''));
             if (!subject || subject.trim() === '{{event}}') {
                 subject = 'Great connecting — {{company}}'.replace('{{company}}', rec.Business || rec.Company || '');
             }
@@ -385,7 +385,7 @@
             Proof: ['Proof', 'proof']
         })) {
             for (const name of names) {
-                const pattern = new RegExp(\{\{\s*\s*\}\}, 'gi');
+                const pattern = new RegExp(`\\{\\{\\s*${name}\\s*\\}\\}`, 'gi');
                 message = message.replace(pattern, values[canonical] || '');
             }
         }
@@ -407,9 +407,8 @@
         const encodedBody = encodeURIComponent(fullBody);
         const encodedSubject = encodeURIComponent(subject);
         
-        return \mailto:?subject=\&body=\;
+        return 'mailto:?subject=' + encodedSubject + '&body=' + encodedBody;
     }
-    '
 
     function sendEmailFallback(lead, options) {
         // Use the lead from options or global state
@@ -453,9 +452,9 @@
             Event: ['Event', 'event'],
             Hook: ['Hook', 'hook'],
             Proof: ['Proof', 'proof']
-        }) {
+        })) {
             for (const name of names) {
-                const pattern = new RegExp("\{\{\s*\" + name + "\s*\}\}", "gi");
+                const pattern = new RegExp("\\{\\{\\s*" + name + "\\s*\\}\\}", "gi");
                 message = message.replace(pattern, values[canonical] || "");
             }
         }
@@ -464,7 +463,7 @@
         message = message
             .replace(/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/g, "")
             .replace(/\(\s*\)/g, "")
-            .replace(/\s+([,.;:!?])/g, "\$1")
+            .replace(/\s+([,.;:!?])/g, "$1")
             .replace(/\s*[—–-]\s*(?=[,.;:!?]|$)/g, "")
             .replace(/\s{2,}/g, " ");
         
@@ -549,6 +548,8 @@ function getWhatsAppPresetById(presetId, customPresets) {
         normalizeWhatsAppPhone,
         formatWhatsAppOutreachMessage,
         buildWhatsAppChatUrl,
+        buildEmailFallbackUrl,
+        sendEmailFallback,
         getWhatsAppPresetById,
         getWhatsAppPresetsByPack,
         evaluateWhatsAppReplyReadiness
@@ -558,4 +559,6 @@ function getWhatsAppPresetById(presetId, customPresets) {
         module.exports = api;
     }
     globalScope.ClientHubWhatsAppLink = api;
+    globalScope.sendEmailFallback = sendEmailFallback;
+    globalScope.buildEmailFallbackUrl = buildEmailFallbackUrl;
 })(typeof window !== 'undefined' ? window : globalThis);

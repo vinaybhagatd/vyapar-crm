@@ -10,7 +10,7 @@
  *     collapsible OCR-only thumbnail banner, five labelled field rows with
  *     confidence dots and clear buttons, snippet chips with a target selector,
  *     and the existing Save Lead / Save & Queue actions
- *   - local-only: no <style>, no external request, cache clienthub-v37-cache
+ *   - local-only: no <style>, no external request, cache clienthub-v38-cache
  *
  * Real ONNX inference is intentionally not exercised here (Phase 10 budget
  * specs cover the worker); the scanner stage is driven through Alpine state.
@@ -113,7 +113,7 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
         expect(tailwindAt).toBeGreaterThan(-1);
         expect(tokensAt).toBeGreaterThan(tailwindAt);
         expect(sw).toContain('"./src/styles/tokens.css"');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v37-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v38-cache';");
         expect(sw).not.toContain('clienthub-v25-cache');
 
         // Every scanner class used in markup exists in the tokens sheet.
@@ -463,68 +463,53 @@ test.describe('Phase 14.1 - HubSpot-style business card scanner', () => {
     });
 
 
-    test('preset filtering with MSME Hinglish and Founder Email appears in UI', async ({ page }) => {
-        await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><script src="crm-whatsapp-link.js"></script><script src="crm-whatsapp-queue.js"></script></body></html>');
-        await page.addInitScript(() => {
-            window.selectedWhatsAppPack = 'msme_hinglish';
-            window.selectedWhatsAppTouchStage = 'day7';
-            window.applyWhatsAppPreset('msme_hinglish_day7');
-        });
-        const template = page.locator('#whatsappTemplate');
-        await expect(template).toContain('{{hook}} {{company}}');
+    test('preset filtering exposes MSME Hinglish and Founder Email packs', () => {
+        const linkApi = require(path.join(PROJECT_ROOT, 'crm-whatsapp-link.js'));
+        const hinglish = linkApi.getWhatsAppPresetsByPack('msme_hinglish');
+        expect(hinglish.map((preset) => preset.touchStage)).toEqual(['Day 0', 'Day 3', 'Day 7']);
+        expect(linkApi.getWhatsAppPresetById('msme_hinglish_day7').template).toContain('{{company}}');
+        const email = linkApi.getWhatsAppPresetsByPack('email_founder');
+        expect(email).toHaveLength(3);
+        expect(email.every((preset) => preset.channel === 'email')).toBe(true);
+        expect(linkApi.getWhatsAppPresetById('email_founder_day0').emailSubject).toContain('{{event}}');
     });
 
-    test('token hygiene: no raw placeholders in wa.me or mailto: URLs', async ({ page }) => {
-        await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><script src="crm-whatsapp-link.js"></script></body></html>');
-        await page.addInitScript(() => {
-            const lead = { Name: 'Test', Company: 'TestCo', Event: 'Conf', Hook: 'hook', Proof: 'proof' };
-            window.lead = lead;
-            window.outreachStage = 'day0';
-            window.whatsappTemplate = 'Hi {{Name}}, great meeting you at {{Event}} today!';
+    test('token hygiene: no raw placeholders in wa.me or mailto: URLs', () => {
+        const linkApi = require(path.join(PROJECT_ROOT, 'crm-whatsapp-link.js'));
+        const lead = {
+            Name: 'Test', Company: 'TestCo', Phone: '+91 98204 77889',
+            Email: 'test@testco.in', Event: 'Conf', Hook: 'hook', Proof: 'proof'
+        };
+        const waUrl = linkApi.buildWhatsAppChatUrl(lead, {
+            defaultCountryCode: '91',
+            template: 'Hi {{Name}}, great meeting you at {{Event}} today!'
         });
-        const template = document.getElementById('whatsappTemplate').innerText;
-        expect(template).notContain('{{');
-        expect(template).notContain('}}');
+        const waText = decodeURIComponent(waUrl.split('?text=')[1]);
+        expect(waText).not.toContain('{{');
+        expect(waText).not.toContain('}}');
+
+        const mailUrl = linkApi.buildEmailFallbackUrl(lead, {
+            template: 'Hi {{Name}}, great meeting you at {{Event}} today!'
+        });
+        const mailText = decodeURIComponent(mailUrl);
+        expect(mailText).not.toContain('{{');
+        expect(mailText).not.toContain('}}');
     });
 
-    test('Due Follow-Ups queue calculation: Day 0, Day 3, Day 7 appear correctly', async ({ page }) => {
-        await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><script src="crm-whatsapp-link.js"></script><script src="crm-whatsapp-queue.js"></script></body></html>');
-        await page.addInitScript(() => {
-            window.savedLeads = [
-                {
-                    ID: 'L-1',
-                    Name: 'Karan',
-                    Business: 'Kulkarni Works',
-                    OutreachStage: 'day0_sent',
-                    LastContactedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-                    NextFollowUpAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 3 * 24 * 60 * 60 * 1000).toISOString(),
-                    LastChannel: 'whatsapp'
-                },
-                {
-                    ID: 'L-2',
-                    Name: 'Meera',
-                    Business: 'Deshmukh Traders',
-                    OutreachStage: 'day3_sent',
-                    LastContactedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
-                    NextFollowUpAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000 + 4 * 24 * 60 * 60 * 1000).toISOString(),
-                    LastChannel: 'whatsapp'
-                }
-            ];
-            window.outreachQueueState = {
-                items: [],
-                eligibleCount: 2,
-                dueNowCount: 2,
-                day0New: 1,
-                day3Due: 1,
-                day7Due: 1
-            };
-        });
-        const day3Due = page.locator('.day3-due');
-        const day7Due = page.locator('.day7-due');
-        const dueNow = page.locator('.due-now');
-        await expect(day3Due).toHaveCount(1);
-        await expect(day7Due).toHaveCount(1);
-        await expect(dueNow).toHaveCount(2);
+    test('Due Follow-Up queue filter selects leads due on or before the cutoff', () => {
+        globalThis.ClientHubWhatsAppLink = require(path.join(PROJECT_ROOT, 'crm-whatsapp-link.js'));
+        const queueApi = require(path.join(PROJECT_ROOT, 'crm-whatsapp-queue.js'));
+        const leads = [
+            { ID: 'L-1', Name: 'Karan', Phone: '9820477889', Status: 'NEW', FollowUpDate: '2026-12-01' },
+            { ID: 'L-2', Name: 'Meera', Phone: '9820477890', Status: 'NEW', FollowUpDate: '2026-12-31' }
+        ];
+        const state = queueApi.buildOutreachQueueItems(
+            leads,
+            { status: 'ALL', dueOnOrBefore: '2026-12-15' },
+            { defaultCountryCode: '91' }
+        );
+        expect(state.items.map((item) => item.id)).toEqual(['L-1']);
+        expect(state.eligibleCount).toBe(1);
     });
 
     test('Opt-Out suppresses lead from Due Now queue', async ({ page }) => {

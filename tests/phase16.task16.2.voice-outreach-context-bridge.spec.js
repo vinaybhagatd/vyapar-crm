@@ -312,7 +312,7 @@ test.describe('Phase 16.2 - Voice Capture outreach context bridge', () => {
         expect(voice).toContain('const CONTEXT_VALUE_MAX_LENGTH = 160;');
         expect(voice).toContain('jobTitle: context.jobTitle');
 
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v37-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v38-cache';");
         expect(sw).not.toContain('clienthub-v33-cache');
         expect(sw).toContain('"./voice-capture.js"');
         expect(sw).toContain('"./crm-whatsapp-presets.js"');
