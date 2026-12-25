@@ -1,6 +1,9 @@
 {
   "scripts": {
+    "test": "playwright test",
+    "test:unit": "node tests/unit-v2-core.test.js",
     "test:worker": "playwright test tests/phase5.task5.2.5.lead-confidence.spec.js tests/phase5.task5.2.6.lead-validation.spec.js tests/phase5.task5.2.7.lead-normalization.spec.js tests/phase5.task5.2.8.no-storage.spec.js tests/phase5.task5.2.9.no-ui.spec.js",
+    "test:v2": "playwright test tests/v2-redesign.spec.js tests/ui-overlap-detection.spec.js",
     "test:ui-overlap": "playwright test tests/ui-overlap-detection.spec.js"
   },
   "devDependencies": {

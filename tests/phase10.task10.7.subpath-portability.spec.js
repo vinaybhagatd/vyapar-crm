@@ -75,14 +75,16 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
         expect(html).not.toMatch(/(?:href|src)="\//);
         expect(html).not.toMatch(/register\('\//);
 
-        // The assets that failed on the live site are now relative.
+        // The v2 redesign assets stay deployment-relative.
         expect(html).toContain('src="vendor/alpine.min.js"');
-        expect(html).toContain('href="vendor/tailwind.css"');
+        expect(html).toContain('href="src/styles/v2.css"');
         expect(html).toContain('src="crm-lead-store.js"');
-        expect(html).toContain('src="ocr-review-workflow.js"');
+        expect(html).toContain('src="clienthub-v2-core.js"');
+        expect(html).toContain('src="clienthub-v2-ui.js"');
         expect(html).toContain('href="manifest.json"');
-        expect(html).toContain('src="Icon-ClientHub-v1.1.png"');
-        expect(html).toContain("register('./sw.js')");
+        expect(html).toContain('href="Icon-ClientHub-v1.1.png"');
+        const uiJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-ui.js'), 'utf8');
+        expect(uiJs).toContain("register('./sw.js', { scope: './' })");
 
         const manifest = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'manifest.json'), 'utf8'));
         expect(manifest.start_url).toBe('./index.html');
@@ -92,7 +94,10 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
         }
 
         const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v38-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v39-cache';");
+        expect(sw).toContain('"./src/styles/v2.css"');
+        expect(sw).toContain('"./clienthub-v2-core.js"');
+        expect(sw).toContain('"./clienthub-v2-ui.js"');
     });
 
     test('app boots, styles and mounts when served from a /vyapar-crm/ subpath', async ({ page }) => {
@@ -111,10 +116,10 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
         try {
             await page.goto(`${url}${PREFIX}index.html`, { waitUntil: 'load', timeout: 120000 });
 
-            // Alpine must load and mount the panel; on the defect it was undefined.
+            // Alpine must load and mount the v2 shell; on the defect it was undefined.
             await page.waitForFunction(
                 () => {
-                    const el = document.getElementById('clienthub-lead-panel');
+                    const el = document.getElementById('v2-app');
                     return Boolean(window.Alpine && window.Alpine.$data && el && window.Alpine.$data(el));
                 },
                 null,
@@ -122,22 +127,22 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
             );
 
             const header = await page.evaluate(() => {
-                const el = document.querySelector('header');
+                const el = document.querySelector('#v2-topbar');
                 if (!el) return null;
                 return {
                     background: getComputedStyle(el).backgroundColor,
-                    title: getComputedStyle(el.querySelector('h1')).color
+                    title: getComputedStyle(document.querySelector('.v2-view-title')).color
                 };
             });
 
-            // slate-900 / white: proves vendor/tailwind.css actually loaded.
+            // Dark v2 top bar / light title proves src/styles/v2.css actually loaded.
             expect(header).not.toBeNull();
-            expect(header.background).toBe('rgb(15, 23, 42)');
-            expect(header.title).toBe('rgb(255, 255, 255)');
+            expect(header.background).toBe('rgba(11, 18, 32, 0.96)');
+            expect(header.title).toBe('rgb(248, 250, 252)');
 
-            // The CRM modules must have executed under the subpath.
+            // The v2 core and optional legacy CRM store must have executed under the subpath.
+            expect(await page.evaluate(() => typeof window.ClientHubV2)).toBe('object');
             expect(await page.evaluate(() => typeof window.ClientHubLeadStore)).toBe('object');
-            expect(await page.evaluate(() => typeof window.ClientHubWhatsAppQueue)).toBe('object');
 
             // The service worker must register at the deployment scope, not the origin root.
             const scope = await page.waitForFunction(
@@ -152,7 +157,11 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
 
             // The worker still reaches READY (real models or documented fallback).
             await page.waitForFunction(
-                () => (document.querySelector('#ocr-status') || {}).textContent === 'Status: READY',
+                () => {
+                    const el = document.querySelector('#v2-app');
+                    const data = window.Alpine && window.Alpine.$data ? window.Alpine.$data(el) : null;
+                    return Boolean(data && data.workerReady === true);
+                },
                 null,
                 { timeout: 180000 }
             );

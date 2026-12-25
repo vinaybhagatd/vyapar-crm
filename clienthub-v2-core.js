@@ -1,0 +1,876 @@
+/**
+ * ClientHub v2 core helpers
+ * - Indian visiting-card parser
+ * - Local-first v2 state storage + v1 migration
+ * - Duplicate detection (normalized last-10 phone digits + lowercase email)
+ * - Shared message templates + token interpolation
+ * - Backup / restore / CSV helpers
+ */
+(function (globalScope) {
+    'use strict';
+
+    const STORAGE_KEY = 'clienthub_v2_state';
+    const SEED_TEMPLATES = Object.freeze([
+        {
+            id: 'tpl_day0_intro',
+            step: 0,
+            label: 'Day 0 — Intro Pitch',
+            text: 'Hi {FirstName}, great meeting you. I work with businesses like {Company} on WhatsApp follow-ups and customer retention. {NoteContext}'
+        },
+        {
+            id: 'tpl_day2_value',
+            step: 2,
+            label: 'Day 2 — Value Follow-Up',
+            text: 'Hi {FirstName}, sharing a quick idea for {Company} — we help teams reply faster and close more repeat orders. Worth a 5-minute call? {NoteContext}'
+        },
+        {
+            id: 'tpl_day5_brochure',
+            step: 5,
+            label: 'Day 5 — Send Brochure',
+            text: 'Hi {FirstName}, attaching our short brochure for {Company}. It covers pricing and quick setup. Let me know if I should send it across. {NoteContext}'
+        },
+        {
+            id: 'tpl_day10_loyalty',
+            step: 10,
+            label: 'Day 10 — Loyalty Offer',
+            text: 'Hi {FirstName}, following up for {Company} with a limited loyalty offer for this month. Happy to share details if useful. {NoteContext}'
+        }
+    ]);
+
+    const FREE_EMAIL_DOMAINS = Object.freeze([
+        'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.in', 'yahoo.in',
+        'ymail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com',
+        'rediffmail.com', 'icloud.com', 'me.com', 'mac.com', 'protonmail.com',
+        'proton.me', 'aol.com', 'mail.com', 'zoho.com', 'gmx.com'
+    ]);
+
+    function cleanLine(value) {
+        if (typeof value !== 'string') return '';
+        return value.replace(/\s+/g, ' ').trim();
+    }
+
+    function splitLines(value) {
+        if (typeof value !== 'string') return [];
+        return value.replace(/\r\n/g, '\n').split('\n').map((line) => line.trim()).filter(Boolean);
+    }
+
+    function normalizePhoneDigits(value) {
+        if (typeof value !== 'string' && typeof value !== 'number') return '';
+        const raw = String(value);
+        const digits = raw.replace(/\D/g, '');
+        if (!digits) return '';
+        return digits.length > 10 ? digits.slice(-10) : digits;
+    }
+
+    function cleanPhoneNoise(line) {
+        return String(line || '')
+            .replace(/[Oo]/g, '0')
+            .replace(/[lI|]/g, '1');
+    }
+
+    function formatLandline(digits) {
+        const d = String(digits || '').replace(/\D/g, '');
+        if (!d) return '';
+        if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3)}`;
+        if (d.length === 12) return `${d.slice(0, 4)}-${d.slice(4)}`;
+        if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3)}`;
+        return d;
+    }
+
+    function isPhoneKeywordLine(line) {
+        return /(?:^|[^a-z])(wa|whatsapp|wapp|mob|mobile|tel|telephone|off|office|fax|phone|ph|landline|call|contact)(?:[^a-z]|$)/i.test(line);
+    }
+
+    function lineTag(line, kind) {
+        const text = String(line || '');
+        if (/(?:^|[^a-z])(wa|whatsapp|wapp)(?:[^a-z]|$)/i.test(text)) return 'whatsapp';
+        if (/(?:^|[^a-z])(tel|telephone|off|office|fax)(?:[^a-z]|$)/i.test(text)) return 'office';
+        return kind === 'landline' ? 'office' : 'call';
+    }
+
+    function extractPhones(lines) {
+        const phones = [];
+        const seen = new Map();
+
+        const pushPhone = (number, type) => {
+            const key = number.replace(/\D/g, '');
+            if (!key) return;
+            if (seen.has(key)) {
+                const existing = phones[seen.get(key)];
+                if (existing && type === 'whatsapp') existing.type = 'whatsapp';
+                return;
+            }
+            seen.set(key, phones.length);
+            phones.push({ number, type });
+        };
+
+        for (const line of lines) {
+            const cleaned = cleanPhoneNoise(line);
+            const digitStream = cleaned.replace(/\D/g, '');
+            if (digitStream.length < 10) continue;
+            if (isGstinOnlyLine(line)) continue;
+
+            const compact = cleaned.replace(/[\s\-().]/g, '').replace(/[^\d+]/g, '');
+            const mobileRegex = /(?:\+?91|0)?([6-9]\d{9})(?!\d)/g;
+            let rest = compact;
+            let matched = false;
+            let match;
+            while ((match = mobileRegex.exec(compact)) !== null) {
+                const number = match[1];
+                pushPhone(number, lineTag(line, 'mobile'));
+                rest = rest.replace(match[0], ' ');
+                matched = true;
+            }
+
+            if (!isPhoneKeywordLine(line) && !matched && !/[+0-9]/.test(line)) continue;
+            const landlineRegex = /(0[1-9]\d{8,10})(?!\d)/g;
+            let lmatch;
+            while ((lmatch = landlineRegex.exec(rest)) !== null) {
+                pushPhone(formatLandline(lmatch[1]), lineTag(line, 'landline'));
+            }
+        }
+
+        if (!phones.some((p) => p.type === 'whatsapp')) {
+            const firstMobile = phones.find((p) => p.number.replace(/\D/g, '').length === 10 && /^[6-9]/.test(p.number));
+            if (firstMobile) firstMobile.type = 'whatsapp';
+        }
+        return phones;
+    }
+
+    function isGstinOnlyLine(line) {
+        const text = cleanLine(line);
+        const gstin = /\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/i.exec(text);
+        if (!gstin) return false;
+        const rest = text.replace(gstin[0], '').replace(/gstin|gst|no\.?|:/gi, '').trim();
+        return rest.length === 0;
+    }
+
+    function extractEmail(lines) {
+        for (const line of lines) {
+            const match = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.exec(line);
+            if (match) return match[0].trim().toLowerCase();
+        }
+        return '';
+    }
+
+    function extractGstin(lines) {
+        for (const line of lines) {
+            const cleaned = cleanLine(line).toUpperCase();
+            const match = /\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/.exec(cleaned);
+            if (match) return match[0];
+        }
+        return '';
+    }
+
+    function extractWebsite(lines, email) {
+        for (const line of lines) {
+            if (/\bgstin\b/i.test(line)) continue;
+            const withoutEmail = email ? line.replace(email, ' ').replace(new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ') : line;
+            const regex = /(?:https?:\/\/)?(?:www\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z]{2,})+(?:\/[^\s,;]*)?/ig;
+            let match;
+            while ((match = regex.exec(withoutEmail)) !== null) {
+                const candidate = match[0].replace(/[.,;:)]+$/, '').trim().toLowerCase();
+                if (!candidate || candidate.includes('@')) continue;
+                if (/\b(pvt|ltd|llp|inc|co)\.?$/i.test(candidate)) continue;
+                if (!/(?:www\.|https?:\/\/|\.(?:com|in|co\.in|net|org|io|ai|biz|info|shop|store|online|site|tech|xyz|me|app|dev|pro|co)(?:\/|$))/i.test(candidate)) continue;
+                return candidate;
+            }
+        }
+        return '';
+    }
+
+    const ADDRESS_KEYWORDS = /\b(road|rd|street|st\.?|lane|ln|nagar|colony|estate|industrial|midc|gidc|floor|flr|building|bldg|shop|office|plot|sector|phase|block|opp|near|market|complex|tower|chawl|house|survey|village|taluka|district|marg|path|park|society|chambers|plaza|centre|center|hub|branch|unit|gala|room|no\.?|mumbai|thane|pune|delhi|bengaluru|bangalore|chennai|kolkata|hyderabad|ahmedabad)\b/i;
+
+    function extractPinAndCity(lines) {
+        let pin = '';
+        let city = '';
+        for (const line of lines) {
+            if (isGstinLine(line)) continue;
+            const phoneDigits = line.replace(/\D/g, '');
+            const stripline = line.replace(/\b\d{10,13}\b/g, ' ');
+            const match = /\b([1-9]\d{5})\b/.exec(stripline);
+            if (!match) continue;
+            const candidatePin = match[1];
+            if (phoneDigits.includes(candidatePin) && /\d{10,}/.test(phoneDigits)) continue;
+            if (isPhoneKeywordLine(line)) continue;
+            pin = candidatePin;
+            const before = line.slice(0, match.index).replace(/pin\s*-?\s*code|pin\s*-?\s*|pincode/gi, '').replace(/[,\-–—|/]+$/g, '').trim();
+            const after = line.slice(match.index + match[0].length).replace(/pin\s*-?\s*code|pin\s*-?\s*|pincode/gi, '').replace(/^[,\-–—|/]+/g, '').trim();
+            const source = /[a-z]/i.test(before) ? before : (/[a-z]/i.test(after) ? after : '');
+            if (source) {
+                const parts = source.split(',').map((part) => part.trim()).filter(Boolean);
+                city = parts.length > 1 ? parts[parts.length - 1] : parts[0];
+                city = cleanLine(city.replace(/\b(pin|pincode|pin code)\b/gi, ''));
+            }
+            if (pin) break;
+        }
+        return { pin, city };
+    }
+
+    function isGstinLine(line) {
+        return /\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/i.test(line);
+    }
+
+    function isAddressLine(line, pin) {
+        if (ADDRESS_KEYWORDS.test(line)) return true;
+        if (pin && line.includes(pin) && /,/.test(line)) return true;
+        return false;
+    }
+
+    function isContactOnlyLine(line, email, website) {
+        const text = cleanLine(line);
+        if (!text) return true;
+        if (isGstinLine(text)) return true;
+        if (email && text.toLowerCase().includes(email)) return true;
+        if (website && text.toLowerCase().includes(website)) return true;
+        if (isPhoneKeywordLine(text) && cleanPhoneNoise(text).replace(/\D/g, '').length >= 10) return true;
+        return false;
+    }
+
+    const COMPANY_SUFFIX = /\b(pvt|private|ltd|limited|llp|inc|incorporated|corp|corporation|company|co\.?|enterprises?|traders?|trading|solutions?|diagnostics?|industries?|industrial|technologies|technology|tech|systems?|services?|agencies|agency|associates|group|labs?|pharma|pharmaceuticals?|logistics|motors?|hardware|tools?|exports?|imports?|mills?|stores?|steels?|plastics?|textiles?|papers?|automation|consulting|consultants?|works|infra|projects?|builders?|constructions?|medical|clinic|hospital|foods?|beverages?|hotels?|resorts?|distributors?|suppliers?|retail(?:ers?)?|wholesale(?:rs?)?|showrooms?|supermarkets?|marts?|overseas|marketing|digital|media|studio|printers?|packaging|electricals?|electronics?|auto|spares?|fintech|ventures?|holdings?|international)\b/i;
+
+    const ROLE_PATTERN = /\b(ceo|cto|cfo|coo|cmo|vp|vice president|managing director|director|founder|co-founder|partner|proprietor|owner|general manager|sales manager|marketing manager|manager|head|president|chairman|secretary|treasurer|architect|engineer|consultant|doctor|advocate|accountant|superintendent|principal|officer|executive)\b/i;
+
+    function titleCaseWords(value) {
+        return String(value || '')
+            .replace(/[-_]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .split(' ')
+            .filter(Boolean)
+            .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+            .join(' ');
+    }
+
+    function inferCompanyFromEmail(email) {
+        if (!email || !email.includes('@')) return '';
+        const domain = email.split('@').pop().toLowerCase().replace(/^www\./, '');
+        if (!domain || FREE_EMAIL_DOMAINS.includes(domain)) return '';
+        const labels = domain.split('.').filter(Boolean);
+        if (labels.length < 2) return '';
+        const multiPartTlds = ['co.in', 'co.uk', 'com.au', 'co.jp', 'org.in', 'net.in', 'ac.in', 'gov.in'];
+        let nameParts = labels.slice(0, -1);
+        const lastTwo = labels.slice(-2).join('.');
+        if (multiPartTlds.includes(lastTwo)) nameParts = labels.slice(0, -2);
+        if (nameParts.length === 0) return '';
+        const base = labels.slice(0, labels.length - (multiPartTlds.includes(labels.slice(-2).join('.')) ? 2 : 1)).join('.');
+        const candidate = base || nameParts.join('.');
+        if (!candidate || FREE_EMAIL_DOMAINS.includes(candidate)) return '';
+        return titleCaseWords(candidate);
+    }
+
+    function looksLikePersonName(line) {
+        const text = cleanLine(line).replace(/^(mr|mrs|ms|dr|shri|smt)\.?\s+/i, '');
+        if (!text || /\d/.test(text)) return '';
+        if (/[@/]|www\.|\.(com|in|net|org)\b/i.test(text)) return '';
+        if (!/^[A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){0,4}$/.test(text)) return '';
+        const words = text.split(/\s+/);
+        if (words.length < 1 || words.length > 5) return '';
+        if (COMPANY_SUFFIX.test(text) || ROLE_PATTERN.test(text)) return '';
+        return text;
+    }
+
+    function parseIndianVisitingCard(frontText, backText) {
+        const frontLines = splitLines(frontText == null ? '' : String(frontText));
+        const backLines = splitLines(backText == null ? '' : String(backText));
+        const allLines = frontLines.concat(backLines);
+
+        const phones = extractPhones(allLines);
+        const email = extractEmail(allLines);
+        const gstin = extractGstin(allLines);
+        const website = extractWebsite(allLines, email);
+        const { pin, city } = extractPinAndCity(allLines);
+
+        const frontContactKeys = new Set();
+        const addressParts = [];
+        const identityCandidates = [];
+        const companyLines = new Set();
+
+        frontLines.forEach((line) => {
+            const cleaned = cleanLine(line);
+            if (!cleaned) return;
+            frontContactKeys.add(cleaned.toLowerCase());
+        });
+
+        let address = '';
+        for (const line of frontLines) {
+            if (isAddressLine(line, pin)) {
+                addressParts.push(cleanLine(line));
+            }
+        }
+        address = addressParts.join('\n');
+
+        for (const line of frontLines) {
+            if (isContactOnlyLine(line, email, website)) continue;
+            if (isAddressLine(line, pin)) continue;
+            if (pin && line.includes(pin) && !ADDRESS_KEYWORDS.test(line)) continue;
+            const parts = line.split(/\s*[|•]\s*/).map((p) => p.trim()).filter(Boolean);
+            for (const part of parts) {
+                if (isContactOnlyLine(part, email, website)) continue;
+                if (isAddressLine(part, pin)) continue;
+                if (COMPANY_SUFFIX.test(part)) {
+                    companyLines.add(part);
+                } else {
+                    identityCandidates.push(part);
+                }
+            }
+        }
+
+        let role = '';
+        let name = '';
+        const remaining = [];
+        for (let line of identityCandidates) {
+            const trimmed = cleanLine(line);
+            if (!trimmed) continue;
+            const roleSplit = /^(.*?)[,|–—-]\s*(.+)$/.exec(trimmed);
+            if (roleSplit && ROLE_PATTERN.test(roleSplit[2]) && !ROLE_PATTERN.test(roleSplit[1])) {
+                const maybeName = looksLikePersonName(roleSplit[1]);
+                if (!role && !name && maybeName) name = maybeName;
+                if (!role) role = cleanLine(roleSplit[2]);
+                continue;
+            }
+            if (!role && ROLE_PATTERN.test(trimmed) && trimmed.split(/\s+/).length <= 6) {
+                role = trimmed;
+                continue;
+            }
+            remaining.push(trimmed);
+        }
+
+        let company = '';
+        if (companyLines.size > 0) {
+            company = Array.from(companyLines)[0];
+        }
+
+        if (!name) {
+            const scored = remaining
+                .map((line, index) => {
+                    const candidate = looksLikePersonName(line);
+                    if (!candidate) return null;
+                    let score = 1;
+                    const words = candidate.split(/\s+/);
+                    if (words.length >= 2 && words.length <= 3) score += 3;
+                    else if (words.length === 1) score -= 1;
+                    if (/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+$/.test(candidate)) score += 2;
+                    if (candidate === candidate.toUpperCase() && candidate.length > 3) score -= 2;
+                    score += Math.max(0, index) * 0.01;
+                    return { candidate, score };
+                })
+                .filter(Boolean)
+                .sort((a, b) => b.score - a.score);
+            if (scored.length > 0) name = scored[0].candidate;
+        }
+
+        if (!role) {
+            for (const line of remaining) {
+                if (line === name) continue;
+                const titleMatch = ROLE_PATTERN.exec(line);
+                if (titleMatch) {
+                    role = cleanLine(line);
+                    break;
+                }
+            }
+        }
+
+        if (!company && email) {
+            company = inferCompanyFromEmail(email);
+        }
+
+        // Remove consumed snippets from leftover identity lines and keep them out of address.
+        if (!address && remaining.length > 0) {
+            const leftover = remaining.filter((line) => line !== name && line !== role && !companyLines.has(line));
+            if (leftover.length > 0 && pin) {
+                address = leftover.join('\n');
+            }
+        }
+
+        const backBullets = backLines
+            .map((line) => cleanLine(line))
+            .filter(Boolean)
+            .map((line) => `• ${line}`);
+        if (backBullets.length > 0) {
+            address = address ? `${address}\n${backBullets.join('\n')}` : backBullets.join('\n');
+        }
+
+        return {
+            name: name || '',
+            role: role || '',
+            company: company || '',
+            phones,
+            email,
+            website,
+            gstin,
+            address,
+            city: city || '',
+            pin: pin || ''
+        };
+    }
+
+    // ── Duplicate detection ────────────────────────────────────────────────
+    function leadPhoneNumbers(lead) {
+        if (!lead || typeof lead !== 'object') return [];
+        const list = [];
+        if (Array.isArray(lead.phones)) {
+            for (const phone of lead.phones) {
+                if (phone && typeof phone === 'object' && phone.number) list.push(String(phone.number));
+                else if (typeof phone === 'string') list.push(phone);
+            }
+        }
+        if (lead.phone) list.push(String(lead.phone));
+        if (lead.Phone) list.push(String(lead.Phone));
+        return list;
+    }
+
+    function leadEmailKey(lead) {
+        if (!lead || typeof lead !== 'object') return '';
+        return cleanLine(String(lead.email || lead.Email || '')).toLowerCase();
+    }
+
+    function findDuplicateLead(draft, existingLeads) {
+        const list = Array.isArray(existingLeads) ? existingLeads : [];
+        const draftPhones = new Set(
+            leadPhoneNumbers(draft)
+                .map(normalizePhoneDigits)
+                .filter((value) => value.length >= 7)
+        );
+        const draftEmail = leadEmailKey(draft);
+
+        for (const existing of list) {
+            if (!existing || typeof existing !== 'object') continue;
+            const existingEmail = leadEmailKey(existing);
+            if (draftEmail && existingEmail && draftEmail === existingEmail) {
+                return existing;
+            }
+            const existingPhones = leadPhoneNumbers(existing)
+                .map(normalizePhoneDigits)
+                .filter((value) => value.length >= 7);
+            for (const phone of existingPhones) {
+                if (draftPhones.has(phone)) return existing;
+            }
+        }
+        return null;
+    }
+
+    // ── Templates ──────────────────────────────────────────────────────────
+    function firstNameFromLead(lead) {
+        const name = cleanLine(String((lead && (lead.name || lead.Name)) || ''));
+        if (!name) return 'there';
+        return name.split(/\s+/)[0];
+    }
+
+    function interpolateTemplate(template, lead) {
+        const source = String(template == null ? '' : template);
+        const data = lead && typeof lead === 'object' ? lead : {};
+        const firstName = firstNameFromLead(data);
+        const company = cleanLine(String(data.company || data.Business || ''));
+        const noteContext = cleanLine(String(data.note || data.Notes || ''));
+        return source
+            .split('{FirstName}').join(firstName)
+            .split('{Company}').join(company)
+            .split('{NoteContext}').join(noteContext)
+            .replace(/\s+([.,!?])/g, '$1');
+    }
+
+    function cloneSeedTemplates() {
+        return SEED_TEMPLATES.map((tpl) => Object.assign({}, tpl));
+    }
+
+    function normalizeTemplate(raw, index) {
+        const tpl = raw && typeof raw === 'object' ? raw : {};
+        const stepNum = Number(tpl.step);
+        return {
+            id: cleanLine(String(tpl.id || '')) || `tpl_${Date.now()}_${index || Math.random().toString(36).slice(2, 7)}`,
+            step: Number.isFinite(stepNum) ? stepNum : 0,
+            label: cleanLine(String(tpl.label || '')) || `Day ${Number.isFinite(stepNum) ? stepNum : 0}`,
+            text: typeof tpl.text === 'string' ? tpl.text : ''
+        };
+    }
+
+    function normalizeTemplates(list) {
+        if (!Array.isArray(list) || list.length === 0) return cloneSeedTemplates();
+        const normalized = list.map((item, index) => normalizeTemplate(item, index)).filter((item) => item.text || item.label);
+        return normalized.length > 0 ? normalized : cloneSeedTemplates();
+    }
+
+    // ── Lead normalization ─────────────────────────────────────────────────
+    function normalizePhoneType(value) {
+        const type = cleanLine(String(value || '')).toLowerCase();
+        return type === 'call' || type === 'office' ? type : 'whatsapp';
+    }
+
+    function normalizePhoneList(rawPhones) {
+        const list = Array.isArray(rawPhones) ? rawPhones : [];
+        const out = [];
+        const seen = new Set();
+        for (const item of list) {
+            let number = '';
+            let type = 'whatsapp';
+            if (typeof item === 'string') number = cleanLine(item);
+            else if (item && typeof item === 'object') {
+                number = cleanLine(String(item.number || item.phone || item.value || ''));
+                type = normalizePhoneType(item.type);
+            }
+            if (!number) continue;
+            const key = normalizePhoneDigits(number);
+            if (key && seen.has(key)) continue;
+            if (key) seen.add(key);
+            out.push({ number, type });
+        }
+        // Only one primary WhatsApp number: first WhatsApp wins, extras become call.
+        let sawWhatsApp = false;
+        return out.map((phone) => {
+            if (phone.type !== 'whatsapp') return phone;
+            if (sawWhatsApp) return { number: phone.number, type: 'call' };
+            sawWhatsApp = true;
+            return phone;
+        });
+    }
+
+    function normalizeV2Lead(raw) {
+        const lead = raw && typeof raw === 'object' ? raw : {};
+        const nowIso = new Date().toISOString();
+        const id = cleanLine(String(lead.id || lead.ID || '')) || `lead_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const tempRaw = cleanLine(String(lead.temp || lead.temperature || 'Warm')).toLowerCase();
+        const temp = tempRaw === 'hot' ? 'Hot' : tempRaw === 'cold' ? 'Cold' : 'Warm';
+        const statusRaw = cleanLine(String(lead.status || lead.Status || 'Pending')).toLowerCase();
+        let status = 'Pending';
+        if (statusRaw === 'done' || statusRaw === 'won' || statusRaw === 'lost' || statusRaw === 'closed') status = 'Done';
+        else if (statusRaw === 'contacted' || statusRaw === 'follow_up' || statusRaw === 'qualified' || statusRaw === 'new') status = statusRaw === 'new' ? 'Pending' : 'Contacted';
+
+        let nextFollowUp = lead.nextFollowUp || lead.FollowUpDate || lead.NextFollowUpAt || null;
+        if (typeof nextFollowUp === 'string') {
+            const datePart = nextFollowUp.slice(0, 10);
+            nextFollowUp = /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : null;
+        } else {
+            nextFollowUp = null;
+        }
+
+        return {
+            id,
+            name: cleanLine(String(lead.name || lead.Name || '')),
+            role: cleanLine(String(lead.role || lead.Role || lead.jobTitle || lead.JobTitle || '')),
+            company: cleanLine(String(lead.company || lead.Business || '')),
+            phones: normalizePhoneList(lead.phones || lead.phone || lead.Phone),
+            email: cleanLine(String(lead.email || lead.Email || '')).toLowerCase(),
+            website: cleanLine(String(lead.website || '')).toLowerCase(),
+            gstin: cleanLine(String(lead.gstin || '')).toUpperCase(),
+            address: typeof lead.address === 'string' ? lead.address.trim() : '',
+            city: cleanLine(String(lead.city || lead.City || '')),
+            industry: cleanLine(String(lead.industry || lead.Industry || lead.Niche || '')),
+            temp,
+            note: typeof lead.note === 'string' ? lead.note.trim() : (typeof lead.Notes === 'string' ? lead.Notes.trim() : ''),
+            status,
+            nextFollowUp,
+            createdAt: cleanLine(String(lead.createdAt || lead.CreatedAt || '')) || nowIso,
+            lastContacted: lead.lastContacted || lead.LastContactedAt || null
+        };
+    }
+
+    function mapLegacyLead(raw) {
+        const lead = raw && typeof raw === 'object' ? raw : {};
+        const phone = cleanLine(String(lead.phone || lead.Phone || ''));
+        return normalizeV2Lead({
+            id: lead.id || lead.ID || '',
+            name: lead.name || lead.Name || '',
+            role: lead.role || lead.jobTitle || lead.JobTitle || '',
+            company: lead.company || lead.Business || '',
+            phones: Array.isArray(lead.phones) ? lead.phones : (phone ? [{ number: phone, type: 'whatsapp' }] : []),
+            email: lead.email || lead.Email || '',
+            website: lead.website || '',
+            gstin: lead.gstin || '',
+            address: lead.address || '',
+            city: lead.city || lead.City || '',
+            industry: lead.industry || lead.Industry || lead.Niche || '',
+            temp: lead.temp || lead.temperature || 'Warm',
+            note: lead.note || lead.notes || lead.Notes || '',
+            status: lead.status || lead.Status || 'Pending',
+            nextFollowUp: lead.nextFollowUp || lead.FollowUpDate || null,
+            createdAt: lead.createdAt || lead.CreatedAt || '',
+            lastContacted: lead.lastContacted || lead.LastContactedAt || null
+        });
+    }
+
+    // ── Storage ────────────────────────────────────────────────────────────
+    function readV1ArrayFromLocalStorage() {
+        if (typeof localStorage === 'undefined') return [];
+        const preferredKeys = ['clienthub_leads', 'leads', 'clienthub_v1_leads', 'crm_leads', 'clienthub_crm_leads'];
+        for (const key of preferredKeys) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) continue;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            } catch (_err) { /* ignore */ }
+        }
+        try {
+            for (let i = 0; i < localStorage.length; i += 1) {
+                const key = localStorage.key(i);
+                if (!key || key === STORAGE_KEY) continue;
+                if (!/lead/i.test(key)) continue;
+                const raw = localStorage.getItem(key);
+                if (!raw || raw.trim().charAt(0) !== '[') continue;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch (_err) { /* ignore */ }
+        return [];
+    }
+
+    function createDefaultState() {
+        return {
+            leads: [],
+            templates: cloneSeedTemplates(),
+            lastBackupAt: null,
+            newLeadsSinceBackup: 0
+        };
+    }
+
+    function sanitizeState(raw) {
+        const source = raw && typeof raw === 'object' ? raw : {};
+        const leadsSource = Array.isArray(source.leads) ? source.leads : [];
+        const lastBackupAt = typeof source.lastBackupAt === 'string' && source.lastBackupAt
+            ? source.lastBackupAt
+            : null;
+        const newLeads = Number(source.newLeadsSinceBackup);
+        return {
+            leads: leadsSource.map(mapLegacyLead),
+            templates: normalizeTemplates(source.templates),
+            lastBackupAt,
+            newLeadsSinceBackup: Number.isFinite(newLeads) && newLeads > 0 ? Math.floor(newLeads) : 0
+        };
+    }
+
+    function loadState() {
+        let parsed = null;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) parsed = JSON.parse(raw);
+            }
+        } catch (_err) {
+            parsed = null;
+        }
+
+        if (parsed && typeof parsed === 'object') {
+            return sanitizeState(parsed);
+        }
+
+        const migrated = readV1ArrayFromLocalStorage();
+        const state = createDefaultState();
+        if (migrated.length > 0) {
+            state.leads = migrated.map(mapLegacyLead);
+            state.newLeadsSinceBackup = state.leads.length;
+            persistState(state);
+        }
+        return state;
+    }
+
+    function persistState(state) {
+        try {
+            if (typeof localStorage === 'undefined') return false;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeState(state)));
+            return true;
+        } catch (_err) {
+            return false;
+        }
+    }
+
+    function storageByteSize(state) {
+        try {
+            const json = JSON.stringify(sanitizeState(state));
+            return new Blob([json]).size;
+        } catch (_err) {
+            return 0;
+        }
+    }
+
+    // ── Backup / export / restore ──────────────────────────────────────────
+    function todayDateKey(date) {
+        const d = date instanceof Date ? date : new Date();
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function addDaysDateKey(days, baseDate) {
+        const d = baseDate instanceof Date ? new Date(baseDate.getTime()) : new Date();
+        d.setDate(d.getDate() + Number(days || 0));
+        return todayDateKey(d);
+    }
+
+    function buildBackupPayload(state) {
+        const clean = sanitizeState(state);
+        const exportedAt = new Date().toISOString();
+        return {
+            app: 'ClientHub',
+            schema: 2,
+            exportedAt,
+            lastBackupAt: exportedAt,
+            newLeadsSinceBackup: 0,
+            leads: clean.leads,
+            templates: clean.templates
+        };
+    }
+
+    function csvEscape(value) {
+        const text = value == null ? '' : String(value);
+        if (/[",\r\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+        return text;
+    }
+
+    function leadCsvRow(lead) {
+        const normalized = normalizeV2Lead(lead);
+        const phones = normalized.phones.map((phone) => `${phone.number} (${phone.type})`).join(' | ');
+        const wa = (normalized.phones.find((phone) => phone.type === 'whatsapp') || normalized.phones[0] || {}).number || '';
+        return [
+            normalized.name,
+            normalized.role,
+            normalized.company,
+            phones,
+            wa,
+            normalized.email,
+            normalized.website,
+            normalized.gstin,
+            normalized.address,
+            normalized.city,
+            normalized.industry,
+            normalized.temp,
+            normalized.note,
+            normalized.status,
+            normalized.nextFollowUp || '',
+            normalized.createdAt,
+            normalized.lastContacted || ''
+        ].map(csvEscape).join(',');
+    }
+
+    function buildCsv(leads) {
+        const headers = [
+            'Name', 'Role', 'Company', 'Phones', 'WhatsApp', 'Email', 'Website',
+            'GSTIN', 'Address', 'City', 'Industry', 'Temperature', 'Note',
+            'Status', 'Next Follow-Up', 'Created At', 'Last Contacted'
+        ];
+        const rows = (Array.isArray(leads) ? leads : []).map(leadCsvRow);
+        return '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+    }
+
+    function parseRestorePayload(payload) {
+        let source = payload;
+        if (typeof payload === 'string') {
+            try { source = JSON.parse(payload); } catch (_err) { return null; }
+        }
+        if (Array.isArray(source)) {
+            return { leads: source.map(mapLegacyLead), templates: null };
+        }
+        if (!source || typeof source !== 'object') return null;
+        const leadsSource = Array.isArray(source.leads)
+            ? source.leads
+            : (Array.isArray(source.leadsData) ? source.leadsData : []);
+        const leads = leadsSource.map(mapLegacyLead);
+        let templates = null;
+        if (Array.isArray(source.templates) && source.templates.length > 0) {
+            templates = normalizeTemplates(source.templates);
+        }
+        return { leads, templates };
+    }
+
+    function inspectRestorePayload(payload, existingLeads) {
+        const parsed = parseRestorePayload(payload);
+        if (!parsed) return { valid: false, error: 'Invalid backup file.' };
+        const existing = Array.isArray(existingLeads) ? existingLeads : [];
+        let newCount = 0;
+        let duplicateCount = 0;
+        const working = existing.slice();
+        for (const lead of parsed.leads) {
+            if (findDuplicateLead(lead, working)) {
+                duplicateCount += 1;
+            } else {
+                newCount += 1;
+                working.push(lead);
+            }
+        }
+        return {
+            valid: true,
+            leads: parsed.leads,
+            templates: parsed.templates,
+            totalCount: parsed.leads.length,
+            newCount,
+            duplicateCount,
+            templateCount: parsed.templates ? parsed.templates.length : 0
+        };
+    }
+
+    function mergeRestoredLeads(existingLeads, incomingLeads) {
+        const working = (Array.isArray(existingLeads) ? existingLeads : []).slice();
+        let added = 0;
+        let skipped = 0;
+        for (const lead of (Array.isArray(incomingLeads) ? incomingLeads : []).map(mapLegacyLead)) {
+            if (findDuplicateLead(lead, working)) {
+                skipped += 1;
+                continue;
+            }
+            working.push(lead);
+            added += 1;
+        }
+        return { leads: working, added, skipped };
+    }
+
+    function mergeTemplates(existingTemplates, incomingTemplates) {
+        const existing = normalizeTemplates(existingTemplates);
+        if (!Array.isArray(incomingTemplates) || incomingTemplates.length === 0) return existing;
+        const incoming = incomingTemplates.map((item, index) => normalizeTemplate(item, index));
+        const ids = new Set(existing.map((item) => item.id));
+        const labels = new Set(existing.map((item) => item.label.toLowerCase()));
+        const merged = existing.slice();
+        for (const tpl of incoming) {
+            if (ids.has(tpl.id) || labels.has(tpl.label.toLowerCase())) continue;
+            merged.push(tpl);
+            ids.add(tpl.id);
+            labels.add(tpl.label.toLowerCase());
+        }
+        return merged.sort((a, b) => a.step - b.step);
+    }
+
+    function buildWhatsAppUrl(lead, message) {
+        const normalized = normalizeV2Lead(lead);
+        const primary = normalized.phones.find((phone) => phone.type === 'whatsapp') || normalized.phones[0];
+        const digits = primary ? normalizePhoneDigits(primary.number) : '';
+        if (digits.length !== 10) return '';
+        return `https://wa.me/91${digits}?text=${encodeURIComponent(String(message || ''))}`;
+    }
+
+    const api = {
+        STORAGE_KEY,
+        SEED_TEMPLATES,
+        FREE_EMAIL_DOMAINS,
+        parseIndianVisitingCard,
+        findDuplicateLead,
+        normalizePhoneDigits,
+        interpolateTemplate,
+        firstNameFromLead,
+        cloneSeedTemplates,
+        normalizeTemplate,
+        normalizeTemplates,
+        normalizePhoneList,
+        normalizeV2Lead,
+        mapLegacyLead,
+        createDefaultState,
+        sanitizeState,
+        loadState,
+        persistState,
+        storageByteSize,
+        todayDateKey,
+        addDaysDateKey,
+        buildBackupPayload,
+        buildCsv,
+        parseRestorePayload,
+        inspectRestorePayload,
+        mergeRestoredLeads,
+        mergeTemplates,
+        buildWhatsAppUrl
+    };
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = api;
+    }
+    globalScope.ClientHubV2 = api;
+})(typeof window !== 'undefined' ? window : globalThis);

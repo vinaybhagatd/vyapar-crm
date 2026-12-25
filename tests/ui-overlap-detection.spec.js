@@ -60,9 +60,9 @@ const VIEWPORTS = [
 ];
 
 const TABS = [
-    { name: 'capture', tab: '#tab-capture', panel: '#tab-panel-capture' },
-    { name: 'crm', tab: '#tab-crm', panel: '#tab-panel-crm' },
-    { name: 'whatsapp', tab: '#tab-whatsapp', panel: '#tab-panel-whatsapp' }
+    { name: 'leads', tab: '#bottom-nav-leads', panel: '#v2-leads-view' },
+    { name: 'scan', tab: '#bottom-nav-scan', panel: '#v2-scan-view' },
+    { name: 'followups', tab: '#bottom-nav-followups', panel: '#v2-followups-view' }
 ];
 
 function startStaticServer(rootDir) {
@@ -147,13 +147,13 @@ async function openClientHub(browser, viewport) {
 
     await page.goto(entryUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => {
-        const panel = document.querySelector('#clienthub-lead-panel');
-        if (!window.Alpine || typeof window.Alpine.$data !== 'function' || !panel) return false;
-        const data = window.Alpine.$data(panel);
+        const app = document.querySelector('#v2-app');
+        if (!window.Alpine || typeof window.Alpine.$data !== 'function' || !app) return false;
+        const data = window.Alpine.$data(app);
         return Boolean(
             data &&
-            typeof data.setActiveTab === 'function' &&
-            typeof data.isTabVisible === 'function'
+            typeof data.setTab === 'function' &&
+            typeof data.openSettings === 'function'
         );
     }, null, { timeout: 20000 });
     await page.waitForTimeout(120);
@@ -270,8 +270,25 @@ async function auditLayout(page) {
             '[role="switch"]'
         ].join(',');
 
+        // Sticky/fixed action bars are intentional floating layers over scrolling
+        // content (e.g. the sticky review CTAs). Their overlap with flow content is
+        // expected, so exclude them from static layout overlap checks.
+        const inFloatingLayer = (el) => {
+            let node = el;
+            while (node && node !== root && node !== document.body) {
+                const style = getComputedStyle(node);
+                if (style.position === 'fixed' || style.position === 'sticky') return true;
+                node = node.parentElement;
+            }
+            return false;
+        };
+        const floating = new WeakSet();
+        for (const el of root.querySelectorAll('*')) {
+            if (inFloatingLayer(el)) floating.add(el);
+        }
+
         const controls = Array.from(root.querySelectorAll(controlsSelector))
-            .filter((el) => isVisible(el) && !el.matches('input.sr-only'));
+            .filter((el) => isVisible(el) && !el.matches('input.sr-only') && !floating.has(el));
 
         for (let i = 0; i < controls.length; i += 1) {
             for (let j = i + 1; j < controls.length; j += 1) {
@@ -302,7 +319,7 @@ async function auditLayout(page) {
             if (!isVisible(el)) return false;
             if (el.closest('svg') || el.closest('template') || el.closest('select')) return false;
             const style = getComputedStyle(el);
-            if (style.position === 'absolute' || style.position === 'fixed') return false;
+            if (style.position === 'absolute' || style.position === 'fixed' || style.position === 'sticky') return false;
             if (style.display === 'inline' || style.display === 'contents') return false;
             if (el.getAttribute('aria-hidden') === 'true') return false;
             return true;
@@ -425,35 +442,19 @@ function formatIssues(issues) {
 }
 
 async function seedScannerReview(page) {
-    await page.evaluate(() => {
-        const scannerEl = document.querySelector('#ch-card-scanner');
-        const scanner = window.Alpine.$data(scannerEl);
-        const canvas = document.createElement('canvas');
-        canvas.width = 700;
-        canvas.height = 400;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#f7f1e3';
-        ctx.fillRect(0, 0, 700, 400);
-
-        scanner.previewDataUrl = canvas.toDataURL('image/png');
-        scanner.mappedLead = {
-            name: 'Mira Shah',
-            phone: '+91 98765 43210',
-            email: 'mira@example.com',
-            company: 'Northstar Studio',
-            jobTitle: 'Founder'
-        };
-        scanner.unmappedLines = ['GSTIN 27ABCDE1234F1Z5'];
-        scanner.ocrText = [
-            'Mira Shah',
-            'Founder',
-            'Northstar Studio',
-            '+91 98765 43210',
-            'mira@example.com',
-            'GSTIN 27ABCDE1234F1Z5'
-        ].join('\n');
-        scanner.stage = 'review';
-    });
+    await page.click('#bottom-nav-scan');
+    await page.click('#raw-paste-toggle');
+    await page.fill('#raw-front-text', [
+        'Mira Shah',
+        'Founder',
+        'Northstar Studio',
+        'WA: +91 98765 43210',
+        'mira@northstarstudio.in',
+        'GSTIN 27ABCDE1234F1Z5'
+    ].join('\n'));
+    await page.fill('#raw-back-text', '4th Floor, MIDC, Pune 411018');
+    await page.click('#raw-parse-btn');
+    await expect(page.locator('#v2-review-view')).toBeVisible();
     await page.waitForTimeout(120);
 }
 
@@ -476,11 +477,11 @@ test.describe('ClientHub UI overlap and layout gate', () => {
                         const r = el.getBoundingClientRect();
                         return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
                     }).length;
-                    const panel = document.querySelector('#clienthub-lead-panel');
-                    const data = window.Alpine && window.Alpine.$data ? window.Alpine.$data(panel) : null;
+                    const app = document.querySelector('#v2-app');
+                    const data = window.Alpine && window.Alpine.$data ? window.Alpine.$data(app) : null;
                     return {
                         hasAlpine: Boolean(window.Alpine),
-                        hasMountedData: Boolean(data && typeof data.setActiveTab === 'function'),
+                        hasMountedData: Boolean(data && typeof data.setTab === 'function'),
                         leakedMarkers,
                         visibleCloaks,
                         bodyBackground: getComputedStyle(document.body).backgroundColor,
@@ -522,7 +523,7 @@ test.describe('ClientHub UI overlap and layout gate', () => {
                     await app.page.click(tab.tab);
                     await app.page.waitForTimeout(80);
                     await expect(app.page.locator(tab.tab), `${viewport.name} ${tab.name} tab selected`)
-                        .toHaveAttribute('aria-selected', 'true');
+                        .toHaveAttribute('aria-current', 'page');
 
                     const panelState = await visiblePanelState(app.page);
                     const issues = [];
@@ -532,9 +533,7 @@ test.describe('ClientHub UI overlap and layout gate', () => {
                             issues.push({ type: 'panel-missing', viewport: viewport.name, tab: tab.name, panel: panel.selector });
                             continue;
                         }
-                        const shouldBeVisible = viewport.mobile
-                            ? panel.selector === tab.panel
-                            : true;
+                        const shouldBeVisible = panel.selector === tab.panel;
                         if (panel.visible !== shouldBeVisible) {
                             issues.push({
                                 type: shouldBeVisible ? 'panel-hidden' : 'panel-should-be-hidden',
@@ -559,14 +558,14 @@ test.describe('ClientHub UI overlap and layout gate', () => {
                         }
                     }
 
-                    if (tab.name === 'whatsapp') {
-                        const listInPanel = await app.page.evaluate(() => {
-                            const list = document.querySelector('#whatsapp-contacted-list');
-                            return Boolean(list && list.closest('#tab-panel-whatsapp'));
+                    if (tab.name === 'followups') {
+                        const templatesInPanel = await app.page.evaluate(() => {
+                            const section = document.querySelector('#templates-section');
+                            return Boolean(section && section.closest('#v2-followups-view'));
                         });
-                        if (!listInPanel) {
+                        if (!templatesInPanel) {
                             issues.push({
-                                type: 'whatsapp-contacted-list-outside-tab-panel',
+                                type: 'templates-section-outside-followups-panel',
                                 viewport: viewport.name
                             });
                         }
@@ -605,7 +604,6 @@ test.describe('ClientHub UI overlap and layout gate', () => {
             const app = await openClientHub(browser, viewport);
             try {
                 await seedScannerReview(app.page);
-                await expect(app.page.locator('.ch-hs-review')).toBeVisible();
 
                 const issues = [];
                 const reviewAudit = await auditLayout(app.page);
@@ -613,13 +611,18 @@ test.describe('ClientHub UI overlap and layout gate', () => {
                     issues.push(Object.assign({ viewport: viewport.name, stage: 'review' }, issue));
                 }
 
-                if (await app.page.locator('#scan-thumb-toggle').isVisible()) {
-                    await app.page.click('#scan-thumb-toggle');
-                    await app.page.waitForTimeout(80);
-                    const expandedAudit = await auditLayout(app.page);
-                    for (const issue of expandedAudit.issues) {
-                        issues.push(Object.assign({ viewport: viewport.name, stage: 'review-expanded-card' }, issue));
-                    }
+                await app.page.click('#review-more-toggle');
+                await app.page.waitForTimeout(80);
+                const moreAudit = await auditLayout(app.page);
+                for (const issue of moreAudit.issues) {
+                    issues.push(Object.assign({ viewport: viewport.name, stage: 'review-more-details' }, issue));
+                }
+
+                await app.page.click('#review-preview-toggle');
+                await app.page.waitForTimeout(80);
+                const collapsedAudit = await auditLayout(app.page);
+                for (const issue of collapsedAudit.issues) {
+                    issues.push(Object.assign({ viewport: viewport.name, stage: 'review-previews-collapsed' }, issue));
                 }
 
                 if (app.pageErrors.length) issues.push({ type: 'page-errors', viewport: viewport.name, errors: app.pageErrors });
@@ -637,24 +640,23 @@ test.describe('ClientHub UI overlap and layout gate', () => {
         const app = await openClientHub(browser, VIEWPORTS[0]);
         try {
             await app.page.evaluate(() => {
-                const a = document.querySelector('#tab-capture');
-                const b = document.querySelector('#tab-crm');
-                const r = a.getBoundingClientRect();
-                b.style.position = 'fixed';
-                b.style.left = `${r.left}px`;
-                b.style.top = `${r.top}px`;
-                b.style.width = `${r.width}px`;
-                b.style.height = `${r.height}px`;
+                const a = document.querySelector('#leads-search');
+                const b = document.querySelector('#lead-filter-chips .v2-chip');
+                b.id = 'injected-overlap-target';
+                const ar = a.getBoundingClientRect();
+                const br = b.getBoundingClientRect();
+                b.style.position = 'relative';
                 b.style.zIndex = '999';
+                b.style.transform = `translate(${ar.left - br.left}px, ${ar.top - br.top}px)`;
             });
             await app.page.waitForTimeout(50);
 
             const audit = await auditLayout(app.page);
             const injected = audit.issues.find((issue) =>
                 issue.type === 'control-overlap' &&
-                [issue.a.id, issue.b.id].sort().join(',') === 'tab-capture,tab-crm'
+                [issue.a.id, issue.b.id].sort().join(',') === 'injected-overlap-target,leads-search'
             );
-            expect(injected, 'detector must report the injected tab overlap').toBeTruthy();
+            expect(injected, 'detector must report the injected control overlap').toBeTruthy();
         } finally {
             await app.close();
         }

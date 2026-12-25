@@ -1,0 +1,31 @@
+# ClientHub v2 Redesign — Test Migration Notes
+
+The mobile-first redesign replaced the pre-v2 shell in `index.html`
+(`#clienthub-lead-panel`, workspace tabs, HubSpot scanner markup, old 5-tab
+navigation, Tailwind-driven markup and the `clienthub-v38-cache` cache name).
+
+## Active coverage
+
+- `npm run test:unit` — pure parser, dedupe, template, backup/restore and date
+  helpers (`tests/unit-v2-core.test.js`).
+- `npm run test:v2` — v2 functional smoke tests and the mandatory overlap gate:
+  - `tests/v2-redesign.spec.js`
+  - `tests/ui-overlap-detection.spec.js`
+- `npm test` — all active Playwright specs: v2 UI tests plus unchanged
+  module/worker/storage/deployment specs (subpath portability, PWA manifest,
+  OCR worker contracts, OCR corpus, landing page, pure CRM modules).
+
+## Superseded legacy UI specs
+
+The specs listed in `SUPERSEDED_LEGACY_UI_SPECS` in `playwright.config.js` pin
+the removed pre-v2 DOM/UI contracts and are excluded from the default run.
+Their files are kept for history; equivalent behavior is covered by
+`tests/v2-redesign.spec.js` and `tests/ui-overlap-detection.spec.js`:
+
+| Legacy area | v2 coverage |
+| --- | --- |
+| Capture/scan/review/workspace tabs/HubSpot scanner | Scan view, Upload card OCR worker protocol, raw paste parse, review fields & duplicate banner in `v2-redesign.spec.js`; review overlap gate in `ui-overlap-detection.spec.js` |
+| 5-tab bottom nav, header modernization, capture hierarchy, mobile responsiveness | 54px top bar, 3-tab bottom nav with live badge, overlap gate at phone/desktop widths |
+| WhatsApp presets/outreach UI, voice capture bridge | Shared Follow-Ups/WhatsApp templates manager, 1-Tap WhatsApp sheet, copy/open/stamp flow, source guard against native dialogs |
+| CRM dedupe/UI wiring, Google review picker | Duplicate banner Merge & Update / Save as New, Leads search/chips/detail/delete modal |
+| v38 cache/Tailwind build assertions | Cache bumped to `clienthub-v39-cache`; v2 CSS is local (`src/styles/v2.css`) with no inline `<style>`; deployment-relative asset guard updated in `phase10.task10.7.subpath-portability.spec.js` |

@@ -47,7 +47,7 @@ test.describe('Phase 9 - Mobile Responsive PWA Shell', () => {
     try {
       await page.goto(`${url}/index.html`, { waitUntil: 'load' });
       await page.waitForFunction(() => {
-        const el = document.querySelector('#clienthub-lead-panel');
+        const el = document.querySelector('#v2-app');
         return Boolean(window.Alpine && window.Alpine.$data && el && window.Alpine.$data(el));
       });
 
@@ -56,10 +56,11 @@ test.describe('Phase 9 - Mobile Responsive PWA Shell', () => {
       });
       expect(hasHorizontalOverflow).toBe(false);
 
-      await expect(page.locator('#voice-capture-btn')).toBeVisible();
-      await expect(page.locator('#lead-name')).toBeVisible();
-      await expect(page.locator('#lead-phone')).toBeVisible();
-      await expect(page.locator('#save-lead-btn')).toBeVisible();
+      await expect(page.locator('#v2-topbar')).toBeVisible();
+      await expect(page.locator('#leads-search')).toBeVisible();
+      await expect(page.locator('#bottom-nav-leads')).toBeVisible();
+      await expect(page.locator('#bottom-nav-scan')).toBeVisible();
+      await expect(page.locator('#bottom-nav-followups')).toBeVisible();
 
       const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
       expect(manifestHref).toBeTruthy();

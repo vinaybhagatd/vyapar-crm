@@ -1,0 +1,803 @@
+/**
+ * ClientHub v2 mobile-first redesign smoke tests.
+ * Verifies the full local-only flow without a backend.
+ */
+const { test, expect } = require('@playwright/test');
+const http = require('http');
+const path = require('path');
+const fs = require('fs');
+
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+
+const MIME_TYPES = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.svg': 'image/svg+xml',
+    '.ico': 'image/x-icon',
+    '.wasm': 'application/wasm',
+    '.onnx': 'application/octet-stream'
+};
+
+function startStaticServer(rootDir) {
+    const normalizedRoot = path.resolve(rootDir);
+    return new Promise((resolve, reject) => {
+        const server = http.createServer((req, res) => {
+            const urlPath = (req.url || '/').split('?')[0];
+            let relPath;
+            try {
+                relPath = decodeURIComponent(urlPath).replace(/^\/+/, '') || 'index.html';
+            } catch (_err) {
+                res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('Bad request');
+                return;
+            }
+            const filePath = path.resolve(normalizedRoot, relPath);
+            const insideRoot = filePath === normalizedRoot || filePath.startsWith(normalizedRoot + path.sep);
+            if (!insideRoot || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('Not found');
+                return;
+            }
+            const ext = path.extname(filePath).toLowerCase();
+            const stat = fs.statSync(filePath);
+            res.writeHead(200, {
+                'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+                'Content-Length': stat.size,
+                'Cache-Control': 'no-store'
+            });
+            fs.createReadStream(filePath).pipe(res);
+        });
+        server.on('error', reject);
+        server.listen(0, '127.0.0.1', () => {
+            const address = server.address();
+            resolve({ server, url: `http://127.0.0.1:${address.port}` });
+        });
+    });
+}
+
+function todayKey(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + Number(offsetDays || 0));
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function seedLead(overrides) {
+    return Object.assign({
+        id: `lead_${Math.random().toString(36).slice(2, 9)}`,
+        name: '',
+        role: '',
+        company: '',
+        phones: [{ number: '9876500001', type: 'whatsapp' }],
+        email: '',
+        website: '',
+        gstin: '',
+        address: '',
+        city: '',
+        industry: '',
+        temp: 'Warm',
+        note: '',
+        status: 'Pending',
+        nextFollowUp: null,
+        createdAt: new Date().toISOString(),
+        lastContacted: null
+    }, overrides);
+}
+
+async function openApp(browser, options = {}) {
+    const local = await startStaticServer(PROJECT_ROOT);
+    const viewport = options.viewport || { width: 390, height: 844 };
+    const context = await browser.newContext({
+        viewport,
+        isMobile: viewport.width <= 480,
+        hasTouch: viewport.width <= 480
+    });
+    if (options.state) {
+        await context.addInitScript((state) => {
+            try {
+                localStorage.setItem('clienthub_v2_state', JSON.stringify(state));
+            } catch (_err) { /* ignore */ }
+        }, options.state);
+    }
+    if (options.beforeLoad) {
+        await context.addInitScript(options.beforeLoad, options.beforeLoadArg);
+    }
+    const page = await context.newPage();
+    const pageErrors = [];
+    const consoleErrors = [];
+    const nativeDialogs = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('dialog', async (dialog) => {
+        nativeDialogs.push(dialog.type());
+        await dialog.dismiss().catch(() => {});
+    });
+    await page.goto(`${local.url}/index.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => {
+        const app = document.querySelector('#v2-app');
+        if (!window.Alpine || typeof window.Alpine.$data !== 'function' || !app) return false;
+        const data = window.Alpine.$data(app);
+        return Boolean(data && typeof data.setTab === 'function');
+    }, null, { timeout: 20000 });
+    await page.waitForTimeout(100);
+
+    return {
+        page,
+        async readState() {
+            return page.evaluate(() => {
+                const raw = localStorage.getItem('clienthub_v2_state');
+                return raw ? JSON.parse(raw) : null;
+            });
+        },
+        async close() {
+            await context.close();
+            await new Promise((resolve) => local.server.close(resolve));
+        },
+        assertClean() {
+            expect(pageErrors, 'page errors').toEqual([]);
+            expect(consoleErrors, 'console errors').toEqual([]);
+            expect(nativeDialogs, 'native alert/confirm/prompt dialogs').toEqual([]);
+        }
+    };
+}
+
+async function pasteAndParse(page, frontText, backText) {
+    await page.click('#bottom-nav-scan');
+    await expect(page.locator('#v2-scan-view')).toBeVisible();
+    if (!(await page.locator('#raw-paste-box').isVisible())) {
+        await page.click('#raw-paste-toggle');
+    }
+    await page.fill('#raw-front-text', frontText);
+    await page.fill('#raw-back-text', backText || '');
+    await page.click('#raw-parse-btn');
+    await expect(page.locator('#v2-review-view')).toBeVisible();
+}
+
+const SAMPLE_FRONT = [
+    'Mehta Hardware & Tools Pvt Ltd',
+    'Rajesh Mehta',
+    'Managing Director',
+    'WA: +91 98204 11223',
+    'Tel: 022 2856 4490',
+    'rajesh@mehtahardware.in',
+    'GSTIN 27AABCM1234F1Z5'
+].join('\n');
+const SAMPLE_BACK = 'Branch: 4th Floor, MIDC, Pune 411018';
+
+test.describe('ClientHub v2 redesign', () => {
+    test('renders the 54px top bar, 3-tab bottom nav, and scan controls', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            const topbarHeight = await page.locator('#v2-topbar').evaluate((el) => el.getBoundingClientRect().height);
+            expect(topbarHeight).toBe(54);
+            await expect(page.locator('.v2-brand__name')).toHaveText('ClientHub');
+            await expect(page.locator('#v2-device-pill')).toContainText('On-Device');
+            await expect(page.locator('#v2-device-pill')).toContainText('Offline Ready · 0 leads local');
+            await expect(page.locator('#v2-backup-dot')).toBeVisible();
+
+            await expect(page.locator('#clienthub-bottom-nav button')).toHaveCount(3);
+            await expect(page.locator('#bottom-nav-leads')).toHaveAttribute('aria-current', 'page');
+
+            await page.click('#bottom-nav-scan');
+            await expect(page.locator('#v2-scan-view')).toBeVisible();
+            await expect(page.locator('#scan-upload-card-btn')).toContainText('Upload card');
+            await expect(page.locator('#scan-viewfinder')).not.toContainText('Gallery');
+            await expect(page.locator('#scan-side-front')).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator('#scan-side-back')).toBeVisible();
+            await expect(page.locator('#scan-torch-btn')).toContainText('Torch');
+            await expect(page.locator('#scan-shutter-btn')).toContainText('SCAN');
+
+            const guideRatio = await page.locator('.v2-card-guide').evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                return r.width / r.height;
+            });
+            expect(guideRatio).toBeGreaterThan(1.7);
+            expect(guideRatio).toBeLessThan(1.8);
+
+            await expect(page.locator('#raw-paste-toggle')).toContainText('Paste raw visiting card text');
+            await page.click('#raw-paste-toggle');
+            await expect(page.locator('#raw-paste-box')).toBeVisible();
+            await expect(page.locator('#raw-front-text')).toBeVisible();
+            await expect(page.locator('#raw-back-text')).toBeVisible();
+            await expect(page.locator('#raw-parse-btn')).toBeVisible();
+
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('wires Upload card through image capture into the existing OCR worker protocol', async ({ browser }) => {
+        const app = await openApp(browser, {
+            beforeLoad: () => {
+                window.__workerMessages = [];
+                window.__workerUrl = '';
+                window.Worker = class FakeWorker {
+                    constructor(url) {
+                        window.__workerUrl = url;
+                        this.onmessage = null;
+                        this.onerror = null;
+                        setTimeout(() => {
+                            if (typeof this.onmessage === 'function') {
+                                this.onmessage({ data: { status: 'READY', message: 'Fake OCR ready' } });
+                            }
+                        }, 10);
+                    }
+                    postMessage(message) {
+                        window.__workerMessages.push(message);
+                        if (message && message.type === 'RUN_OCR') {
+                            setTimeout(() => {
+                                if (typeof this.onmessage === 'function') {
+                                    this.onmessage({
+                                        data: {
+                                            status: 'COMPLETE',
+                                            message: 'OCR completed',
+                                            text: [
+                                                'Asha Rao',
+                                                'Founder',
+                                                'Asha Retail',
+                                                'WA: 9876543210',
+                                                'asha@asharetail.in'
+                                            ].join('\n'),
+                                            boxes: [],
+                                            lead: { rawText: '' }
+                                        }
+                                    });
+                                }
+                            }, 10);
+                        }
+                    }
+                    terminate() { }
+                };
+            }
+        });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const appEl = document.querySelector('#v2-app');
+                const data = window.Alpine.$data(appEl);
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+
+            const dataUrl = await page.evaluate(() => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 700;
+                canvas.height = 400;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 700, 400);
+                ctx.fillStyle = '#000000';
+                ctx.font = 'bold 30px Arial';
+                ctx.fillText('Asha Rao', 30, 80);
+                return canvas.toDataURL('image/png');
+            });
+            const buffer = Buffer.from(dataUrl.split(',')[1], 'base64');
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'visiting-card.png',
+                mimeType: 'image/png',
+                buffer
+            });
+
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            await expect(page.locator('#scan-error')).toBeHidden();
+            const workerInfo = await page.evaluate(() => ({
+                url: window.__workerUrl,
+                messages: window.__workerMessages.map((message) => ({
+                    type: message.type,
+                    hasImageData: Boolean(message.payload && message.payload.imageData &&
+                        message.payload.imageData.width > 0 && message.payload.imageData.height > 0)
+                }))
+            }));
+            expect(workerInfo.url).toBe('./ocr.worker.js');
+            expect(workerInfo.messages[0].type).toBe('INIT');
+            expect(workerInfo.messages).toContainEqual({ type: 'RUN_OCR', hasImageData: true });
+
+            await page.click('#scan-continue-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-name')).toHaveValue('Asha Rao');
+            await expect(page.locator('#review-company')).toHaveValue('Asha Retail');
+            await expect(page.locator('#review-phone-0')).toHaveValue('9876543210');
+            await expect(page.locator('#review-email')).toHaveValue('asha@asharetail.in');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('parses pasted card text, flags review fields, saves, and handles duplicates', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            await pasteAndParse(page, SAMPLE_FRONT, SAMPLE_BACK);
+
+            await expect(page.locator('#review-name')).toHaveValue('Rajesh Mehta');
+            await expect(page.locator('#review-role')).toHaveValue('Managing Director');
+            await expect(page.locator('#review-company')).toHaveValue('Mehta Hardware & Tools Pvt Ltd');
+            await expect(page.locator('#review-phone-0')).toHaveValue('9820411223');
+            await expect(page.locator('#review-phone-1')).toHaveValue('022-28564490');
+            await expect(page.locator('#review-email')).toHaveValue('rajesh@mehtahardware.in');
+            await expect(page.locator('#review-gstin')).toHaveValue('27AABCM1234F1Z5');
+            await expect(page.locator('#review-city')).toHaveValue('Pune');
+            await expect(page.locator('#review-address')).toHaveValue(/Pune 411018/);
+            await expect(page.locator('#name-confidence-hint')).toBeHidden();
+            await expect(page.locator('#phone-confidence-hint')).toBeHidden();
+
+            const rows = page.locator('#review-phone-list .v2-phone-row');
+            await expect(rows).toHaveCount(2);
+            await expect(rows.nth(0).locator('.v2-phone-type[data-type="whatsapp"]')).toHaveClass(/is-active/);
+            await expect(rows.nth(1).locator('.v2-phone-type[data-type="office"]')).toHaveClass(/is-active/);
+
+            // Switching primary WhatsApp type keeps only one primary WhatsApp.
+            await rows.nth(1).locator('.v2-phone-type[data-type="whatsapp"]').click();
+            await expect(rows.nth(1).locator('.v2-phone-type[data-type="whatsapp"]')).toHaveClass(/is-active/);
+            await expect(rows.nth(0).locator('.v2-phone-type[data-type="whatsapp"]')).not.toHaveClass(/is-active/);
+            await rows.nth(0).locator('.v2-phone-type[data-type="whatsapp"]').click();
+            await expect(rows.nth(0).locator('.v2-phone-type[data-type="whatsapp"]')).toHaveClass(/is-active/);
+            await expect(rows.nth(1).locator('.v2-phone-type[data-type="whatsapp"]')).not.toHaveClass(/is-active/);
+
+            await page.click('#review-industry-chips button:has-text("Retail")');
+            await page.click('#review-temp-pills button:has-text("Hot")');
+            await page.fill('#review-note', 'Wants WhatsApp catalogue');
+            await page.click('#review-save-btn');
+
+            await expect(page.locator('#v2-leads-view')).toBeVisible();
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(1);
+            await expect(page.locator('#leads-list')).toContainText('Rajesh Mehta');
+            await expect(page.locator('#v2-device-pill')).toContainText('1 leads local');
+
+            let state = await app.readState();
+            expect(state.leads).toHaveLength(1);
+            expect(state.leads[0]).toMatchObject({
+                name: 'Rajesh Mehta',
+                role: 'Managing Director',
+                company: 'Mehta Hardware & Tools Pvt Ltd',
+                industry: 'Retail',
+                temp: 'Hot',
+                note: 'Wants WhatsApp catalogue',
+                city: 'Pune'
+            });
+            expect(state.leads[0].phones[0]).toMatchObject({ number: '9820411223', type: 'whatsapp' });
+
+            // Re-scan same card: duplicate banner appears with Merge & Update / Save as New.
+            await pasteAndParse(page, SAMPLE_FRONT, SAMPLE_BACK);
+            await expect(page.locator('#duplicate-banner')).toBeVisible();
+            await expect(page.locator('#duplicate-banner')).toContainText('Rajesh Mehta');
+            await expect(page.locator('#merge-duplicate-btn')).toContainText('Merge & Update');
+            await expect(page.locator('#save-as-new-btn')).toContainText('Save as New');
+            await page.click('#save-as-new-btn');
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(2);
+            state = await app.readState();
+            expect(state.leads).toHaveLength(2);
+
+            // Third scan merges into the existing lead instead of adding another.
+            await pasteAndParse(page, SAMPLE_FRONT, SAMPLE_BACK);
+            await page.fill('#review-note', 'Asked for demo on Friday');
+            await expect(page.locator('#duplicate-banner')).toBeVisible();
+            await page.click('#merge-duplicate-btn');
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(2);
+            state = await app.readState();
+            expect(state.leads).toHaveLength(2);
+            expect(state.leads.some((lead) => lead.note.includes('Asked for demo on Friday'))).toBeTruthy();
+
+            // Missing name/phone warnings on an empty manual review.
+            await page.click('#bottom-nav-scan');
+            await page.click('#raw-paste-toggle');
+            await page.fill('#raw-front-text', '12345');
+            await page.fill('#raw-back-text', '');
+            await page.click('#raw-parse-btn');
+            await expect(page.locator('#name-confidence-hint')).toBeVisible();
+            await expect(page.locator('#phone-confidence-hint')).toBeVisible();
+            await expect(page.locator('#review-name')).toHaveClass(/is-warning/);
+            await expect(page.locator('#review-phone-0')).toHaveClass(/is-warning/);
+
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('supports leads search, chips, detail drawer, and in-page delete confirmation', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_asha', name: 'Asha Rao', company: 'Asha Retail', city: 'Mumbai',
+                    industry: 'Retail', temp: 'Hot', phones: [{ number: '9876500001', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_vikram', name: 'Vikram Shah', company: 'Shah Wholesale', city: 'Surat',
+                    industry: 'Wholesale', temp: 'Warm', status: 'Contacted',
+                    phones: [{ number: '9876500002', type: 'whatsapp' }], nextFollowUp: todayKey(3)
+                }),
+                seedLead({
+                    id: 'lead_neha', name: 'Neha Pharma', company: 'Neha Diagnostics', city: 'Pune',
+                    industry: 'Pharma', temp: 'Cold', status: 'Pending',
+                    phones: [{ number: '9876500003', type: 'whatsapp' }], nextFollowUp: todayKey(-1)
+                }),
+                seedLead({
+                    id: 'lead_kiran', name: 'Kiran Services', company: 'Kiran Services', city: 'Thane',
+                    industry: 'Services', temp: 'Warm', status: 'Pending',
+                    phones: [{ number: '9876500004', type: 'whatsapp' }], nextFollowUp: todayKey(0)
+                }),
+                seedLead({
+                    id: 'lead_done', name: 'Old Lead', company: 'Done Co', status: 'Done',
+                    phones: [{ number: '9876500005', type: 'whatsapp' }], nextFollowUp: todayKey(-2)
+                })
+            ]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(5);
+            await expect(page.locator('#followups-badge')).toBeVisible();
+            await expect(page.locator('#followups-badge')).toHaveText('2');
+
+            await page.click('#lead-filter-chips button:has-text("🔥 Hot")');
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(1);
+            await expect(page.locator('#leads-list')).toContainText('Asha Rao');
+            await page.click('#lead-filter-chips button:has-text("Retail")');
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(1);
+            await page.click('#lead-filter-chips button:has-text("Pharma")');
+            await expect(page.locator('#leads-list')).toContainText('Neha Pharma');
+            await page.click('#lead-filter-chips button:has-text("All")');
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(5);
+
+            await page.fill('#leads-search', 'Vikram');
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(1);
+            await expect(page.locator('#leads-list')).toContainText('Vikram Shah');
+            await page.fill('#leads-search', '');
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(5);
+
+            await page.locator('.v2-lead-row[data-lead-id="lead_asha"]').click();
+            await expect(page.locator('#lead-detail-drawer')).toBeVisible();
+            await expect(page.locator('#lead-detail-drawer')).toContainText('Asha Rao');
+            await expect(page.locator('#lead-detail-drawer')).toContainText('Asha Retail');
+
+            await page.click('#lead-detail-delete-btn');
+            await expect(page.locator('#delete-confirm-modal')).toBeVisible();
+            await expect(page.locator('#delete-confirm-modal')).toContainText('Asha Rao');
+            await page.locator('#delete-confirm-modal button:has-text("Cancel")').click();
+            await expect(page.locator('#delete-confirm-modal')).toBeHidden();
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(5);
+
+            await page.click('#lead-detail-delete-btn');
+            await page.click('#confirm-delete-btn');
+            await expect(page.locator('#delete-confirm-modal')).toBeHidden();
+            await expect(page.locator('#lead-detail-drawer')).toBeHidden();
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(4);
+            const persisted = await app.readState();
+            expect(persisted.leads.some((lead) => lead.id === 'lead_asha')).toBeFalsy();
+
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('groups follow-ups, toggles upcoming/completed, and syncs shared templates', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({ id: 'lead_overdue', name: 'Overdue One', nextFollowUp: todayKey(-1), status: 'Pending' }),
+                seedLead({ id: 'lead_today', name: 'Today One', nextFollowUp: todayKey(0), status: 'Contacted' }),
+                seedLead({ id: 'lead_upcoming', name: 'Upcoming One', nextFollowUp: todayKey(4), status: 'Pending' }),
+                seedLead({ id: 'lead_done', name: 'Completed One', nextFollowUp: todayKey(-3), status: 'Done' })
+            ]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await expect(page.locator('#followups-badge')).toHaveText('2');
+            await page.click('#bottom-nav-followups');
+            await expect(page.locator('#v2-followups-view')).toBeVisible();
+
+            await expect(page.locator('#followups-overdue .v2-followup-row')).toHaveCount(1);
+            await expect(page.locator('#followups-overdue')).toContainText('Overdue One');
+            await expect(page.locator('#followups-today .v2-followup-row')).toHaveCount(1);
+            await expect(page.locator('#followups-today')).toContainText('Today One');
+            await expect(page.locator('#followups-upcoming')).toBeHidden();
+            await page.click('#followups-upcoming-toggle');
+            await expect(page.locator('#followups-upcoming')).toBeVisible();
+            await expect(page.locator('#followups-upcoming')).toContainText('Upcoming One');
+            await expect(page.locator('#followups-upcoming')).toContainText('Completed One');
+
+            const stepPills = page.locator('#template-step-pills .v2-step-pill');
+            await expect(stepPills).toHaveCount(4);
+            await expect(page.locator('#template-step-pills')).toContainText('Day 0 — Intro Pitch');
+            await expect(page.locator('#template-step-pills')).toContainText('Day 2 — Value Follow-Up');
+            await expect(page.locator('#template-step-pills')).toContainText('Day 5 — Send Brochure');
+            await expect(page.locator('#template-step-pills')).toContainText('Day 10 — Loyalty Offer');
+            await expect(page.locator('#template-add-btn')).toHaveText('+ Add / Edit');
+
+            await page.click('#template-add-btn');
+            await expect(page.locator('#template-add-btn')).toHaveText('Done');
+            await page.click('#template-add-preset-btn');
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await page.fill('#template-label-input', 'Day 7 — Case Study');
+            await page.fill('#template-step-input', '7');
+            await page.fill('#template-text-input', 'Hi {FirstName}, here is a case study for {Company}. {NoteContext}');
+            await page.locator('#template-editor-sheet .v2-token-chip:has-text("{Company}")').click();
+            await page.click('#template-save-btn');
+            await expect(page.locator('#template-editor-sheet')).toBeHidden();
+            await expect(page.locator('#template-step-pills .v2-step-pill')).toHaveCount(5);
+            await expect(page.locator('#template-step-pills')).toContainText('Day 7 — Case Study');
+
+            let saved = await app.readState();
+            expect(saved.templates).toHaveLength(5);
+            const added = saved.templates.find((tpl) => tpl.label === 'Day 7 — Case Study');
+            expect(added).toBeTruthy();
+            expect(added.text).toContain('{FirstName}');
+            expect(added.text).toContain('{Company}');
+
+            // Edit the new template from the Follow-Ups manager.
+            const addedCard = page.locator(`#templates-list [data-template-id="${added.id}"]`);
+            await addedCard.locator('button:has-text("Edit")').click();
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await page.fill('#template-label-input', 'Day 7 — Case Study Updated');
+            await page.click('#template-save-btn');
+            await expect(page.locator('#template-step-pills')).toContainText('Day 7 — Case Study Updated');
+            saved = await app.readState();
+            expect(saved.templates.find((tpl) => tpl.id === added.id).label).toBe('Day 7 — Case Study Updated');
+
+            // Shared manager appears inside the 1-Tap WhatsApp sheet too.
+            await page.click('#bottom-nav-leads');
+            await page.locator('.v2-lead-row[data-lead-id="lead_overdue"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            await expect(page.locator('#wa-step-pills')).toContainText('Day 7 — Case Study Updated');
+            await page.click('#wa-manage-btn');
+            await expect(page.locator('#wa-manage-panel')).toBeVisible();
+            await expect(page.locator('#wa-manage-panel')).toContainText('Day 7 — Case Study Updated');
+            await page.click('#wa-manage-panel button:has-text("+ Add Preset")');
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await page.fill('#template-label-input', 'Day 14 — Referral');
+            await page.fill('#template-step-input', '14');
+            await page.fill('#template-text-input', 'Hi {FirstName}, referral note for {Company}.');
+            await page.click('#template-save-btn');
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            await expect(page.locator('#wa-step-pills')).toContainText('Day 14 — Referral');
+
+            saved = await app.readState();
+            expect(saved.templates).toHaveLength(6);
+            expect(saved.templates.find((tpl) => tpl.label === 'Day 14 — Referral')).toBeTruthy();
+
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('prevents deleting the last template in both manager views', async ({ browser }) => {
+        const state = {
+            leads: [seedLead({ id: 'lead_wa', name: 'Solo Lead' })],
+            templates: [{ id: 'tpl_only', step: 0, label: 'Only Template', text: 'Hi {FirstName}' }]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-followups');
+            await page.click('#template-add-btn');
+            const deleteBtn = page.locator('#templates-list [data-template-id="tpl_only"] button:has-text("Delete")');
+            await deleteBtn.click();
+            await expect(page.locator('#v2-toast')).toContainText('Keep at least one template.');
+            await expect(page.locator('#templates-list [data-template-id="tpl_only"]')).toHaveCount(1);
+            let persisted = await app.readState();
+            expect(persisted.templates).toHaveLength(1);
+
+            await page.click('#bottom-nav-leads');
+            await page.locator('.v2-lead-row[data-lead-id="lead_wa"] .v2-row-btn--wa').click();
+            await page.click('#wa-manage-btn');
+            await page.locator('#wa-manage-panel button:has-text("Delete")').click();
+            await expect(page.locator('#v2-toast')).toContainText('Keep at least one template.');
+            persisted = await app.readState();
+            expect(persisted.templates).toHaveLength(1);
+
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('1-Tap WhatsApp sheet interpolates, copies with fallback, opens wa.me, and stamps follow-up', async ({ browser }) => {
+        const state = {
+            leads: [seedLead({
+                id: 'lead_wa',
+                name: 'Rajesh Mehta',
+                company: 'Mehta Hardware',
+                note: 'Asked for catalogue',
+                phones: [{ number: '9820411223', type: 'whatsapp' }],
+                status: 'Pending'
+            })]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.locator('.v2-lead-row[data-lead-id="lead_wa"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            const messageBox = page.locator('#wa-message-box');
+            await expect(messageBox).toHaveValue(/Hi Rajesh/);
+            await expect(messageBox).toHaveValue(/Mehta Hardware/);
+            await expect(messageBox).toHaveValue(/Asked for catalogue/);
+
+            await page.locator('#wa-step-pills button:has-text("Day 2 — Value Follow-Up")').click();
+            await expect(messageBox).toHaveValue(/Hi Rajesh/);
+            await messageBox.fill('Custom hello Rajesh');
+
+            // Force clipboard rejection to exercise the execCommand fallback.
+            await page.evaluate(() => {
+                window.__copied = '';
+                Object.defineProperty(navigator, 'clipboard', {
+                    configurable: true,
+                    value: { writeText: () => Promise.reject(new Error('clipboard denied')) }
+                });
+                document.execCommand = (command) => {
+                    if (command === 'copy') {
+                        const helper = Array.from(document.querySelectorAll('textarea'))
+                            .find((el) => el.style.position === 'fixed');
+                        window.__copied = helper ? helper.value : '';
+                        return true;
+                    }
+                    return false;
+                };
+            });
+            await page.click('#wa-copy-btn');
+            await expect(page.locator('#v2-toast')).toContainText('Message copied.');
+            expect(await page.evaluate(() => window.__copied)).toBe('Custom hello Rajesh');
+
+            await page.evaluate(() => {
+                window.__opened = [];
+                window.open = (url) => {
+                    window.__opened.push(url);
+                    return null;
+                };
+            });
+            await page.click('#wa-open-btn');
+            await expect(page.locator('#wa-stamp-panel')).toBeVisible();
+            const opened = await page.evaluate(() => window.__opened);
+            expect(opened).toHaveLength(1);
+            expect(opened[0].startsWith('https://wa.me/919820411223?text=')).toBeTruthy();
+            expect(decodeURIComponent(opened[0].split('?text=')[1])).toBe('Custom hello Rajesh');
+
+            let persisted = await app.readState();
+            expect(persisted.leads[0].status).toBe('Contacted');
+            await page.click('[data-wa-stamp="3days"]');
+            await expect(page.locator('#wa-sheet')).toBeHidden();
+            persisted = await app.readState();
+            expect(persisted.leads[0].nextFollowUp).toBe(todayKey(3));
+            expect(persisted.leads[0].status).toBe('Contacted');
+
+            // Mark Done closes the follow-up.
+            await page.locator('.v2-lead-row[data-lead-id="lead_wa"] .v2-row-btn--wa').click();
+            await page.evaluate(() => { window.open = () => null; });
+            await page.click('#wa-open-btn');
+            await page.click('[data-wa-stamp="done"]');
+            persisted = await app.readState();
+            expect(persisted.leads[0].status).toBe('Done');
+
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('settings shows storage stats, exports JSON/CSV, and restores with merge or replace', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({ id: 'lead_1', name: 'Existing One', phones: [{ number: '9876500011', type: 'whatsapp' }] }),
+                seedLead({ id: 'lead_2', name: 'Existing Two', phones: [{ number: '9876500012', type: 'whatsapp' }] })
+            ],
+            templates: [{ id: 'tpl_custom', step: 1, label: 'Custom Template', text: 'Hi {FirstName}' }]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.click('#v2-settings-btn');
+            await expect(page.locator('#settings-sheet')).toBeVisible();
+            await expect(page.locator('#settings-sheet')).toContainText('0 Bytes Uploaded');
+            await expect(page.locator('#settings-lead-count')).toHaveText('2');
+            await expect(page.locator('#settings-storage-kb')).toHaveText(/KB$/);
+            await expect(page.locator('#settings-last-backup')).toHaveText('Never');
+            await page.waitForFunction(() => {
+                const el = document.querySelector('#pwa-health-status');
+                return el && /Service Worker|not registered|unsupported/.test(el.textContent || '');
+            }, null, { timeout: 15000 });
+            await expect(page.locator('#pwa-health-status')).not.toContainText('failed');
+
+            const jsonDownloadPromise = page.waitForEvent('download');
+            await page.click('#backup-json-btn');
+            const jsonDownload = await jsonDownloadPromise;
+            expect(jsonDownload.suggestedFilename()).toMatch(/^clienthub-backup-\d{4}-\d{2}-\d{2}\.json$/);
+            const jsonPath = await jsonDownload.path();
+            const backup = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+            expect(backup.schema).toBe(2);
+            expect(backup.leads).toHaveLength(2);
+            expect(backup.templates).toHaveLength(1);
+            expect(backup.newLeadsSinceBackup).toBe(0);
+            await expect(page.locator('#v2-backup-dot')).toBeHidden();
+
+            const csvDownloadPromise = page.waitForEvent('download');
+            await page.click('#export-csv-btn');
+            const csvDownload = await csvDownloadPromise;
+            expect(csvDownload.suggestedFilename()).toMatch(/^clienthub-leads-\d{4}-\d{2}-\d{2}\.csv$/);
+            const csvText = fs.readFileSync(await csvDownload.path(), 'utf8');
+            expect(csvText).toContain('Name,Role,Company');
+            expect(csvText).toContain('Existing One');
+            expect(csvText).toContain('Existing Two');
+
+            const restorePayload = {
+                app: 'ClientHub',
+                schema: 2,
+                exportedAt: new Date().toISOString(),
+                leads: [
+                    seedLead({ id: 'lead_dup', name: 'Existing One Copy', phones: [{ number: '9876500011', type: 'whatsapp' }] }),
+                    seedLead({ id: 'lead_new1', name: 'New One', phones: [{ number: '9876500021', type: 'whatsapp' }] }),
+                    seedLead({ id: 'lead_new2', name: 'New Two', phones: [{ number: '9876500022', type: 'whatsapp' }] })
+                ],
+                templates: [{ id: 'tpl_restored', step: 3, label: 'Restored Template', text: 'Hi {FirstName}' }]
+            };
+            await page.setInputFiles('#restore-input', {
+                name: 'clienthub-restore.json',
+                mimeType: 'application/json',
+                buffer: Buffer.from(JSON.stringify(restorePayload))
+            });
+            await expect(page.locator('#restore-preview')).toBeVisible();
+            await expect(page.locator('#restore-preview')).toContainText('3 lead(s) in file');
+            await expect(page.locator('#restore-preview')).toContainText('2 new');
+            await expect(page.locator('#restore-preview')).toContainText('1 duplicate(s)');
+            await expect(page.locator('#restore-preview')).toContainText('1 template(s)');
+            await page.click('#restore-merge-btn');
+            await expect(page.locator('#restore-preview')).toBeHidden();
+            await expect(page.locator('#settings-lead-count')).toHaveText('4');
+            let persisted = await app.readState();
+            expect(persisted.leads).toHaveLength(4);
+            expect(persisted.leads.some((lead) => lead.name === 'Existing One Copy')).toBeFalsy();
+            expect(persisted.templates.map((tpl) => tpl.label)).toEqual(['Custom Template', 'Restored Template']);
+
+            await page.setInputFiles('#restore-input', {
+                name: 'clienthub-restore.json',
+                mimeType: 'application/json',
+                buffer: Buffer.from(JSON.stringify(restorePayload))
+            });
+            await expect(page.locator('#restore-preview')).toContainText('3 lead(s) in file');
+            await expect(page.locator('#restore-preview')).toContainText('0 new');
+            await expect(page.locator('#restore-preview')).toContainText('3 duplicate(s)');
+            await page.click('#restore-replace-btn');
+            await expect(page.locator('#restore-preview')).toBeHidden();
+            await expect(page.locator('#settings-lead-count')).toHaveText('3');
+            persisted = await app.readState();
+            expect(persisted.leads).toHaveLength(3);
+            expect(persisted.templates.map((tpl) => tpl.label)).toEqual(['Restored Template']);
+
+            await page.click('#settings-close-btn');
+            await expect(page.locator('#settings-sheet')).toBeHidden();
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('source contains no native alert/confirm/prompt calls and no inline styles', async () => {
+        const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
+        const uiJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-ui.js'), 'utf8');
+        const coreJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-core.js'), 'utf8');
+        for (const [name, source] of [['index.html', html], ['clienthub-v2-ui.js', uiJs], ['clienthub-v2-core.js', coreJs]]) {
+            expect(source, `${name} must not call native alert()`).not.toMatch(/\b(?:window\.)?alert\s*\(/);
+            expect(source, `${name} must not call native confirm()`).not.toMatch(/\b(?:window\.)?confirm\s*\(/);
+            expect(source, `${name} must not call native prompt()`).not.toMatch(/\b(?:window\.)?prompt\s*\(/);
+        }
+        expect(html).not.toMatch(/<style[\s>]/i);
+        expect(html).not.toMatch(/\sstyle\s*=\s*["']/i);
+        expect(uiJs).toContain("register('./sw.js', { scope: './' })");
+        expect(html).toContain('clienthub-v2-core.js');
+        expect(html).toContain('clienthub-v2-ui.js');
+    });
+});

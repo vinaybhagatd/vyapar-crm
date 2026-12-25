@@ -1,0 +1,1437 @@
+/**
+ * ClientHub v2 mobile-first Alpine component.
+ * Local-first, zero-backend. OCR is delegated to the shipped PP-OCRv4 worker.
+ */
+(function (globalScope) {
+    'use strict';
+
+    const Core = globalScope.ClientHubV2;
+
+    const FILTER_CHIPS = Object.freeze(['All', '🔥 Hot', 'Retail', 'Wholesale', 'Services', 'Pharma']);
+    const INDUSTRY_CHIPS = Object.freeze(['Retail', 'Wholesale', 'Services', 'Pharma', 'Other']);
+    const TEMP_OPTIONS = Object.freeze(['Hot', 'Warm', 'Cold']);
+
+    function createEmptyReview() {
+        return {
+            id: '',
+            name: '',
+            role: '',
+            company: '',
+            phones: [{ number: '', type: 'whatsapp' }],
+            email: '',
+            website: '',
+            gstin: '',
+            address: '',
+            city: '',
+            industry: '',
+            temp: 'Warm',
+            note: '',
+            status: 'Pending',
+            nextFollowUp: null,
+            createdAt: new Date().toISOString(),
+            lastContacted: null
+        };
+    }
+
+    function clientHubV2() {
+        const initial = Core ? Core.loadState() : { leads: [], templates: [], lastBackupAt: null, newLeadsSinceBackup: 0 };
+        initial.templates = (initial.templates || []).slice().sort((a, b) => Number(a.step) - Number(b.step));
+
+        return {
+            // ── Navigation / shell ───────────────────────────────────────────
+            currentView: 'leads',
+            activeTab: 'leads',
+            toastMessage: '',
+            toastKind: 'info',
+            _toastTimer: null,
+
+            // ── Persisted state ──────────────────────────────────────────────
+            leads: initial.leads,
+            templates: initial.templates,
+            lastBackupAt: initial.lastBackupAt,
+            newLeadsSinceBackup: initial.newLeadsSinceBackup,
+
+            // ── Leads view ───────────────────────────────────────────────────
+            leadsSearch: '',
+            leadFilter: 'All',
+            filterChips: FILTER_CHIPS,
+            detailLeadId: '',
+            confirmDeleteOpen: false,
+            pendingDeleteId: '',
+
+            // ── Scan view ────────────────────────────────────────────────────
+            scanSide: 'front',
+            frontPreview: '',
+            backPreview: '',
+            frontText: '',
+            backText: '',
+            rawPasteOpen: false,
+            rawFrontText: '',
+            rawBackText: '',
+            torchOn: false,
+            cameraActive: false,
+            cameraStream: null,
+            _cameraStarting: false,
+            scanBusy: false,
+            ocrStatus: 'IDLE',
+            ocrError: '',
+            workerReady: false,
+            workerFailed: false,
+            _worker: null,
+            _readyPromise: null,
+            _resolveReady: null,
+            _rejectReady: null,
+            _pendingOcr: null,
+
+            // ── OCR Review view ──────────────────────────────────────────────
+            review: createEmptyReview(),
+            reviewPreviewsOpen: true,
+            reviewMoreOpen: false,
+            reviewAllowDuplicate: false,
+            reviewSaving: false,
+            reviewMicActive: false,
+            reviewNoteStatus: '',
+            reviewDuplicateFlash: false,
+            _recognition: null,
+
+            // ── Follow-Ups view ──────────────────────────────────────────────
+            upcomingOpen: false,
+            followTemplatesManageOpen: false,
+
+            // ── WhatsApp sheet ───────────────────────────────────────────────
+            waSheetOpen: false,
+            waLeadId: '',
+            waTemplateId: '',
+            waMessage: '',
+            waStage: 'compose',
+            waManageOpen: false,
+            lastWaUrl: '',
+
+            // ── Template editor sheet ────────────────────────────────────────
+            templateEditorOpen: false,
+            templateDraft: { id: '', step: 0, label: '', text: '', isNew: true },
+
+            // ── Settings / Backup sheet ──────────────────────────────────────
+            settingsOpen: false,
+            restorePreview: null,
+            pwaHealth: 'Checking…',
+            pwaHealthy: false,
+
+            // ── Alpine lifecycle ─────────────────────────────────────────────
+            init() {
+                this.persist();
+                this.initWorker();
+                this.registerServiceWorker();
+                this.maybeImportLegacyIndexedDb();
+            },
+
+            persist() {
+                if (!Core) return false;
+                return Core.persistState({
+                    leads: this.leads,
+                    templates: this.templates,
+                    lastBackupAt: this.lastBackupAt,
+                    newLeadsSinceBackup: this.newLeadsSinceBackup
+                });
+            },
+
+            async maybeImportLegacyIndexedDb() {
+                if (this.leads.length > 0) return;
+                const store = globalScope.ClientHubLeadStore;
+                if (!store || typeof store.listLeads !== 'function') return;
+                try {
+                    const legacy = await store.listLeads();
+                    if (Array.isArray(legacy) && legacy.length > 0 && this.leads.length === 0) {
+                        this.leads = legacy.map((item) => Core.mapLegacyLead(item));
+                        this.newLeadsSinceBackup = this.leads.length;
+                        this.persist();
+                    }
+                } catch (_err) { /* legacy store optional */ }
+            },
+
+            toast(message, kind) {
+                this.toastMessage = String(message || '');
+                this.toastKind = kind || 'info';
+                if (this._toastTimer) clearTimeout(this._toastTimer);
+                this._toastTimer = setTimeout(() => {
+                    this.toastMessage = '';
+                    this._toastTimer = null;
+                }, 3200);
+            },
+
+            // ── Navigation ───────────────────────────────────────────────────
+            setTab(tab) {
+                if (!['leads', 'scan', 'followups'].includes(tab)) return;
+                this.activeTab = tab;
+                if (tab === 'leads') {
+                    this.currentView = 'leads';
+                    this.stopScanCamera();
+                } else if (tab === 'followups') {
+                    this.currentView = 'followups';
+                    this.stopScanCamera();
+                } else if (tab === 'scan') {
+                    this.currentView = 'scan';
+                    this.runNextTick(() => this.startScanCamera(true));
+                }
+            },
+
+            runNextTick(callback) {
+                const fn = typeof callback === 'function' ? callback : () => {};
+                if (typeof this.$nextTick === 'function') {
+                    this.$nextTick(fn);
+                } else {
+                    setTimeout(fn, 0);
+                }
+            },
+
+            // ── Leads helpers + derived lists ────────────────────────────────
+            get filteredLeads() {
+                const query = String(this.leadsSearch || '').trim().toLowerCase();
+                const filter = this.leadFilter || 'All';
+                return (Array.isArray(this.leads) ? this.leads : []).filter((lead) => {
+                    if (!lead) return false;
+                    if (filter === '🔥 Hot') {
+                        if (lead.temp !== 'Hot') return false;
+                    } else if (filter !== 'All') {
+                        if (String(lead.industry || '').toLowerCase() !== filter.toLowerCase()) return false;
+                    }
+                    if (!query) return true;
+                    const haystack = [
+                        lead.name,
+                        lead.company,
+                        lead.role,
+                        lead.city,
+                        lead.industry,
+                        lead.note,
+                        ...((lead.phones || []).map((phone) => phone && phone.number))
+                    ].map((value) => String(value || '').toLowerCase()).join(' ');
+                    return haystack.includes(query);
+                });
+            },
+
+            get detailLead() {
+                if (!this.detailLeadId) return null;
+                return (this.leads || []).find((lead) => lead.id === this.detailLeadId) || null;
+            },
+
+            get pendingDeleteLead() {
+                if (!this.pendingDeleteId) return null;
+                return (this.leads || []).find((lead) => lead.id === this.pendingDeleteId) || null;
+            },
+
+            openLeadDetail(lead) {
+                if (!lead) return;
+                this.detailLeadId = lead.id || '';
+            },
+
+            closeLeadDetail() {
+                this.detailLeadId = '';
+                this.confirmDeleteOpen = false;
+                this.pendingDeleteId = '';
+            },
+
+            requestDeleteLead(lead) {
+                if (!lead) return;
+                this.pendingDeleteId = lead.id || '';
+                this.confirmDeleteOpen = true;
+            },
+
+            cancelDeleteLead() {
+                this.confirmDeleteOpen = false;
+                this.pendingDeleteId = '';
+            },
+
+            confirmDeleteLead() {
+                const id = this.pendingDeleteId;
+                if (!id) return;
+                const before = this.leads.length;
+                this.leads = this.leads.filter((lead) => lead.id !== id);
+                if (this.leads.length < before && this.newLeadsSinceBackup > 0) {
+                    this.newLeadsSinceBackup = Math.max(0, this.newLeadsSinceBackup - 1);
+                }
+                this.persist();
+                this.confirmDeleteOpen = false;
+                this.pendingDeleteId = '';
+                this.detailLeadId = '';
+                this.toast('Lead deleted.', 'success');
+            },
+
+            primaryPhone(lead, preferWhatsApp) {
+                const phones = (lead && Array.isArray(lead.phones)) ? lead.phones : [];
+                if (preferWhatsApp !== false) {
+                    const wa = phones.find((phone) => phone && phone.type === 'whatsapp' && Core.normalizePhoneDigits(phone.number));
+                    if (wa) return wa;
+                }
+                return phones.find((phone) => phone && Core.normalizePhoneDigits(phone.number)) || phones[0] || null;
+            },
+
+            primaryPhoneLabel(lead) {
+                const phone = this.primaryPhone(lead, true);
+                return phone && phone.number ? phone.number : 'No phone';
+            },
+
+            telHref(lead) {
+                const phone = this.primaryPhone(lead, false);
+                const raw = phone && phone.number ? phone.number : '';
+                return raw ? `tel:${raw.replace(/[^\d+]/g, '')}` : '#';
+            },
+
+            whatsAppHref(lead) {
+                const phone = this.primaryPhone(lead, true);
+                const digits = phone ? Core.normalizePhoneDigits(phone.number) : '';
+                return digits.length === 10 ? `https://wa.me/91${digits}` : '';
+            },
+
+            leadMetaLine(lead) {
+                const bits = [];
+                if (lead.city) bits.push(lead.city);
+                if (lead.industry) bits.push(lead.industry);
+                if (lead.status === 'Done') bits.push('Done');
+                else if (lead.nextFollowUp) bits.push(`Follow-up ${lead.nextFollowUp}`);
+                return bits.join(' · ') || this.primaryPhoneLabel(lead);
+            },
+
+            // ── Follow-ups ───────────────────────────────────────────────────
+            get todayKey() {
+                return Core.todayDateKey(new Date());
+            },
+
+            get followUpBuckets() {
+                const today = Core.todayDateKey(new Date());
+                const overdue = [];
+                const todayList = [];
+                const upcoming = [];
+                for (const lead of (this.leads || [])) {
+                    if (!lead || !lead.nextFollowUp) continue;
+                    if (lead.status === 'Done') {
+                        upcoming.push(lead);
+                    } else if (lead.nextFollowUp < today) {
+                        overdue.push(lead);
+                    } else if (lead.nextFollowUp === today) {
+                        todayList.push(lead);
+                    } else {
+                        upcoming.push(lead);
+                    }
+                }
+                const sorter = (a, b) => String(a.nextFollowUp || '').localeCompare(String(b.nextFollowUp || ''));
+                overdue.sort(sorter);
+                todayList.sort(sorter);
+                upcoming.sort(sorter);
+                return { overdue, today: todayList, upcoming };
+            },
+
+            get followUpBadgeCount() {
+                const buckets = this.followUpBuckets;
+                return buckets.overdue.length + buckets.today.length;
+            },
+
+            followUpLabel(lead) {
+                if (!lead) return '';
+                if (lead.status === 'Done') return 'Completed';
+                if (!lead.nextFollowUp) return 'No date';
+                const today = Core.todayDateKey(new Date());
+                if (lead.nextFollowUp < today) return `Overdue · ${lead.nextFollowUp}`;
+                if (lead.nextFollowUp === today) return 'Today';
+                return lead.nextFollowUp;
+            },
+
+            markLeadDone(lead) {
+                if (!lead) return;
+                lead.status = 'Done';
+                lead.nextFollowUp = null;
+                lead.lastContacted = new Date().toISOString();
+                this.persist();
+                this.toast('Marked done.', 'success');
+            },
+
+            // ── OCR worker ───────────────────────────────────────────────────
+            initWorker() {
+                if (this._worker || typeof Worker === 'undefined') return;
+                this.ocrStatus = 'LOADING';
+                this.ocrError = '';
+                this.workerFailed = false;
+                this._readyPromise = new Promise((resolve, reject) => {
+                    this._resolveReady = resolve;
+                    this._rejectReady = reject;
+                });
+                this._readyPromise.catch(() => {});
+                try {
+                    this._worker = new Worker('./ocr.worker.js');
+                    this._worker.onmessage = (event) => this.handleWorkerMessage(event);
+                    this._worker.onerror = (err) => {
+                        this.workerFailed = true;
+                        this.workerReady = false;
+                        this.ocrStatus = 'ERROR';
+                        this.ocrError = err && err.message ? err.message : 'OCR worker failed to start.';
+                        const error = new Error(this.ocrError);
+                        if (this._rejectReady) this._rejectReady(error);
+                        this._resolveReady = null;
+                        this._rejectReady = null;
+                        if (this._pendingOcr) {
+                            this._pendingOcr.reject(error);
+                            this._pendingOcr = null;
+                        }
+                    };
+                    this._worker.postMessage({ type: 'INIT', payload: {} });
+                } catch (err) {
+                    this.workerFailed = true;
+                    this.ocrStatus = 'ERROR';
+                    this.ocrError = err && err.message ? err.message : 'Unable to start OCR worker.';
+                    if (this._rejectReady) this._rejectReady(new Error(this.ocrError));
+                    this._resolveReady = null;
+                    this._rejectReady = null;
+                }
+            },
+
+            retryOcrWorker() {
+                if (this._worker) {
+                    try { this._worker.terminate(); } catch (_err) { /* ignore */ }
+                }
+                this._worker = null;
+                this._pendingOcr = null;
+                this.workerReady = false;
+                this.workerFailed = false;
+                this.ocrStatus = 'IDLE';
+                this.ocrError = '';
+                this.initWorker();
+            },
+
+            handleWorkerMessage(event) {
+                const msg = event && event.data ? event.data : {};
+                const status = String(msg.status || msg.type || '').toUpperCase();
+                const payload = msg.payload && typeof msg.payload === 'object' ? msg.payload : msg;
+                if (status === 'INIT_PROGRESS') return;
+                if (status === 'READY' || status === 'INIT_COMPLETE') {
+                    this.workerReady = true;
+                    this.ocrStatus = 'READY';
+                    if (this._resolveReady) this._resolveReady();
+                    this._resolveReady = null;
+                    this._rejectReady = null;
+                    return;
+                }
+                if (status === 'COMPLETE') {
+                    this.ocrStatus = 'COMPLETE';
+                    const pending = this._pendingOcr;
+                    this._pendingOcr = null;
+                    if (pending) pending.resolve(payload);
+                    return;
+                }
+                if (status === 'ERROR') {
+                    this.ocrStatus = 'ERROR';
+                    this.ocrError = payload.message || msg.message || 'OCR processing error.';
+                    const pending = this._pendingOcr;
+                    this._pendingOcr = null;
+                    if (pending) pending.reject(new Error(this.ocrError));
+                    return;
+                }
+                if (status) this.ocrStatus = status;
+            },
+
+            async ensureWorkerReady() {
+                if (this.workerReady) return;
+                if (!this._readyPromise) this.initWorker();
+                await this._readyPromise;
+            },
+
+            runOcrImageData(imageData) {
+                return this.ensureWorkerReady().then(() => new Promise((resolve, reject) => {
+                    if (!this._worker || !this.workerReady) {
+                        reject(new Error('OCR worker is not ready.'));
+                        return;
+                    }
+                    this.ocrStatus = 'RUNNING';
+                    this._pendingOcr = { resolve, reject };
+                    try {
+                        this._worker.postMessage({ type: 'RUN_OCR', payload: { imageData } });
+                    } catch (err) {
+                        this._pendingOcr = null;
+                        reject(err);
+                    }
+                }));
+            },
+
+            async imageFileToImageData(file) {
+                const bitmap = await createImageBitmap(file);
+                try {
+                    const maxSide = 1280;
+                    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+                    const width = Math.max(1, Math.round(bitmap.width * scale));
+                    const height = Math.max(1, Math.round(bitmap.height * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const context = canvas.getContext('2d', { willReadFrequently: true });
+                    if (!context) throw new Error('Could not prepare image for OCR.');
+                    context.drawImage(bitmap, 0, 0, width, height);
+                    return context.getImageData(0, 0, width, height);
+                } finally {
+                    if (typeof bitmap.close === 'function') bitmap.close();
+                }
+            },
+
+            readFileAsDataUrl(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result || ''));
+                    reader.onerror = () => reject(reader.error || new Error('Could not read image file.'));
+                    reader.readAsDataURL(file);
+                });
+            },
+
+            applyOcrTextForSide(side, text) {
+                const cleanText = typeof text === 'string' ? text : '';
+                if (side === 'front') this.frontText = cleanText;
+                else this.backText = cleanText;
+            },
+
+            async finishOcrForSide(side, previewDataUrl, imageData) {
+                if (previewDataUrl) {
+                    if (side === 'front') this.frontPreview = previewDataUrl;
+                    else this.backPreview = previewDataUrl;
+                }
+                const response = await this.runOcrImageData(imageData);
+                const text = typeof response.text === 'string'
+                    ? response.text
+                    : (response.lead && typeof response.lead.rawText === 'string' ? response.lead.rawText : '');
+                this.applyOcrTextForSide(side, text);
+                this.ocrStatus = 'COMPLETE';
+                if (side === 'front' && !this.backText) {
+                    this.scanSide = 'back';
+                    this.toast('Front side scanned. Add the back side or continue to review.', 'success');
+                } else {
+                    this.openReviewFromTexts();
+                }
+            },
+
+            async processScanFile(event) {
+                const file = event && event.target && event.target.files ? event.target.files[0] : null;
+                if (!file || this.scanBusy) return;
+                this.scanBusy = true;
+                this.ocrError = '';
+                const side = this.scanSide;
+                try {
+                    const preview = await this.readFileAsDataUrl(file);
+                    const imageData = await this.imageFileToImageData(file);
+                    await this.finishOcrForSide(side, preview, imageData);
+                } catch (err) {
+                    this.ocrStatus = 'ERROR';
+                    this.ocrError = err && err.message ? err.message : 'Could not scan this card.';
+                    this.toast(this.ocrError, 'error');
+                } finally {
+                    this.scanBusy = false;
+                    if (event && event.target) event.target.value = '';
+                }
+            },
+
+            openUploadCardPicker() {
+                if (this.scanBusy) return;
+                const input = this.$refs && this.$refs.scanUploadInput ? this.$refs.scanUploadInput : document.getElementById('scan-upload-input');
+                if (input && typeof input.click === 'function') input.click();
+            },
+
+            openCameraCapture() {
+                if (this.scanBusy) return;
+                const input = this.$refs && this.$refs.scanCameraInput ? this.$refs.scanCameraInput : document.getElementById('scan-camera-input');
+                if (input && typeof input.click === 'function') input.click();
+            },
+
+            async captureShutter() {
+                if (this.scanBusy) return;
+                if (this.cameraActive && this.$refs && this.$refs.scanVideo) {
+                    const video = this.$refs.scanVideo;
+                    if (video.videoWidth > 0 && video.videoHeight > 0) {
+                        this.scanBusy = true;
+                        this.ocrError = '';
+                        const side = this.scanSide;
+                        try {
+                            const maxSide = 1280;
+                            const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+                            const width = Math.max(1, Math.round(video.videoWidth * scale));
+                            const height = Math.max(1, Math.round(video.videoHeight * scale));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = width;
+                            canvas.height = height;
+                            const context = canvas.getContext('2d', { willReadFrequently: true });
+                            if (!context) throw new Error('Could not capture camera frame.');
+                            context.drawImage(video, 0, 0, width, height);
+                            const preview = canvas.toDataURL('image/jpeg', 0.85);
+                            const imageData = context.getImageData(0, 0, width, height);
+                            await this.finishOcrForSide(side, preview, imageData);
+                            return;
+                        } catch (err) {
+                            this.ocrStatus = 'ERROR';
+                            this.ocrError = err && err.message ? err.message : 'Could not scan camera frame.';
+                            this.toast(this.ocrError, 'error');
+                            return;
+                        } finally {
+                            this.scanBusy = false;
+                        }
+                    }
+                }
+                this.openCameraCapture();
+            },
+
+            async startScanCamera(silent) {
+                if (this.cameraActive || this._cameraStarting) return this.cameraActive;
+                if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                    if (!silent) this.toast('Camera not available — use Upload card.', 'warn');
+                    return false;
+                }
+                this._cameraStarting = true;
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                    this.cameraStream = stream;
+                    this.cameraActive = true;
+                    this.runNextTick(() => {
+                        const video = this.$refs && this.$refs.scanVideo;
+                        if (video) video.srcObject = stream;
+                    });
+                    return true;
+                } catch (_err) {
+                    if (!silent) this.toast('Camera unavailable — use Upload card.', 'warn');
+                    return false;
+                } finally {
+                    this._cameraStarting = false;
+                }
+            },
+
+            stopScanCamera() {
+                if (this.cameraStream && typeof this.cameraStream.getTracks === 'function') {
+                    this.cameraStream.getTracks().forEach((track) => {
+                        try { track.stop(); } catch (_err) { /* ignore */ }
+                    });
+                }
+                this.cameraStream = null;
+                this.cameraActive = false;
+                this.torchOn = false;
+                const video = this.$refs && this.$refs.scanVideo;
+                if (video) video.srcObject = null;
+            },
+
+            async toggleTorch() {
+                if (this.torchOn) {
+                    try {
+                        const track = this._activeVideoTrack();
+                        if (track && typeof track.applyConstraints === 'function') {
+                            await track.applyConstraints({ advanced: [{ torch: false }] });
+                        }
+                    } catch (_err) { /* ignore */ }
+                    this.torchOn = false;
+                    return;
+                }
+                if (!this.cameraActive) {
+                    const started = await this.startScanCamera(true);
+                    if (!started) {
+                        this.toast('Torch needs camera access. Use Upload card instead.', 'warn');
+                        return;
+                    }
+                }
+                const track = this._activeVideoTrack();
+                const capabilities = track && typeof track.getCapabilities === 'function' ? track.getCapabilities() : null;
+                if (!track || !capabilities || !capabilities.torch) {
+                    this.toast('Torch is not supported on this device.', 'warn');
+                    return;
+                }
+                try {
+                    await track.applyConstraints({ advanced: [{ torch: true }] });
+                    this.torchOn = true;
+                } catch (_err) {
+                    this.toast('Could not switch on the torch.', 'warn');
+                }
+            },
+
+            _activeVideoTrack() {
+                if (!this.cameraStream || typeof this.cameraStream.getVideoTracks !== 'function') return null;
+                const tracks = this.cameraStream.getVideoTracks();
+                return tracks && tracks.length ? tracks[0] : null;
+            },
+
+            switchScanSide(side) {
+                if (side !== 'front' && side !== 'back') return;
+                this.scanSide = side;
+            },
+
+            continueToReview() {
+                this.openReviewFromTexts();
+            },
+
+            parseRawPaste() {
+                this.frontText = String(this.rawFrontText || '');
+                this.backText = String(this.rawBackText || '');
+                this.rawPasteOpen = false;
+                this.openReviewFromTexts();
+            },
+
+            resetScan() {
+                this.stopScanCamera();
+                this.frontPreview = '';
+                this.backPreview = '';
+                this.frontText = '';
+                this.backText = '';
+                this.rawFrontText = '';
+                this.rawBackText = '';
+                this.scanSide = 'front';
+                this.ocrError = '';
+                this.ocrStatus = this.workerReady ? 'READY' : 'IDLE';
+            },
+
+            // ── OCR Review ───────────────────────────────────────────────────
+            openReviewFromTexts() {
+                const parsed = Core.parseIndianVisitingCard(this.frontText || '', this.backText || '');
+                const phones = (parsed.phones && parsed.phones.length > 0)
+                    ? parsed.phones.map((phone) => ({ number: phone.number, type: phone.type }))
+                    : [{ number: '', type: 'whatsapp' }];
+                this.review = {
+                    id: '',
+                    name: parsed.name || '',
+                    role: parsed.role || '',
+                    company: parsed.company || '',
+                    phones,
+                    email: parsed.email || '',
+                    website: parsed.website || '',
+                    gstin: parsed.gstin || '',
+                    address: parsed.address || '',
+                    city: parsed.city || '',
+                    industry: '',
+                    temp: 'Warm',
+                    note: '',
+                    status: 'Pending',
+                    nextFollowUp: null,
+                    createdAt: new Date().toISOString(),
+                    lastContacted: null
+                };
+                this.reviewAllowDuplicate = false;
+                this.reviewPreviewsOpen = true;
+                this.reviewMoreOpen = Boolean(parsed.email || parsed.website || parsed.gstin || parsed.address);
+                this.reviewDuplicateFlash = false;
+                this.reviewMicActive = false;
+                this.reviewNoteStatus = '';
+                this.currentView = 'review';
+                this.activeTab = 'scan';
+                this.stopScanCamera();
+            },
+
+            get duplicateLead() {
+                if (this.reviewAllowDuplicate || !Core) return null;
+                const pool = (this.leads || []).filter((lead) => !this.review.id || lead.id !== this.review.id);
+                return Core.findDuplicateLead(this.review, pool);
+            },
+
+            get reviewNameWarning() {
+                const value = String(this.review.name || '').trim();
+                return value.length < 2;
+            },
+
+            get reviewPhoneWarning() {
+                const phones = Array.isArray(this.review.phones) ? this.review.phones : [];
+                return !phones.some((phone) => phone && Core.normalizePhoneDigits(phone.number).length >= 10);
+            },
+
+            addReviewPhone() {
+                const hasWhatsApp = (this.review.phones || []).some((phone) => phone && phone.type === 'whatsapp' && String(phone.number || '').trim());
+                this.review.phones.push({ number: '', type: hasWhatsApp ? 'call' : 'whatsapp' });
+            },
+
+            removeReviewPhone(index) {
+                if (!Array.isArray(this.review.phones)) return;
+                const removed = this.review.phones[index];
+                this.review.phones.splice(index, 1);
+                if (this.review.phones.length === 0) {
+                    this.review.phones.push({ number: '', type: 'whatsapp' });
+                    return;
+                }
+                if (removed && removed.type === 'whatsapp' && !this.review.phones.some((phone) => phone.type === 'whatsapp')) {
+                    this.review.phones[0].type = 'whatsapp';
+                }
+            },
+
+            setReviewPhoneType(index, type) {
+                if (!['whatsapp', 'call', 'office'].includes(type)) return;
+                (this.review.phones || []).forEach((phone, i) => {
+                    if (!phone) return;
+                    if (i === index) phone.type = type;
+                    else if (type === 'whatsapp' && phone.type === 'whatsapp') phone.type = 'call';
+                });
+            },
+
+            chooseIndustry(value) {
+                this.review.industry = this.review.industry === value ? '' : value;
+            },
+
+            chooseTemp(value) {
+                this.review.temp = value;
+            },
+
+            toggleReviewPreviews() {
+                this.reviewPreviewsOpen = !this.reviewPreviewsOpen;
+            },
+
+            toggleNoteMic() {
+                const SpeechRecognitionCtor = globalScope.SpeechRecognition || globalScope.webkitSpeechRecognition;
+                if (!SpeechRecognitionCtor) {
+                    this.reviewNoteStatus = 'Voice input is not supported in this browser — type your note.';
+                    return;
+                }
+                if (this.reviewMicActive && this._recognition) {
+                    try { this._recognition.stop(); } catch (_err) { /* ignore */ }
+                    this.reviewMicActive = false;
+                    this.reviewNoteStatus = 'Voice input stopped.';
+                    return;
+                }
+                try {
+                    const recognition = new SpeechRecognitionCtor();
+                    recognition.lang = 'en-IN';
+                    recognition.interimResults = false;
+                    recognition.continuous = false;
+                    recognition.onstart = () => {
+                        this.reviewMicActive = true;
+                        this.reviewNoteStatus = 'Listening…';
+                    };
+                    recognition.onresult = (event) => {
+                        const results = event && event.results ? Array.from(event.results) : [];
+                        const transcript = results
+                            .map((result) => (result && result[0] && result[0].transcript) ? result[0].transcript : '')
+                            .join(' ')
+                            .trim();
+                        if (transcript) {
+                            this.review.note = this.review.note ? `${this.review.note} ${transcript}` : transcript;
+                            this.reviewNoteStatus = 'Note captured.';
+                        }
+                    };
+                    recognition.onerror = (event) => {
+                        this.reviewMicActive = false;
+                        this.reviewNoteStatus = `Voice input unavailable (${(event && event.error) || 'error'}) — type your note.`;
+                    };
+                    recognition.onend = () => {
+                        this.reviewMicActive = false;
+                    };
+                    this._recognition = recognition;
+                    recognition.start();
+                } catch (_err) {
+                    this.reviewMicActive = false;
+                    this.reviewNoteStatus = 'Could not start voice input — type your note.';
+                }
+            },
+
+            buildLeadFromReview() {
+                const source = this.review || {};
+                const phones = Core.normalizePhoneList((source.phones || []).filter((phone) => phone && String(phone.number || '').trim()));
+                const existing = source.id ? (this.leads || []).find((lead) => lead.id === source.id) : null;
+                return Core.normalizeV2Lead({
+                    id: source.id || '',
+                    name: source.name,
+                    role: source.role,
+                    company: source.company,
+                    phones,
+                    email: source.email,
+                    website: source.website,
+                    gstin: source.gstin,
+                    address: source.address,
+                    city: source.city,
+                    industry: source.industry,
+                    temp: source.temp,
+                    note: source.note,
+                    status: source.status || 'Pending',
+                    nextFollowUp: source.nextFollowUp || null,
+                    createdAt: source.createdAt || (existing && existing.createdAt) || new Date().toISOString(),
+                    lastContacted: source.lastContacted || (existing && existing.lastContacted) || null
+                });
+            },
+
+            resetReview() {
+                if (this._recognition) {
+                    try { this._recognition.stop(); } catch (_err) { /* ignore */ }
+                    this._recognition = null;
+                }
+                this.reviewMicActive = false;
+                this.reviewNoteStatus = '';
+                this.review = createEmptyReview();
+                this.reviewAllowDuplicate = false;
+                this.reviewDuplicateFlash = false;
+                this.reviewSaving = false;
+                this.reviewPreviewsOpen = true;
+                this.reviewMoreOpen = false;
+            },
+
+            saveReview(openWhatsApp) {
+                if (this.reviewSaving) return null;
+                if (this.duplicateLead && !this.reviewAllowDuplicate) {
+                    this.reviewDuplicateFlash = true;
+                    this.toast('Possible duplicate found — Merge & Update or Save as New.', 'warn');
+                    setTimeout(() => { this.reviewDuplicateFlash = false; }, 1200);
+                    return null;
+                }
+                this.reviewSaving = true;
+                try {
+                    const lead = this.buildLeadFromReview();
+                    const index = (this.leads || []).findIndex((item) => item.id === lead.id);
+                    if (index >= 0) {
+                        const next = this.leads.slice();
+                        next.splice(index, 1, lead);
+                        this.leads = next;
+                    } else {
+                        this.leads = [lead, ...this.leads];
+                        this.newLeadsSinceBackup = Number(this.newLeadsSinceBackup || 0) + 1;
+                    }
+                    this.persist();
+                    this.reviewSaving = false;
+                    this.resetReview();
+                    this.currentView = 'leads';
+                    this.activeTab = 'leads';
+                    if (openWhatsApp) {
+                        this.openWhatsAppSheet(lead);
+                    } else {
+                        this.toast(`Saved ${lead.name || 'lead'}.`, 'success');
+                    }
+                    return lead;
+                } catch (_err) {
+                    this.reviewSaving = false;
+                    this.toast('Could not save this lead.', 'error');
+                    return null;
+                }
+            },
+
+            saveAndWhatsApp() {
+                return this.saveReview(true);
+            },
+
+            mergeDuplicate() {
+                const match = this.duplicateLead;
+                if (!match) return null;
+                const incoming = this.buildLeadFromReview();
+                const existingPhones = Array.isArray(match.phones) ? match.phones : [];
+                const combinedPhones = [];
+                const seen = new Set();
+                for (const phone of [...(incoming.phones || []), ...existingPhones]) {
+                    if (!phone || !String(phone.number || '').trim()) continue;
+                    const key = Core.normalizePhoneDigits(phone.number);
+                    if (!key || seen.has(key)) continue;
+                    seen.add(key);
+                    combinedPhones.push({ number: phone.number, type: phone.type });
+                }
+                const notes = [];
+                [match.note, incoming.note].forEach((noteText) => {
+                    const value = String(noteText || '').trim();
+                    if (value && !notes.includes(value)) notes.push(value);
+                });
+                const merged = Core.normalizeV2Lead({
+                    id: match.id,
+                    name: incoming.name || match.name,
+                    role: incoming.role || match.role,
+                    company: incoming.company || match.company,
+                    phones: Core.normalizePhoneList(combinedPhones),
+                    email: incoming.email || match.email,
+                    website: incoming.website || match.website,
+                    gstin: incoming.gstin || match.gstin,
+                    address: incoming.address || match.address,
+                    city: incoming.city || match.city,
+                    industry: incoming.industry || match.industry,
+                    temp: incoming.temp || match.temp,
+                    note: notes.join('\n'),
+                    status: match.status === 'Done' ? match.status : (incoming.status || match.status),
+                    nextFollowUp: incoming.nextFollowUp || match.nextFollowUp,
+                    createdAt: match.createdAt || incoming.createdAt,
+                    lastContacted: match.lastContacted || incoming.lastContacted
+                });
+                this.leads = (this.leads || []).map((lead) => lead.id === match.id ? merged : lead);
+                this.persist();
+                this.resetReview();
+                this.currentView = 'leads';
+                this.activeTab = 'leads';
+                this.toast(`Merged into ${merged.name || 'existing lead'}.`, 'success');
+                return merged;
+            },
+
+            saveAsNewFromDuplicate() {
+                this.reviewAllowDuplicate = true;
+                return this.saveReview(false);
+            },
+
+            // ── WhatsApp sheet ───────────────────────────────────────────────
+            get waLead() {
+                if (!this.waLeadId) return null;
+                return (this.leads || []).find((lead) => lead.id === this.waLeadId) || null;
+            },
+
+            openWhatsAppFromDetail(lead) {
+                if (!lead) return;
+                const id = lead.id || '';
+                this.openWhatsAppSheet(lead);
+                this.closeLeadDetail();
+                this.waLeadId = id;
+            },
+
+            openWhatsAppSheet(lead) {
+                if (!lead) return;
+                this.waLeadId = lead.id || '';
+                const firstTemplate = this.templates && this.templates.length ? this.templates[0] : null;
+                this.waTemplateId = firstTemplate ? firstTemplate.id : '';
+                this.waMessage = firstTemplate ? Core.interpolateTemplate(firstTemplate.text, lead) : '';
+                this.waStage = 'compose';
+                this.waManageOpen = false;
+                this.lastWaUrl = '';
+                this.waSheetOpen = true;
+                this.stopScanCamera();
+            },
+
+            closeWhatsAppSheet() {
+                this.waSheetOpen = false;
+                this.waManageOpen = false;
+                this.waStage = 'compose';
+            },
+
+            selectWaTemplate(templateId) {
+                const template = (this.templates || []).find((item) => item.id === templateId);
+                if (!template) return;
+                this.waTemplateId = template.id;
+                const lead = this.waLead;
+                if (lead) this.waMessage = Core.interpolateTemplate(template.text, lead);
+            },
+
+            insertWaToken(token) {
+                if (!token) return;
+                const base = String(this.waMessage || '');
+                this.waMessage = base ? `${base} ${token}` : token;
+            },
+
+            editTemplateFromWa(template) {
+                this.openTemplateEditor(template);
+            },
+
+            addTemplateFromWa() {
+                this.openTemplateEditor(null);
+            },
+
+            deleteTemplateFromWa(template) {
+                if (!template) return;
+                this.deleteTemplate(template.id);
+            },
+
+            async copyWaMessage() {
+                const text = String(this.waMessage || '');
+                let copied = false;
+                try {
+                    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                        await navigator.clipboard.writeText(text);
+                        copied = true;
+                    }
+                } catch (_err) {
+                    copied = false;
+                }
+                if (!copied) {
+                    try {
+                        const helper = document.createElement('textarea');
+                        helper.value = text;
+                        helper.setAttribute('readonly', '');
+                        helper.style.position = 'fixed';
+                        helper.style.top = '-1000px';
+                        helper.style.opacity = '0';
+                        document.body.appendChild(helper);
+                        helper.select();
+                        copied = Boolean(document.execCommand && document.execCommand('copy'));
+                        document.body.removeChild(helper);
+                    } catch (_err) {
+                        copied = false;
+                    }
+                }
+                this.toast(copied ? 'Message copied.' : 'Copy unavailable — select the text and copy manually.', copied ? 'success' : 'warn');
+            },
+
+            openWhatsAppChat() {
+                const lead = this.waLead;
+                if (!lead) return;
+                const url = Core.buildWhatsAppUrl(lead, this.waMessage);
+                if (!url) {
+                    this.toast('Add a 10-digit mobile number before opening WhatsApp.', 'warn');
+                    return;
+                }
+                this.lastWaUrl = url;
+                if (lead.status === 'Pending') lead.status = 'Contacted';
+                lead.lastContacted = new Date().toISOString();
+                this.persist();
+                this.waStage = 'stamp';
+                try {
+                    globalScope.open(url, '_blank', 'noopener,noreferrer');
+                } catch (_err) { /* popup blocked is non-fatal */ }
+            },
+
+            stampFollowUp(kind) {
+                const lead = this.waLead;
+                if (!lead) return;
+                if (kind === 'done') {
+                    lead.status = 'Done';
+                    lead.nextFollowUp = null;
+                } else {
+                    const days = kind === 'tomorrow' ? 1 : kind === '3days' ? 3 : 7;
+                    lead.nextFollowUp = Core.addDaysDateKey(days, new Date());
+                    if (lead.status === 'Pending' || lead.status === 'Done') lead.status = 'Contacted';
+                }
+                lead.lastContacted = lead.lastContacted || new Date().toISOString();
+                this.persist();
+                const savedMessage = kind === 'done'
+                    ? `${lead.name || 'Lead'} marked as done.`
+                    : `Follow-up set for ${lead.nextFollowUp}.`;
+                this.waSheetOpen = false;
+                this.waStage = 'compose';
+                this.waManageOpen = false;
+                this.toast(savedMessage, 'success');
+            },
+
+            // ── Shared template manager ──────────────────────────────────────
+            get selectedFollowTemplate() {
+                if (!this.templates || this.templates.length === 0) return null;
+                return this.templates.find((tpl) => tpl.id === this.selectedFollowTemplateId) || this.templates[0];
+            },
+            selectedFollowTemplateId: '',
+
+            selectFollowTemplate(templateId) {
+                this.selectedFollowTemplateId = templateId;
+            },
+
+            openTemplateEditor(template) {
+                if (template && typeof template === 'object') {
+                    this.templateDraft = {
+                        id: template.id,
+                        step: Number(template.step) || 0,
+                        label: template.label || '',
+                        text: template.text || '',
+                        isNew: false
+                    };
+                } else {
+                    const maxStep = (this.templates || []).reduce((max, tpl) => Math.max(max, Number(tpl.step) || 0), 0);
+                    const nextStep = maxStep + 1;
+                    this.templateDraft = {
+                        id: '',
+                        step: nextStep,
+                        label: `Day ${nextStep} — New Template`,
+                        text: 'Hi {FirstName}, ',
+                        isNew: true
+                    };
+                }
+                this.templateEditorOpen = true;
+            },
+
+            closeTemplateEditor() {
+                this.templateEditorOpen = false;
+            },
+
+            insertEditorToken(token) {
+                if (!token) return;
+                const base = String(this.templateDraft.text || '');
+                this.templateDraft.text = base ? `${base} ${token}` : token;
+            },
+
+            saveTemplate() {
+                const label = String(this.templateDraft.label || '').trim();
+                const text = String(this.templateDraft.text || '').trim();
+                const stepNumber = Number(this.templateDraft.step);
+                if (!label) {
+                    this.toast('Give the template a short label.', 'warn');
+                    return;
+                }
+                if (!text) {
+                    this.toast('Add message text for the template.', 'warn');
+                    return;
+                }
+                let saved;
+                if (this.templateDraft.id) {
+                    const existing = (this.templates || []).find((tpl) => tpl.id === this.templateDraft.id);
+                    if (existing) {
+                        saved = Object.assign({}, existing, {
+                            step: Number.isFinite(stepNumber) ? stepNumber : existing.step,
+                            label,
+                            text
+                        });
+                    }
+                    this.templates = this.templates.map((tpl) => tpl.id === this.templateDraft.id ? saved : tpl);
+                } else {
+                    saved = {
+                        id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                        step: Number.isFinite(stepNumber) ? stepNumber : 0,
+                        label,
+                        text
+                    };
+                    this.templates = [...this.templates, saved];
+                }
+                this.templates = this.templates.slice().sort((a, b) => Number(a.step) - Number(b.step));
+                if (!this.selectedFollowTemplateId && this.templates.length) {
+                    this.selectedFollowTemplateId = this.templates[0].id;
+                }
+                if (this.waTemplateId && saved && this.waTemplateId === saved.id) {
+                    const lead = this.waLead;
+                    if (lead) this.waMessage = Core.interpolateTemplate(saved.text, lead);
+                }
+                this.persist();
+                this.templateEditorOpen = false;
+                this.toast('Template saved.', 'success');
+            },
+
+            deleteTemplate(id) {
+                if (!id) return false;
+                if (!Array.isArray(this.templates) || this.templates.length <= 1) {
+                    this.toast('Keep at least one template.', 'warn');
+                    return false;
+                }
+                const existing = this.templates.find((tpl) => tpl.id === id);
+                this.templates = this.templates.filter((tpl) => tpl.id !== id);
+                if (this.selectedFollowTemplateId === id) {
+                    this.selectedFollowTemplateId = this.templates[0] ? this.templates[0].id : '';
+                }
+                if (this.waTemplateId === id) {
+                    const nextTemplate = this.templates[0];
+                    this.waTemplateId = nextTemplate ? nextTemplate.id : '';
+                    const lead = this.waLead;
+                    if (nextTemplate && lead) this.waMessage = Core.interpolateTemplate(nextTemplate.text, lead);
+                }
+                if (this.templateDraft && this.templateDraft.id === id) this.templateEditorOpen = false;
+                this.persist();
+                this.toast(`Deleted ${existing ? existing.label : 'template'}.`, 'success');
+                return true;
+            },
+
+            deleteTemplateFromEditor() {
+                if (!this.templateDraft || !this.templateDraft.id) {
+                    this.templateEditorOpen = false;
+                    return;
+                }
+                this.deleteTemplate(this.templateDraft.id);
+            },
+
+            async copyToken(token) {
+                if (!token) return;
+                let copied = false;
+                try {
+                    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                        await navigator.clipboard.writeText(token);
+                        copied = true;
+                    }
+                } catch (_err) {
+                    copied = false;
+                }
+                if (!copied) {
+                    try {
+                        const helper = document.createElement('textarea');
+                        helper.value = token;
+                        helper.setAttribute('readonly', '');
+                        helper.style.position = 'fixed';
+                        helper.style.top = '-1000px';
+                        helper.style.opacity = '0';
+                        document.body.appendChild(helper);
+                        helper.select();
+                        copied = Boolean(document.execCommand && document.execCommand('copy'));
+                        document.body.removeChild(helper);
+                    } catch (_err) {
+                        copied = false;
+                    }
+                }
+                this.toast(copied ? `Copied ${token}` : `Token: ${token}`, copied ? 'success' : 'info');
+            },
+
+            // ── Settings / backup ────────────────────────────────────────────
+            get needsBackupAlert() {
+                if (!this.lastBackupAt) return true;
+                if (Number(this.newLeadsSinceBackup || 0) >= 5) return true;
+                const stamp = Date.parse(this.lastBackupAt);
+                if (!Number.isFinite(stamp)) return true;
+                return (Date.now() - stamp) >= 7 * 24 * 60 * 60 * 1000;
+            },
+
+            get storageBytes() {
+                if (!Core) return 0;
+                return Core.storageByteSize({
+                    leads: this.leads,
+                    templates: this.templates,
+                    lastBackupAt: this.lastBackupAt,
+                    newLeadsSinceBackup: this.newLeadsSinceBackup
+                });
+            },
+
+            get storageKbLabel() {
+                const kb = this.storageBytes / 1024;
+                return `${kb < 10 ? kb.toFixed(2) : kb.toFixed(1)} KB`;
+            },
+
+            get lastBackupLabel() {
+                if (!this.lastBackupAt) return 'Never';
+                const date = new Date(this.lastBackupAt);
+                if (Number.isNaN(date.getTime())) return 'Unknown';
+                return date.toLocaleString();
+            },
+
+            get backupAgeLabel() {
+                if (!this.lastBackupAt) return 'No local backup yet';
+                const stamp = Date.parse(this.lastBackupAt);
+                if (!Number.isFinite(stamp)) return 'Unknown backup age';
+                const days = Math.floor((Date.now() - stamp) / (24 * 60 * 60 * 1000));
+                if (days <= 0) return 'Backed up today';
+                if (days === 1) return 'Backed up 1 day ago';
+                return `Backed up ${days} days ago`;
+            },
+
+            openSettings() {
+                this.settingsOpen = true;
+                this.restorePreview = null;
+                this.checkPwaHealth();
+            },
+
+            closeSettings() {
+                this.settingsOpen = false;
+            },
+
+            downloadFile(filename, content, mimeType) {
+                const blob = new Blob([content], { type: mimeType });
+                const url = URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = filename;
+                anchor.style.display = 'none';
+                document.body.appendChild(anchor);
+                anchor.click();
+                document.body.removeChild(anchor);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            },
+
+            exportJson() {
+                if (!Core) return;
+                const payload = Core.buildBackupPayload({
+                    leads: this.leads,
+                    templates: this.templates,
+                    lastBackupAt: this.lastBackupAt,
+                    newLeadsSinceBackup: this.newLeadsSinceBackup
+                });
+                const dateKey = Core.todayDateKey(new Date());
+                const filename = `clienthub-backup-${dateKey}.json`;
+                this.downloadFile(filename, JSON.stringify(payload, null, 2), 'application/json');
+                this.lastBackupAt = payload.exportedAt;
+                this.newLeadsSinceBackup = 0;
+                this.persist();
+                this.toast(`Backup saved: ${filename}`, 'success');
+            },
+
+            exportCsv() {
+                if (!Core) return;
+                const csv = Core.buildCsv(this.leads);
+                const dateKey = Core.todayDateKey(new Date());
+                const filename = `clienthub-leads-${dateKey}.csv`;
+                this.downloadFile(filename, csv, 'text/csv;charset=utf-8');
+                // CSV is a spreadsheet export, not a restorable full backup: keep
+                // lastBackupAt / newLeadsSinceBackup untouched so the gear reminder
+                // still nudges for a Full Backup (.json).
+                this.toast(`CSV exported: ${filename}`, 'success');
+            },
+
+            triggerRestorePicker() {
+                const input = this.$refs && this.$refs.restoreInput ? this.$refs.restoreInput : document.getElementById('restore-input');
+                if (input && typeof input.click === 'function') input.click();
+            },
+
+            async handleRestoreFile(event) {
+                const file = event && event.target && event.target.files ? event.target.files[0] : null;
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    const preview = Core.inspectRestorePayload(text, this.leads);
+                    if (!preview || !preview.valid) {
+                        this.restorePreview = null;
+                        this.toast('That file is not a valid ClientHub backup.', 'error');
+                    } else {
+                        this.restorePreview = Object.assign({ fileName: file.name }, preview);
+                    }
+                } catch (_err) {
+                    this.restorePreview = null;
+                    this.toast('Could not read the backup file.', 'error');
+                } finally {
+                    if (event && event.target) event.target.value = '';
+                }
+            },
+
+            cancelRestore() {
+                this.restorePreview = null;
+            },
+
+            applyRestore(mode) {
+                const preview = this.restorePreview;
+                if (!preview || !preview.valid) return;
+                if (mode === 'replace') {
+                    this.leads = (preview.leads || []).map((lead) => Core.mapLegacyLead(lead));
+                    if (preview.templates && preview.templates.length > 0) {
+                        this.templates = preview.templates.slice().sort((a, b) => Number(a.step) - Number(b.step));
+                    }
+                    this.newLeadsSinceBackup = 0;
+                    this.persist();
+                    this.restorePreview = null;
+                    this.toast(`Replaced all data with ${this.leads.length} lead(s).`, 'success');
+                    return;
+                }
+                const merged = Core.mergeRestoredLeads(this.leads, preview.leads || []);
+                this.leads = merged.leads;
+                if (preview.templates && preview.templates.length > 0) {
+                    this.templates = Core.mergeTemplates(this.templates, preview.templates)
+                        .slice()
+                        .sort((a, b) => Number(a.step) - Number(b.step));
+                }
+                this.newLeadsSinceBackup = Number(this.newLeadsSinceBackup || 0) + merged.added;
+                this.persist();
+                this.restorePreview = null;
+                this.toast(`Merged ${merged.added} new lead(s), skipped ${merged.skipped} duplicate(s).`, 'success');
+            },
+
+            registerServiceWorker() {
+                if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+                    this.pwaHealth = 'Service workers unsupported in this browser';
+                    this.pwaHealthy = false;
+                    return;
+                }
+                try {
+                    navigator.serviceWorker.register('./sw.js', { scope: './' })
+                        .then(() => this.checkPwaHealth())
+                        .catch((err) => {
+                            this.pwaHealthy = false;
+                            this.pwaHealth = `Service Worker registration failed${err && err.message ? ': ' + err.message : ''}`;
+                        });
+                } catch (err) {
+                    this.pwaHealthy = false;
+                    this.pwaHealth = `Service Worker registration failed${err && err.message ? ': ' + err.message : ''}`;
+                }
+            },
+
+            async checkPwaHealth() {
+                if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+                    this.pwaHealthy = false;
+                    this.pwaHealth = 'Service workers unsupported in this browser';
+                    return;
+                }
+                try {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    const expectedScope = new URL('./', document.baseURI).href;
+                    const registration = registrations.find((reg) => reg.scope === expectedScope) || registrations[0] || null;
+                    if (!registration) {
+                        this.pwaHealthy = false;
+                        this.pwaHealth = 'Service Worker not registered yet';
+                        return;
+                    }
+                    const state = registration.active ? 'active' : (registration.installing ? 'installing' : 'waiting');
+                    const scopePath = new URL(registration.scope).pathname;
+                    this.pwaHealthy = Boolean(registration.active);
+                    this.pwaHealth = `Service Worker ${state} · scope ${scopePath}`;
+                } catch (_err) {
+                    this.pwaHealthy = false;
+                    this.pwaHealth = 'PWA health check failed';
+                }
+            }
+        };
+    }
+
+    globalScope.clientHubV2 = clientHubV2;
+
+    if (typeof document !== 'undefined') {
+        document.addEventListener('alpine:init', () => {
+            if (globalScope.Alpine && typeof globalScope.Alpine.data === 'function') {
+                globalScope.Alpine.data('clientHubV2', clientHubV2);
+            }
+        });
+    }
+})(typeof window !== 'undefined' ? window : globalThis);
