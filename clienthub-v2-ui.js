@@ -82,6 +82,11 @@
             _resolveReady: null,
             _rejectReady: null,
             _pendingOcr: null,
+            voiceCaptureListening: false,
+            voiceCaptureStatus: '',
+            _voiceCaptureSession: null,
+            _voiceCaptureLastParsed: null,
+            _voiceCaptureFinished: false,
 
             // ── OCR Review view ──────────────────────────────────────────────
             review: createEmptyReview(),
@@ -162,6 +167,11 @@
             // ── Navigation ───────────────────────────────────────────────────
             setTab(tab) {
                 if (!['leads', 'scan', 'followups'].includes(tab)) return;
+                if (this.voiceCaptureListening || this._voiceCaptureSession) {
+                    const wasListening = this.voiceCaptureListening;
+                    this.cancelVoiceCapture();
+                    if (wasListening) this.voiceCaptureStatus = 'Voice capture stopped.';
+                }
                 this.activeTab = tab;
                 if (tab === 'leads') {
                     this.currentView = 'leads';
@@ -665,7 +675,186 @@
                 this.openReviewFromTexts();
             },
 
+            hasVoiceCaptureData(parsed) {
+                if (!parsed || typeof parsed !== 'object') return false;
+                return Boolean(parsed.name || parsed.whatsapp || parsed.company || parsed.jobTitle ||
+                    parsed.event || parsed.hook || parsed.proof);
+            },
+
+            describeVoiceCapture(parsed) {
+                const data = parsed && typeof parsed === 'object' ? parsed : {};
+                const name = data.name || 'no name';
+                const phone = data.whatsapp || 'no WhatsApp number';
+                const extras = [];
+                if (data.company) extras.push('company');
+                if (data.jobTitle) extras.push('role');
+                if (data.event) extras.push('event');
+                if (data.hook) extras.push('hook');
+                if (data.proof) extras.push('proof');
+                return name + ' | ' + phone + (extras.length ? ' + ' + extras.join(', ') : '');
+            },
+
+            cancelVoiceCapture() {
+                this._voiceCaptureFinished = true;
+                const session = this._voiceCaptureSession;
+                this._voiceCaptureSession = null;
+                this.voiceCaptureListening = false;
+                this._voiceCaptureLastParsed = null;
+                if (session && typeof session.stop === 'function') {
+                    try { session.stop(); } catch (_err) { /* ignore */ }
+                }
+            },
+
+            setReviewWhatsAppPhone(number) {
+                const value = String(number || '').trim();
+                if (!value) return;
+                const normalize = (Core && typeof Core.normalizePhoneDigits === 'function')
+                    ? Core.normalizePhoneDigits
+                    : (raw) => String(raw || '').replace(/\D/g, '').slice(-10);
+                const digits = normalize(value);
+                if (!Array.isArray(this.review.phones)) this.review.phones = [];
+                let targetIndex = this.review.phones.findIndex((phone) =>
+                    phone && digits && normalize(phone.number) === digits);
+                if (targetIndex < 0) {
+                    targetIndex = this.review.phones.findIndex((phone) =>
+                        !phone || !String(phone.number || '').trim());
+                }
+                if (targetIndex < 0) {
+                    this.review.phones.unshift({ number: value, type: 'whatsapp' });
+                    targetIndex = 0;
+                } else {
+                    this.review.phones[targetIndex].number = value;
+                    this.review.phones[targetIndex].type = 'whatsapp';
+                }
+                this.review.phones.forEach((phone, index) => {
+                    if (!phone || index === targetIndex) return;
+                    if (phone.type === 'whatsapp') phone.type = 'call';
+                });
+            },
+
+            applyVoiceCaptureResult(parsed) {
+                if (!this.hasVoiceCaptureData(parsed)) return false;
+                if (!this.review || typeof this.review !== 'object') this.review = createEmptyReview();
+                if (parsed.name) this.review.name = String(parsed.name);
+                if (parsed.company) this.review.company = String(parsed.company);
+                if (parsed.jobTitle) this.review.role = String(parsed.jobTitle);
+                if (parsed.whatsapp) this.setReviewWhatsAppPhone(parsed.whatsapp);
+
+                const contextLines = [];
+                if (parsed.event) contextLines.push('Event: ' + parsed.event);
+                if (parsed.hook) contextLines.push('Hook: ' + parsed.hook);
+                if (parsed.proof) contextLines.push('Proof: ' + parsed.proof);
+                if (contextLines.length > 0) {
+                    const existing = String(this.review.note || '').trim();
+                    const existingLower = existing.toLowerCase();
+                    const additions = contextLines.filter((line) => !existingLower.includes(line.toLowerCase()));
+                    if (additions.length > 0) {
+                        this.review.note = existing ? existing + '\n' + additions.join('\n') : additions.join('\n');
+                    }
+                }
+
+                this.reviewAllowDuplicate = false;
+                this.reviewDuplicateFlash = false;
+                this.reviewNoteStatus = '';
+                this.currentView = 'review';
+                this.activeTab = 'scan';
+                this.stopScanCamera();
+                this.toast('Voice details captured: ' + this.describeVoiceCapture(parsed), 'success');
+                return true;
+            },
+
+            toggleVoiceCapture() {
+                const voiceApi = globalScope.ClientHubVoice;
+                const supported = voiceApi && typeof voiceApi.isSupported === 'function'
+                    ? Boolean(voiceApi.isSupported())
+                    : Boolean(globalScope.SpeechRecognition || globalScope.webkitSpeechRecognition);
+                if (!voiceApi || typeof voiceApi.start !== 'function' || !supported) {
+                    this.voiceCaptureListening = false;
+                    this.voiceCaptureStatus = 'Voice recognition is not supported in this browser - enter details manually.';
+                    return false;
+                }
+
+                if (this.voiceCaptureListening || this._voiceCaptureSession) {
+                    const pending = this._voiceCaptureLastParsed;
+                    const session = this._voiceCaptureSession;
+                    this._voiceCaptureFinished = true;
+                    this._voiceCaptureSession = null;
+                    this.voiceCaptureListening = false;
+                    this._voiceCaptureLastParsed = null;
+                    if (session && typeof session.stop === 'function') {
+                        try { session.stop(); } catch (_err) { /* ignore */ }
+                    }
+                    if (this.hasVoiceCaptureData(pending)) {
+                        this.voiceCaptureStatus = 'Captured: ' + this.describeVoiceCapture(pending);
+                        this.applyVoiceCaptureResult(pending);
+                    } else {
+                        this.voiceCaptureStatus = 'Voice capture stopped.';
+                    }
+                    return true;
+                }
+
+                this._voiceCaptureLastParsed = null;
+                this._voiceCaptureFinished = false;
+                this.voiceCaptureListening = true;
+                this.voiceCaptureStatus = 'Listening for name, WhatsApp number, company and role...';
+                let session = null;
+                try {
+                    session = voiceApi.start({
+                        lang: 'en-IN',
+                        onStateChange: (state) => {
+                            if (state === 'listening') {
+                                this.voiceCaptureListening = true;
+                                return;
+                            }
+                            if (this._voiceCaptureFinished) return;
+                            this._voiceCaptureFinished = true;
+                            this._voiceCaptureSession = null;
+                            this.voiceCaptureListening = false;
+                            const pending = this._voiceCaptureLastParsed;
+                            this._voiceCaptureLastParsed = null;
+                            if (this.hasVoiceCaptureData(pending)) {
+                                this.voiceCaptureStatus = 'Captured: ' + this.describeVoiceCapture(pending);
+                                this.applyVoiceCaptureResult(pending);
+                            } else if (!this.voiceCaptureStatus || /^Listening/.test(this.voiceCaptureStatus)) {
+                                this.voiceCaptureStatus = 'No voice details captured - tap and try again.';
+                            }
+                        },
+                        onInterim: (text) => {
+                            if (text) this.voiceCaptureStatus = 'Heard: "' + text + '"';
+                        },
+                        onResult: (parsed) => {
+                            if (!this.hasVoiceCaptureData(parsed)) return;
+                            this._voiceCaptureLastParsed = parsed;
+                            this.voiceCaptureStatus = 'Captured: ' + this.describeVoiceCapture(parsed);
+                        },
+                        onError: (error) => {
+                            this._voiceCaptureFinished = true;
+                            this._voiceCaptureSession = null;
+                            this.voiceCaptureListening = false;
+                            this._voiceCaptureLastParsed = null;
+                            this.voiceCaptureStatus = error && error.message ? error.message : 'Voice capture failed.';
+                        }
+                    });
+                    if (this._voiceCaptureFinished) {
+                        this._voiceCaptureSession = null;
+                        if (session && typeof session.stop === 'function') {
+                            try { session.stop(); } catch (_err) { /* ignore */ }
+                        }
+                    } else {
+                        this._voiceCaptureSession = session || null;
+                    }
+                } catch (error) {
+                    this._voiceCaptureFinished = true;
+                    this._voiceCaptureSession = null;
+                    this.voiceCaptureListening = false;
+                    this._voiceCaptureLastParsed = null;
+                    this.voiceCaptureStatus = error && error.message ? error.message : 'Unable to start voice capture.';
+                }
+                return true;
+            },
+
             resetScan() {
+                this.cancelVoiceCapture();
                 this.stopScanCamera();
                 this.frontPreview = '';
                 this.backPreview = '';
@@ -680,6 +869,7 @@
 
             // ── OCR Review ───────────────────────────────────────────────────
             openReviewFromTexts() {
+                this.cancelVoiceCapture();
                 const parsed = Core.parseIndianVisitingCard(this.frontText || '', this.backText || '');
                 const phones = (parsed.phones && parsed.phones.length > 0)
                     ? parsed.phones.map((phone) => ({ number: phone.number, type: phone.type }))
@@ -846,6 +1036,8 @@
                     try { this._recognition.stop(); } catch (_err) { /* ignore */ }
                     this._recognition = null;
                 }
+                this.cancelVoiceCapture();
+                this.voiceCaptureStatus = '';
                 this.reviewMicActive = false;
                 this.reviewNoteStatus = '';
                 this.review = createEmptyReview();

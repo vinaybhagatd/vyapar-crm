@@ -995,6 +995,56 @@ ul {
   color: #fda4af;
 }
 
+.v2-voice-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v2-voice-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.v2-voice-panel__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--v2-text-strong);
+}
+
+.v2-voice-panel__sub {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--v2-muted);
+}
+
+.v2-voice-panel__icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--v2-sky);
+}
+
+.v2-voice-btn {
+  min-height: 44px;
+  border-color: rgba(56, 189, 248, 0.38);
+  color: #bae6fd;
+  white-space: normal;
+}
+
+.v2-voice-btn.is-listening {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fda4af;
+}
+
+.v2-voice-status {
+  margin-top: 0;
+  color: #bae6fd;
+  overflow-wrap: anywhere;
+}
+
 /* ── OCR Review ──────────────────────────────────────────────────────────── */
 .v2-review-preview-dock {
   position: sticky;

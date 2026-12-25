@@ -229,6 +229,35 @@
                         </div>
                     </div>
 
+                    <div class="v2-panel v2-voice-panel" id="voice-capture-panel">
+                        <div class="v2-voice-panel__head">
+                            <div>
+                                <h2 class="v2-voice-panel__title">Voice Capture</h2>
+                                <p class="v2-voice-panel__sub">Speak the lead details instead of typing or scanning.</p>
+                            </div>
+                            <svg class="v2-voice-panel__icon" viewBox="0 0 24 24" width="18" height="18"
+                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round" aria-hidden="true">
+                                <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+                                <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"></path>
+                            </svg>
+                        </div>
+                        <button type="button" id="voice-capture-btn" class="v2-btn v2-btn--secondary v2-btn--block v2-voice-btn"
+                            :class="{ 'is-listening': voiceCaptureListening }"
+                            :aria-pressed="voiceCaptureListening ? 'true' : 'false'" @click="toggleVoiceCapture()">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+                                <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"></path>
+                            </svg>
+                            <span x-text="voiceCaptureListening ? 'Stop Voice Capture' : 'Start Voice Capture'">Start Voice Capture</span>
+                        </button>
+                        <p id="voice-capture-status" class="v2-help v2-voice-status" x-show="voiceCaptureStatus"
+                            x-text="voiceCaptureStatus"></p>
+                        <p id="voice-capture-hint" class="v2-help">Voice tip: say name and WhatsApp number, then
+                            company, role, event, hook or proof. Captured context is added to the quick note.</p>
+                    </div>
+
                     <button type="button" id="raw-paste-toggle" class="v2-collapsible-toggle"
                         :aria-expanded="rawPasteOpen ? 'true' : 'false'" @click="rawPasteOpen = !rawPasteOpen">
                         <span>Paste raw visiting card text</span>
@@ -1060,6 +1089,15 @@
     <script src="crm-lead-store.js"></script>
     <script src="clienthub-v2-core.js"></script>
     <script src="clienthub-v2-ui.js"></script>
+    <script type="module">
+        import { isVoiceCaptureSupported, startVoiceCapture, parseVoiceLeadTranscript } from './voice-capture.js';
+        window.ClientHubVoice = {
+            isSupported: isVoiceCaptureSupported,
+            start: startVoiceCapture,
+            parse: parseVoiceLeadTranscript
+        };
+        window.dispatchEvent(new CustomEvent('clienthub:voice-ready'));
+    </script>
     <script defer src="vendor/alpine.min.js"></script>
 </body>
 

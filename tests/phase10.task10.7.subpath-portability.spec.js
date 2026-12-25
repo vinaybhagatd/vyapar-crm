@@ -94,10 +94,11 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
         }
 
         const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v39-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v40-cache';");
         expect(sw).toContain('"./src/styles/v2.css"');
         expect(sw).toContain('"./clienthub-v2-core.js"');
         expect(sw).toContain('"./clienthub-v2-ui.js"');
+        expect(sw).toContain('"./voice-capture.js"');
     });
 
     test('app boots, styles and mounts when served from a /vyapar-crm/ subpath', async ({ page }) => {

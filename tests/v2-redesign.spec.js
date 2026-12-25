@@ -785,7 +785,170 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
-    test('source contains no native alert/confirm/prompt calls and no inline styles', async () => {
+    test('exposes the dedicated voice parser and reports unsupported browsers', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            await page.waitForFunction(
+                () => Boolean(window.ClientHubVoice && typeof window.ClientHubVoice.parse === 'function'),
+                null,
+                { timeout: 20000 }
+            );
+
+            const parsed = await page.evaluate(() => {
+                const parse = window.ClientHubVoice.parse;
+                return {
+                    full: parse('Meera Nair WhatsApp nine eight two zero four seven seven eight eight nine, '
+                        + 'company Nair Logistics, role Founder, event SaaS Rising Bengaluru, '
+                        + 'hook AI invoice automation, proof a six person agency booked eleven calls.'),
+                    legacy: parse('Rohan Rohan WhatsApp nine eight two zero four four five five six six'),
+                    empty: parse('')
+                };
+            });
+            expect(parsed.full).toMatchObject({
+                name: 'Meera Nair',
+                whatsapp: '9820477889',
+                company: 'Nair Logistics',
+                jobTitle: 'Founder',
+                event: 'SaaS Rising Bengaluru',
+                hook: 'AI invoice automation',
+                proof: 'a six person agency booked eleven calls'
+            });
+            expect(parsed.legacy).toMatchObject({ name: 'Rohan', whatsapp: '9820445566' });
+            expect(parsed.empty).toMatchObject({
+                name: '', whatsapp: '', company: '', jobTitle: '', event: '', hook: '', proof: '', rawTranscript: ''
+            });
+
+            await page.click('#bottom-nav-scan');
+            await expect(page.locator('#voice-capture-panel')).toBeVisible();
+            await expect(page.locator('#voice-capture-hint')).toContainText('role, event, hook or proof');
+            await page.evaluate(() => {
+                window.SpeechRecognition = undefined;
+                window.webkitSpeechRecognition = undefined;
+            });
+            await page.click('#voice-capture-btn');
+            await expect(page.locator('#voice-capture-status')).toContainText('not supported');
+            await expect(page.locator('#voice-capture-btn')).toHaveAttribute('aria-pressed', 'false');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('captures spoken lead details and outreach context via dedicated Voice Capture', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            await page.waitForFunction(
+                () => Boolean(window.ClientHubVoice && typeof window.ClientHubVoice.parse === 'function'),
+                null,
+                { timeout: 20000 }
+            );
+            await page.evaluate(() => {
+                window.__voiceStopped = false;
+                window.ClientHubVoice.isSupported = () => true;
+                window.ClientHubVoice.start = (opts) => {
+                    window.__voiceOpts = opts;
+                    if (opts && typeof opts.onStateChange === 'function') opts.onStateChange('listening');
+                    return {
+                        stop: () => {
+                            window.__voiceStopped = true;
+                            if (opts && typeof opts.onStateChange === 'function') opts.onStateChange('idle');
+                        }
+                    };
+                };
+            });
+
+            await page.click('#bottom-nav-scan');
+            await expect(page.locator('#voice-capture-panel')).toBeVisible();
+            await page.click('#voice-capture-btn');
+            await expect(page.locator('#voice-capture-btn')).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator('#voice-capture-btn')).toContainText('Stop Voice Capture');
+            await expect(page.locator('#voice-capture-status')).toContainText('Listening');
+
+            await page.evaluate(() => {
+                window.__voiceOpts.onInterim('Meera Nair WhatsApp nine eight two zero');
+            });
+            await expect(page.locator('#voice-capture-status')).toHaveText('Heard: "Meera Nair WhatsApp nine eight two zero"');
+
+            await page.evaluate(() => {
+                const transcript = 'Meera Nair WhatsApp nine eight two zero four seven seven eight eight nine, '
+                    + 'company Nair Logistics, role Founder, event SaaS Rising Bengaluru, '
+                    + 'hook AI invoice automation, proof a six person agency booked eleven calls.';
+                window.__voiceOpts.onResult(window.ClientHubVoice.parse(transcript));
+            });
+            await expect(page.locator('#voice-capture-status'))
+                .toContainText('Captured: Meera Nair | 9820477889 + company, role, event, hook, proof');
+            await expect(page.locator('#v2-scan-view')).toBeVisible();
+
+            await page.click('#voice-capture-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-name')).toHaveValue('Meera Nair');
+            await expect(page.locator('#review-role')).toHaveValue('Founder');
+            await expect(page.locator('#review-company')).toHaveValue('Nair Logistics');
+            await expect(page.locator('#review-phone-0')).toHaveValue('9820477889');
+            const note = page.locator('#review-note');
+            await expect(note).toHaveValue(/Event: SaaS Rising Bengaluru/);
+            await expect(note).toHaveValue(/Hook: AI invoice automation/);
+            await expect(note).toHaveValue(/Proof: a six person agency booked eleven calls/);
+            await expect(page.locator('#review-mic-btn')).toBeVisible();
+            expect(await page.evaluate(() => window.__voiceStopped)).toBe(true);
+
+            await page.click('#review-save-btn');
+            await expect(page.locator('#v2-leads-view')).toBeVisible();
+            const state = await app.readState();
+            expect(state.leads).toHaveLength(1);
+            expect(state.leads[0]).toMatchObject({
+                name: 'Meera Nair',
+                role: 'Founder',
+                company: 'Nair Logistics'
+            });
+            expect(state.leads[0].phones[0]).toMatchObject({ number: '9820477889', type: 'whatsapp' });
+            expect(state.leads[0].note).toContain('Event: SaaS Rising Bengaluru');
+            expect(state.leads[0].note).toContain('Hook: AI invoice automation');
+            expect(state.leads[0].note).toContain('Proof: a six person agency booked eleven calls');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('applies voice capture automatically when recognition ends', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            await page.waitForFunction(
+                () => Boolean(window.ClientHubVoice && typeof window.ClientHubVoice.parse === 'function'),
+                null,
+                { timeout: 20000 }
+            );
+            await page.evaluate(() => {
+                window.ClientHubVoice.isSupported = () => true;
+                window.ClientHubVoice.start = (opts) => {
+                    if (opts && typeof opts.onStateChange === 'function') opts.onStateChange('listening');
+                    const parsed = window.ClientHubVoice.parse(
+                        'Rohan Deshmukh WhatsApp nine eight two zero four four five five six six, company Deshmukh Traders'
+                    );
+                    if (opts && typeof opts.onResult === 'function') opts.onResult(parsed);
+                    if (opts && typeof opts.onStateChange === 'function') opts.onStateChange('idle');
+                    return { stop: () => {} };
+                };
+            });
+
+            await page.click('#bottom-nav-scan');
+            await page.click('#voice-capture-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-name')).toHaveValue('Rohan Deshmukh');
+            await expect(page.locator('#review-company')).toHaveValue('Deshmukh Traders');
+            await expect(page.locator('#review-phone-0')).toHaveValue('9820445566');
+            await expect(page.locator('#v2-toast')).toContainText('Voice details captured');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('source contains no native alert/confirm/prompt calls and no inline styles', async ({ browser }) => {
         const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
         const uiJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-ui.js'), 'utf8');
         const coreJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-core.js'), 'utf8');
