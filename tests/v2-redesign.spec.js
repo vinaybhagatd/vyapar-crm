@@ -1565,6 +1565,36 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('duplicates an existing template', async ({ browser }) => {
+        const state = {
+            leads: [],
+            templates: [{ id: 'tpl_1', step: 0, label: 'Day 0 — Intro', text: 'Hi {FirstName}' }]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-followups');
+            await page.click('#template-add-btn');
+            await page.waitForFunction(() => window.Alpine.$data(document.querySelector('#v2-app')).followTemplatesManageOpen === true);
+            
+            const firstTpl = page.locator('.v2-template-card').first();
+            const originalLabel = await firstTpl.locator('.v2-template-card__label').textContent();
+            await firstTpl.locator('button:has-text("Edit")').click();
+            
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await page.click('button:has-text("Duplicate")');
+            
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await expect(page.locator('#template-label-input')).toHaveValue(`Copy of ${originalLabel.trim()}`);
+            await page.click('#template-save-btn');
+            
+            await expect(page.locator('#template-step-pills')).toContainText(`Copy of ${originalLabel.trim()}`);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
     test('source contains no native alert/confirm/prompt calls and no inline styles', async ({ browser }) => {
         const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
         const uiJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-ui.js'), 'utf8');

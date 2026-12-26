@@ -2397,6 +2397,10 @@ ul {
   grid-template-columns: 1fr 1fr 1fr;
 }
 
+.v2-editor-actions--four {
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+}
+
 /* ── Toast ───────────────────────────────────────────────────────────────── */
 .v2-toast {
   position: fixed;

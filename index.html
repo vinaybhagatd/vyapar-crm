@@ -1209,9 +1209,11 @@
                         @click="insertEditorToken('{JobTitle}')">{JobTitle}</button>
                 </div>
                 <div class="v2-editor-actions"
-                    :class="templateDraft.isNew ? '' : 'v2-editor-actions--three'">
+                    :class="templateDraft.isNew ? '' : 'v2-editor-actions--four'">
                     <button type="button" class="v2-btn v2-btn--danger v2-btn--small"
                         x-show="!templateDraft.isNew" @click="deleteTemplateFromEditor()">Delete</button>
+                    <button type="button" class="v2-btn v2-btn--ghost v2-btn--small"
+                        x-show="!templateDraft.isNew" @click="duplicateTemplateFromEditor()">Duplicate</button>
                     <button type="button" class="v2-btn v2-btn--secondary v2-btn--small"
                         @click="closeTemplateEditor()">Cancel</button>
                     <button type="button" id="template-save-btn" class="v2-btn v2-btn--primary v2-btn--small"

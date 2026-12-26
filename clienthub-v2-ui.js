@@ -1847,6 +1847,22 @@
                 this.deleteTemplate(this.templateDraft.id);
             },
 
+            duplicateTemplateFromEditor() {
+                if (!this.templateDraft || !this.templateDraft.id) {
+                    this.templateEditorOpen = false;
+                    return;
+                }
+                const template = this.templates.find((tpl) => tpl.id === this.templateDraft.id);
+                if (template) {
+                    this.templateEditorOpen = false;
+                    this.openTemplateEditor({
+                        step: (Number(template.step) || 0) + 1,
+                        label: `Copy of ${template.label}`,
+                        text: template.text
+                    });
+                }
+            },
+
             async copyToken(token) {
                 if (!token) return;
                 let copied = false;
