@@ -53,9 +53,12 @@
             gstin: '',
             address: '',
             city: '',
+            niche: '',
             industry: '',
             temp: 'Warm',
             note: '',
+            crmStatus: 'NEW',
+            followUpDate: '',
             status: 'Pending',
             nextFollowUp: null,
             createdAt: new Date().toISOString(),
@@ -105,6 +108,8 @@
             cameraStream: null,
             _cameraStarting: false,
             scanBusy: false,
+            scanStage: 'capture',
+            _lastScanFile: null,
             ocrStatus: 'IDLE',
             ocrError: '',
             workerReady: false,
@@ -122,6 +127,8 @@
 
             // ── OCR Review view ──────────────────────────────────────────────
             review: createEmptyReview(),
+            reviewSnippets: [],
+            reviewActiveField: 'name',
             reviewPreviewsOpen: true,
             reviewMoreOpen: false,
             reviewAllowDuplicate: false,
@@ -555,21 +562,49 @@
 
             async processScanFile(event) {
                 const file = event && event.target && event.target.files ? event.target.files[0] : null;
+                if (event && event.target) event.target.value = '';
+                return this.runScanFile(file);
+            },
+
+            async runScanFile(file) {
                 if (!file || this.scanBusy) return;
                 this.scanBusy = true;
+                this.scanStage = 'scanning';
                 this.ocrError = '';
+                this._lastScanFile = file;
                 const side = this.scanSide;
+                let succeeded = false;
                 try {
                     const preview = await this.readFileAsDataUrl(file);
                     const imageData = await this.imageFileToImageData(file);
                     await this.finishOcrForSide(side, preview, imageData);
+                    succeeded = true;
                 } catch (err) {
                     this.ocrStatus = 'ERROR';
                     this.ocrError = err && err.message ? err.message : 'Could not scan this card.';
                     this.toast(this.ocrError, 'error');
                 } finally {
+                    if (succeeded) this._lastScanFile = null;
                     this.scanBusy = false;
-                    if (event && event.target) event.target.value = '';
+                    this.scanStage = 'capture';
+                }
+            },
+
+            async retryScanOcr() {
+                if (this.scanBusy) return;
+                const file = this._lastScanFile;
+                if (this.workerFailed) {
+                    this.retryOcrWorker();
+                    if (!file) return;
+                    try {
+                        await this.ensureWorkerReady();
+                    } catch (_err) {
+                        return;
+                    }
+                }
+                if (file) {
+                    this.ocrError = '';
+                    return this.runScanFile(file);
                 }
             },
 
@@ -591,6 +626,7 @@
                     const video = this.$refs.scanVideo;
                     if (video.videoWidth > 0 && video.videoHeight > 0) {
                         this.scanBusy = true;
+                        this.scanStage = 'scanning';
                         this.ocrError = '';
                         const side = this.scanSide;
                         try {
@@ -615,6 +651,7 @@
                             return;
                         } finally {
                             this.scanBusy = false;
+                            this.scanStage = 'capture';
                         }
                     }
                 }
@@ -903,11 +940,29 @@
                 this.rawFrontText = '';
                 this.rawBackText = '';
                 this.scanSide = 'front';
+                this.scanStage = 'capture';
+                this._lastScanFile = null;
                 this.ocrError = '';
                 this.ocrStatus = this.workerReady ? 'READY' : 'IDLE';
             },
 
             // ── OCR Review ───────────────────────────────────────────────────
+            get scanAligned() {
+                return Boolean(this.frontPreview || this.backPreview || this.scanStage === 'scanning');
+            },
+
+            get scanHelperText() {
+                return this.scanAligned
+                    ? 'Card ready for scanning'
+                    : 'Position the business card inside the frame';
+            },
+
+            get ocrText() {
+                const front = String(this.frontText || '').trim();
+                const back = String(this.backText || '').trim();
+                return [front, back].filter(Boolean).join('\n');
+            },
+
             openReviewFromTexts() {
                 this.cancelVoiceCapture();
                 const parsed = Core.parseIndianVisitingCard(this.frontText || '', this.backText || '');
@@ -925,23 +980,149 @@
                     gstin: parsed.gstin || '',
                     address: parsed.address || '',
                     city: parsed.city || '',
+                    niche: '',
                     industry: '',
                     temp: 'Warm',
                     note: '',
+                    crmStatus: 'NEW',
+                    followUpDate: '',
                     status: 'Pending',
                     nextFollowUp: null,
                     createdAt: new Date().toISOString(),
                     lastContacted: null
                 };
+                const mappedValues = [
+                    parsed.name,
+                    parsed.role,
+                    parsed.company,
+                    parsed.email
+                ].concat(phones.map((phone) => phone.number));
+                this.reviewSnippets = Core.extractUnmappedCardLines(this.frontText || '', this.backText || '', mappedValues);
+                this.reviewActiveField = 'name';
                 this.reviewAllowDuplicate = false;
                 this.reviewPreviewsOpen = true;
-                this.reviewMoreOpen = Boolean(parsed.email || parsed.website || parsed.gstin || parsed.address);
+                this.reviewMoreOpen = false;
                 this.reviewDuplicateFlash = false;
                 this.reviewMicActive = false;
                 this.reviewNoteStatus = '';
                 this.currentView = 'review';
                 this.activeTab = 'scan';
                 this.stopScanCamera();
+            },
+
+            get reviewValidation() {
+                return Core && typeof Core.buildCardReviewValidation === 'function'
+                    ? Core.buildCardReviewValidation(this.review || {})
+                    : { isValid: false, confidence: 0, fields: { name: false, email: false, phone: false, company: false }, lead: { name: '', email: '', phone: '', company: '' } };
+            },
+
+            get reviewState() {
+                const result = this.reviewValidation;
+                const api = globalScope.ClientHubReviewWorkflow;
+                if (api && typeof api.evaluateReviewWorkflow === 'function') {
+                    return api.evaluateReviewWorkflow(
+                        { isValid: result.isValid, confidence: result.confidence, fields: result.fields },
+                        result.lead
+                    );
+                }
+                return {
+                    reviewTier: result.isValid ? 'AUTO_READY' : 'MANUAL_REQUIRED',
+                    requiresManualReview: !result.isValid,
+                    confidence: result.confidence,
+                    passedFields: [],
+                    failedFields: [],
+                    missingFields: [],
+                    reasons: [],
+                    summaryText: result.isValid ? 'AUTO_READY' : 'MANUAL_REQUIRED'
+                };
+            },
+
+            get reviewTargetFieldLabel() {
+                const labels = {
+                    name: 'Full Name',
+                    email: 'Email',
+                    phone: 'Phone Number',
+                    company: 'Company Name',
+                    role: 'Job Title'
+                };
+                return labels[this.reviewActiveField] || 'Full Name';
+            },
+
+            reviewFieldValue(field) {
+                const review = this.review || {};
+                if (field === 'phone') {
+                    const phones = Array.isArray(review.phones) ? review.phones : [];
+                    const primary = phones.find((phone) => phone && phone.type === 'whatsapp' && String(phone.number || '').trim())
+                        || phones.find((phone) => phone && String(phone.number || '').trim());
+                    return primary ? String(primary.number || '').trim() : '';
+                }
+                if (field === 'name' || field === 'role' || field === 'company' || field === 'email') {
+                    return String(review[field] || '').trim();
+                }
+                return '';
+            },
+
+            reviewFieldState(field) {
+                const value = this.reviewFieldValue(field);
+                if (!value) return 'empty';
+                const valid = Core && typeof Core.validateCardField === 'function' && Core.validateCardField(field, value);
+                return valid ? 'high' : 'review';
+            },
+
+            reviewFieldStatus(field) {
+                const state = this.reviewFieldState(field);
+                if (state === 'high') return 'High confidence';
+                if (state === 'empty') return 'Missing';
+                return 'Needs review';
+            },
+
+            reviewPhoneRowState(phone) {
+                const value = phone && phone.number ? String(phone.number).trim() : '';
+                if (!value) return 'empty';
+                return Core && typeof Core.validateCardField === 'function' && Core.validateCardField('phone', value)
+                    ? 'high'
+                    : 'review';
+            },
+
+            clearReviewField(field) {
+                if (!this.review) return;
+                if (field === 'phone') {
+                    this.review.phones = [{ number: '', type: 'whatsapp' }];
+                    return;
+                }
+                if (['name', 'role', 'company', 'email', 'website', 'gstin', 'address', 'city', 'niche'].includes(field)) {
+                    this.review[field] = '';
+                }
+            },
+
+            assignSnippetToFocusedField(line, index) {
+                this.assignSnippetToField(line, index, this.reviewActiveField || 'name');
+            },
+
+            assignSnippetToField(line, index, field) {
+                const target = String(field || '');
+                if (!['name', 'email', 'phone', 'company', 'role'].includes(target)) return;
+                const text = String(line || '').trim();
+                if (!text) return;
+                if (target === 'phone') {
+                    const parsed = Core && typeof Core.parseIndianVisitingCard === 'function'
+                        ? Core.parseIndianVisitingCard(text, '')
+                        : { phones: [] };
+                    const extracted = parsed.phones && parsed.phones[0] ? parsed.phones[0].number : text;
+                    if (!Array.isArray(this.review.phones)) this.review.phones = [];
+                    const existing = this.review.phones[0] && String(this.review.phones[0].number || '').trim();
+                    if (existing) {
+                        this.review.phones[0].number = `${existing} ${extracted}`.trim();
+                    } else {
+                        this.review.phones[0] = { number: extracted, type: 'whatsapp' };
+                    }
+                } else {
+                    const existing = String(this.review[target] || '').trim();
+                    this.review[target] = existing ? `${existing} ${text}`.trim() : text;
+                }
+                if (index >= 0 && index < this.reviewSnippets.length) {
+                    this.reviewSnippets.splice(index, 1);
+                }
             },
 
             get duplicateLead() {
@@ -1061,11 +1242,12 @@
                     gstin: source.gstin,
                     address: source.address,
                     city: source.city,
+                    niche: source.niche || '',
                     industry: source.industry,
                     temp: source.temp,
                     note: source.note,
-                    status: source.status || 'Pending',
-                    nextFollowUp: source.nextFollowUp || null,
+                    status: source.crmStatus || source.status || 'Pending',
+                    nextFollowUp: source.followUpDate || source.nextFollowUp || null,
                     createdAt: source.createdAt || (existing && existing.createdAt) || new Date().toISOString(),
                     lastContacted: source.lastContacted || (existing && existing.lastContacted) || null
                 });
@@ -1081,6 +1263,8 @@
                 this.reviewMicActive = false;
                 this.reviewNoteStatus = '';
                 this.review = createEmptyReview();
+                this.reviewSnippets = [];
+                this.reviewActiveField = 'name';
                 this.reviewAllowDuplicate = false;
                 this.reviewDuplicateFlash = false;
                 this.reviewSaving = false;
@@ -1160,6 +1344,7 @@
                     gstin: incoming.gstin || match.gstin,
                     address: incoming.address || match.address,
                     city: incoming.city || match.city,
+                    niche: incoming.niche || match.niche || '',
                     industry: incoming.industry || match.industry,
                     temp: incoming.temp || match.temp,
                     note: notes.join('\n'),

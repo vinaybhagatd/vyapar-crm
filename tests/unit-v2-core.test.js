@@ -196,6 +196,69 @@ test('Follow-up date helpers use local YYYY-MM-DD', () => {
     assert.strictEqual(core.addDaysDateKey(7, base), '2027-01-01');
 });
 
+test('Card review validation scores name/email/phone/company at 25 each', () => {
+    assert.strictEqual(core.validateCardField('name', 'Rajesh Mehta'), true);
+    assert.strictEqual(core.validateCardField('name', '12345'), false);
+    assert.strictEqual(core.validateCardField('email', 'rajesh@mehtahardware.in'), true);
+    assert.strictEqual(core.validateCardField('phone', '022-28564490'), true);
+    assert.strictEqual(core.validateCardField('company', 'Mehta Hardware & Tools Pvt Ltd'), true);
+    const full = core.buildCardReviewValidation({
+        name: 'Rajesh Mehta',
+        email: 'rajesh@mehtahardware.in',
+        phones: [{ number: '9820411223', type: 'whatsapp' }],
+        company: 'Mehta Hardware & Tools Pvt Ltd'
+    });
+    assert.strictEqual(full.confidence, 100);
+    assert.strictEqual(full.isValid, true);
+    assert.deepStrictEqual(full.fields, { name: true, email: true, phone: true, company: true });
+    const partial = core.buildCardReviewValidation({ name: 'Rajesh Mehta', company: 'Mehta Hardware' });
+    assert.strictEqual(partial.confidence, 50);
+    assert.strictEqual(partial.isValid, true);
+    assert.strictEqual(partial.fields.phone, false);
+});
+
+test('Unmapped OCR snippets exclude mapped fields and normalized phone lines', () => {
+    const front = [
+        'Mehta Hardware & Tools Pvt Ltd',
+        'Rajesh Mehta',
+        'Managing Director',
+        'WA: +91 98204 11223',
+        'rajesh@mehtahardware.in',
+        'GSTIN 27AABCM1234F1Z5'
+    ].join('\n');
+    const back = 'Branch: 4th Floor, MIDC, Pune 411018';
+    const snippets = core.extractUnmappedCardLines(
+        front,
+        back,
+        ['Mehta Hardware & Tools Pvt Ltd', 'Rajesh Mehta', 'Managing Director', '9820411223', 'rajesh@mehtahardware.in']
+    );
+    assert.deepStrictEqual(snippets, [
+        'GSTIN 27AABCM1234F1Z5',
+        'Branch: 4th Floor, MIDC, Pune 411018'
+    ]);
+});
+
+test('V38 scan captured fields map into the v2 lead model', () => {
+    const base = {
+        name: 'Rajesh Mehta',
+        phones: [{ number: '9820411223', type: 'whatsapp' }],
+        niche: 'Hardware',
+        status: 'NEW',
+        nextFollowUp: '2026-12-30'
+    };
+    const fresh = core.normalizeV2Lead(base);
+    assert.strictEqual(fresh.status, 'Pending');
+    assert.strictEqual(fresh.niche, 'Hardware');
+    assert.strictEqual(fresh.industry, 'Hardware');
+    assert.strictEqual(fresh.nextFollowUp, '2026-12-30');
+    assert.strictEqual(core.normalizeV2Lead({ ...base, status: 'QUALIFIED' }).status, 'Contacted');
+    assert.strictEqual(core.normalizeV2Lead({ ...base, status: 'WON' }).status, 'Done');
+    assert.strictEqual(core.normalizeV2Lead({ ...base, status: 'LOST' }).status, 'Done');
+    const withIndustry = core.normalizeV2Lead({ ...base, industry: 'Retail', niche: 'Hardware' });
+    assert.strictEqual(withIndustry.industry, 'Retail');
+    assert.strictEqual(withIndustry.niche, 'Hardware');
+});
+
 if (process.exitCode) {
     console.error(`\n${passed} passed, failures present`);
 } else {

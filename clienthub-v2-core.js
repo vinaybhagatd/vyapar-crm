@@ -616,6 +616,76 @@
         return type === 'call' || type === 'office' ? type : 'whatsapp';
     }
 
+    function validateCardField(field, value) {
+        const text = cleanLine(String(value || ''));
+        if (!text) return false;
+        if (field === 'email') {
+            return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(text);
+        }
+        if (field === 'phone') {
+            const digits = text.replace(/\D/g, '');
+            return digits.length >= 10 && digits.length <= 15;
+        }
+        if (field === 'name') {
+            const generic = ['name', 'customer', 'company', 'contact', 'phone', 'email'];
+            if (text.length < 2 || generic.includes(text.toLowerCase())) return false;
+            return /^[a-zA-Z\s.'-]+$/.test(text) && /[a-zA-Z]/.test(text);
+        }
+        if (field === 'company') {
+            const generic = ['company', 'business', 'organization', 'office', 'firm'];
+            if (text.length < 2 || generic.includes(text.toLowerCase())) return false;
+            return /[a-zA-Z]/.test(text);
+        }
+        if (field === 'role') {
+            return text.length >= 2 && /[a-zA-Z]/.test(text);
+        }
+        return false;
+    }
+
+    function buildCardReviewValidation(draft) {
+        const source = draft && typeof draft === 'object' ? draft : {};
+        const phones = normalizePhoneList(source.phones || source.phone || source.Phone);
+        const primaryPhone = (phones.find((phone) => phone.type === 'whatsapp') || phones[0] || {}).number || '';
+        const lead = {
+            name: cleanLine(String(source.name || source.Name || '')),
+            email: cleanLine(String(source.email || source.Email || '')).toLowerCase(),
+            phone: cleanLine(String(primaryPhone || '')),
+            company: cleanLine(String(source.company || source.Business || ''))
+        };
+        const fields = {
+            name: validateCardField('name', lead.name),
+            email: validateCardField('email', lead.email),
+            phone: validateCardField('phone', lead.phone),
+            company: validateCardField('company', lead.company)
+        };
+        const confidence = (fields.name ? 25 : 0) + (fields.email ? 25 : 0) +
+            (fields.phone ? 25 : 0) + (fields.company ? 25 : 0);
+        const isValid = confidence > 0 && (fields.email || fields.phone || fields.name || fields.company);
+        return { isValid, confidence, fields, lead };
+    }
+
+    function extractUnmappedCardLines(frontText, backText, mappedValues) {
+        const lines = splitLines(frontText).concat(splitLines(backText));
+        const mapped = (Array.isArray(mappedValues) ? mappedValues : [])
+            .map((value) => cleanLine(String(value || '')))
+            .filter(Boolean);
+        if (mapped.length === 0) return lines;
+        return lines.filter((line) => {
+            const lower = line.toLowerCase();
+            const compact = lower.replace(/\s+/g, '');
+            const digits = line.replace(/\D/g, '');
+            return !mapped.some((value) => {
+                const valueLower = value.toLowerCase();
+                const valueCompact = valueLower.replace(/\s+/g, '');
+                const valueDigits = value.replace(/\D/g, '');
+                if (valueLower.length >= 2 && (lower.includes(valueLower) || valueLower.includes(lower))) return true;
+                if (valueCompact.length >= 3 && (compact.includes(valueCompact) || valueCompact.includes(compact))) return true;
+                if (valueDigits.length >= 7 && digits.includes(valueDigits)) return true;
+                return false;
+            });
+        });
+    }
+
     function normalizePhoneList(rawPhones) {
         const list = Array.isArray(rawPhones) ? rawPhones : [];
         const out = [];
@@ -674,7 +744,8 @@
             gstin: cleanLine(String(lead.gstin || '')).toUpperCase(),
             address: typeof lead.address === 'string' ? lead.address.trim() : '',
             city: cleanLine(String(lead.city || lead.City || '')),
-            industry: cleanLine(String(lead.industry || lead.Industry || lead.Niche || '')),
+            niche: cleanLine(String(lead.niche || lead.Niche || '')),
+            industry: cleanLine(String(lead.industry || lead.Industry || lead.niche || lead.Niche || '')),
             temp,
             note: typeof lead.note === 'string' ? lead.note.trim() : (typeof lead.Notes === 'string' ? lead.Notes.trim() : ''),
             status,
@@ -698,7 +769,8 @@
             gstin: lead.gstin || '',
             address: lead.address || '',
             city: lead.city || lead.City || '',
-            industry: lead.industry || lead.Industry || lead.Niche || '',
+            niche: lead.niche || lead.Niche || '',
+            industry: lead.industry || lead.Industry || lead.niche || lead.Niche || '',
             temp: lead.temp || lead.temperature || 'Warm',
             note: lead.note || lead.notes || lead.Notes || '',
             status: lead.status || lead.Status || 'Pending',
@@ -972,6 +1044,9 @@
         normalizeTemplate,
         normalizeTemplates,
         normalizePhoneList,
+        validateCardField,
+        buildCardReviewValidation,
+        extractUnmappedCardLines,
         normalizeV2Lead,
         mapLegacyLead,
         createDefaultState,

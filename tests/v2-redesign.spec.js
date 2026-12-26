@@ -163,6 +163,70 @@ async function pasteAndParse(page, frontText, backText) {
     await expect(page.locator('#v2-review-view')).toBeVisible();
 }
 
+async function createCardBuffer(page) {
+    const dataUrl = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 700;
+        canvas.height = 400;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 700, 400);
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 30px Arial';
+        ctx.fillText('Asha Rao', 30, 80);
+        return canvas.toDataURL('image/png');
+    });
+    return Buffer.from(dataUrl.split(',')[1], 'base64');
+}
+
+function fakeOcrWorkerInit() {
+    window.__ocrMode = 'success';
+    window.__workerMessages = [];
+    window.__workerUrl = '';
+    window.Worker = class FakeWorker {
+        constructor(url) {
+            window.__workerUrl = url;
+            this.onmessage = null;
+            this.onerror = null;
+            setTimeout(() => {
+                if (typeof this.onmessage === 'function') {
+                    this.onmessage({ data: { status: 'READY', message: 'Fake OCR ready' } });
+                }
+            }, 10);
+        }
+        postMessage(message) {
+            window.__workerMessages.push(message);
+            if (message && message.type === 'RUN_OCR') {
+                const mode = window.__ocrMode || 'success';
+                const delay = mode === 'slow' ? 350 : 15;
+                setTimeout(() => {
+                    if (typeof this.onmessage !== 'function') return;
+                    if (mode === 'fail') {
+                        this.onmessage({ data: { status: 'ERROR', message: 'OCR failed on test card' } });
+                        return;
+                    }
+                    this.onmessage({
+                        data: {
+                            status: 'COMPLETE',
+                            message: 'OCR completed',
+                            text: [
+                                'Asha Rao',
+                                'Founder',
+                                'Asha Retail',
+                                'WA: 9876543210',
+                                'asha@asharetail.in'
+                            ].join('\n'),
+                            boxes: [],
+                            lead: { rawText: '' }
+                        }
+                    });
+                }, delay);
+            }
+        }
+        terminate() { }
+    };
+}
+
 const SAMPLE_FRONT = [
     'Mehta Hardware & Tools Pvt Ltd',
     'Rajesh Mehta',
@@ -322,6 +386,172 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('restores the V38 scanning stage overlay, helper pill, engine badge, and review thumb badge', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const appEl = document.querySelector('#v2-app');
+                const data = window.Alpine.$data(appEl);
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+            await expect(page.locator('#scan-engine-badge')).toHaveText('OCR Engine Ready');
+            await expect(page.locator('.v2-card-guide__label')).toHaveText('Position the business card inside the frame');
+            await expect(page.locator('.v2-scanline')).toBeHidden();
+            await expect(page.locator('.v2-progress-pill')).toBeHidden();
+
+            await page.evaluate(() => { window.__ocrMode = 'slow'; });
+            const buffer = await createCardBuffer(page);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'visiting-card.png',
+                mimeType: 'image/png',
+                buffer
+            });
+
+            await expect(page.locator('#scan-viewfinder')).toHaveAttribute('aria-busy', 'true');
+            await expect(page.locator('.v2-scanline')).toBeVisible();
+            await expect(page.locator('.v2-progress-pill')).toBeVisible();
+            await expect(page.locator('.v2-progress-pill')).toContainText('Extracting contact details...');
+            await expect(page.locator('#scan-upload-card-btn')).toBeDisabled();
+
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            await expect(page.locator('#scan-viewfinder')).toHaveAttribute('aria-busy', 'false');
+            await expect(page.locator('.v2-scanline')).toBeHidden();
+            await expect(page.locator('.v2-progress-pill')).toBeHidden();
+            await expect(page.locator('.v2-card-guide__label')).toHaveText('Card ready for scanning');
+            await expect(page.locator('#scan-error')).toBeHidden();
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+
+            await page.click('#scan-continue-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-ocr-badge')).toHaveText('OCR Extracted');
+            await expect(page.locator('#ocr-text')).toContainText('Asha Rao');
+            await expect(page.locator('#review-name-status')).toHaveText('High confidence');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('shows the V38 OCR error alert with Retry OCR / Choose another photo and retries the scan', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const appEl = document.querySelector('#v2-app');
+                const data = window.Alpine.$data(appEl);
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+            await page.evaluate(() => { window.__ocrMode = 'fail'; });
+            const buffer = await createCardBuffer(page);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'visiting-card.png',
+                mimeType: 'image/png',
+                buffer
+            });
+
+            await expect(page.locator('#scan-error')).toBeVisible();
+            await expect(page.locator('#scan-error')).toContainText('OCR failed on test card');
+            await expect(page.locator('#scan-retry-ocr-btn')).toContainText('Retry OCR');
+            await expect(page.locator('#scan-choose-photo-btn')).toContainText('Choose another photo');
+            await expect(page.locator('#scan-viewfinder')).toHaveAttribute('aria-busy', 'false');
+            await expect(page.locator('.v2-scanline')).toBeHidden();
+
+            await page.evaluate(() => { window.__ocrMode = 'success'; });
+            await page.click('#scan-retry-ocr-btn');
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            await expect(page.locator('#scan-error')).toBeHidden();
+            const messages = await page.evaluate(() => window.__workerMessages.map((message) => message.type));
+            expect(messages.filter((type) => type === 'RUN_OCR')).toHaveLength(2);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('restores V38 review confidence dots, clear buttons, snippets, workflow summary, and raw OCR text', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            await pasteAndParse(page, SAMPLE_FRONT, SAMPLE_BACK);
+
+            await expect(page.locator('#review-ocr-badge')).toHaveText('OCR Extracted');
+            await expect(page.locator('#ocr-text')).toContainText('Rajesh Mehta');
+            await expect(page.locator('#ocr-text')).toContainText('GSTIN 27AABCM1234F1Z5');
+            await expect(page.locator('#review-workflow-summary')).toBeVisible();
+            await expect(page.locator('#confidence')).toHaveText('100');
+            await expect(page.locator('#manual-review-flag')).toHaveText('Auto-Ready');
+            await expect(page.locator('#review-workflow-summary')).toContainText('AUTO_READY');
+
+            await expect(page.locator('#review-name-status')).toHaveText('High confidence');
+            await expect(page.locator('#review-role-status')).toHaveText('High confidence');
+            await expect(page.locator('#review-company-status')).toHaveText('High confidence');
+            await expect(page.locator('#review-email-status')).toHaveText('High confidence');
+            await expect(page.locator('#review-phone-status')).toHaveText('High confidence');
+
+            const snippets = page.locator('#review-snippet-list .v2-snippet');
+            await expect(snippets).toHaveCount(2);
+            await expect(page.locator('#review-snippets')).toContainText('GSTIN 27AABCM1234F1Z5');
+            await expect(page.locator('#review-snippets')).toContainText('Branch: 4th Floor, MIDC, Pune 411018');
+            await expect(page.locator('#review-snippets')).toContainText('Tap a snippet to add it to Full Name');
+
+            await page.focus('#review-role');
+            await expect(page.locator('#review-snippets')).toContainText('Tap a snippet to add it to Job Title');
+            await snippets.first().locator('.v2-snippet__chip').click();
+            await expect(page.locator('#review-role')).toHaveValue('Managing Director GSTIN 27AABCM1234F1Z5');
+            await expect(snippets).toHaveCount(1);
+
+            await snippets.first().locator('.v2-snippet__select').selectOption('company');
+            await expect(page.locator('#review-company')).toHaveValue('Mehta Hardware & Tools Pvt Ltd Branch: 4th Floor, MIDC, Pune 411018');
+            await expect(page.locator('#review-snippets')).toBeHidden();
+
+            await page.click('#review-role-clear');
+            await expect(page.locator('#review-role')).toHaveValue('');
+            await expect(page.locator('#review-role-status')).toHaveText('Missing');
+            await page.click('#review-email-clear');
+            await expect(page.locator('#review-email')).toHaveValue('');
+            await expect(page.locator('#review-email-status')).toHaveText('Missing');
+            await expect(page.locator('#confidence')).toHaveText('75');
+            await expect(page.locator('#manual-review-flag')).toHaveText('Manual Review Flagged');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('saves V38 captured fields: City, Niche, Status, Follow-Up Date, and Notes', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            await pasteAndParse(page, SAMPLE_FRONT, SAMPLE_BACK);
+            await expect(page.locator('#review-status')).toHaveValue('NEW');
+            await expect(page.locator('#review-city')).toHaveValue('Pune');
+            await page.fill('#review-niche', 'Hardware');
+            await page.selectOption('#review-status', 'QUALIFIED');
+            await page.fill('#review-followup-date', '2026-12-30');
+            await page.fill('#review-note', 'Captured at expo');
+            await page.click('#review-save-btn');
+
+            await expect(page.locator('#v2-leads-view')).toBeVisible();
+            const state = await app.readState();
+            expect(state.leads).toHaveLength(1);
+            expect(state.leads[0]).toMatchObject({
+                name: 'Rajesh Mehta',
+                city: 'Pune',
+                niche: 'Hardware',
+                industry: 'Hardware',
+                status: 'Contacted',
+                nextFollowUp: '2026-12-30',
+                note: 'Captured at expo'
+            });
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
     test('parses pasted card text, flags review fields, saves, and handles duplicates', async ({ browser }) => {
         const app = await openApp(browser);
         try {
@@ -407,6 +637,9 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#phone-confidence-hint')).toBeVisible();
             await expect(page.locator('#review-name')).toHaveClass(/is-warning/);
             await expect(page.locator('#review-phone-0')).toHaveClass(/is-warning/);
+            await expect(page.locator('#review-name-status')).toHaveText('Missing');
+            await expect(page.locator('#review-phone-status')).toHaveText('Missing');
+            await expect(page.locator('#manual-review-flag')).toHaveText('Manual Review Flagged');
 
             app.assertClean();
         } finally {

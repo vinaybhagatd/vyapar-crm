@@ -130,7 +130,8 @@
                     <span class="v2-count-pill">Front + Back</span>
                 </div>
 
-                <div class="v2-viewfinder" id="scan-viewfinder">
+                <div class="v2-viewfinder" id="scan-viewfinder"
+                    :aria-busy="scanStage === 'scanning' ? 'true' : 'false'">
                     <video x-ref="scanVideo" class="v2-viewfinder__video" x-show="cameraActive" autoplay playsinline
                         muted aria-label="Live camera preview"></video>
 
@@ -163,13 +164,22 @@
                         </button>
                     </div>
 
-                    <div class="v2-card-guide" aria-hidden="true">
+                    <span id="scan-engine-badge" class="v2-engine-badge"
+                        :class="workerFailed ? 'is-error' : (workerReady ? 'is-ready' : '')"
+                        x-text="workerFailed ? 'OCR unavailable' : (workerReady ? 'OCR Engine Ready' : 'Loading OCR...')">Loading OCR...</span>
+
+                    <div class="v2-card-guide" :class="{ 'is-aligned': scanAligned }">
                         <span class="v2-card-guide__corner v2-card-guide__corner--tl"></span>
                         <span class="v2-card-guide__corner v2-card-guide__corner--tr"></span>
                         <span class="v2-card-guide__corner v2-card-guide__corner--bl"></span>
                         <span class="v2-card-guide__corner v2-card-guide__corner--br"></span>
-                        <span class="v2-card-guide__label"
-                            x-text="scanSide === 'front' ? 'Front side · align card inside frame' : 'Back side · align card inside frame'"></span>
+                        <div class="v2-scanline" x-show="scanStage === 'scanning'"></div>
+                        <div class="v2-progress-pill" x-show="scanStage === 'scanning'" role="status"
+                            aria-live="polite">
+                            <span class="v2-progress-pill__dot" aria-hidden="true"></span>
+                            <span>Extracting contact details...</span>
+                        </div>
+                        <span class="v2-card-guide__label" x-text="scanHelperText"></span>
                     </div>
 
                     <div class="v2-scan-dock">
@@ -201,14 +211,20 @@
                 <div class="v2-scan-stack">
                     <div class="v2-panel v2-scan-feedback">
                         <span class="v2-status-dot"
-                            :class="scanBusy || ocrStatus === 'RUNNING' || ocrStatus === 'LOADING' ? 'v2-status-dot--busy' : (ocrError || workerFailed || ocrStatus === 'ERROR' ? 'v2-status-dot--error' : (workerReady ? 'v2-status-dot--ready' : ''))"></span>
+                            :class="scanBusy || scanStage === 'scanning' || ocrStatus === 'RUNNING' || ocrStatus === 'LOADING' ? 'v2-status-dot--busy' : (ocrError || workerFailed || ocrStatus === 'ERROR' ? 'v2-status-dot--error' : (workerReady ? 'v2-status-dot--ready' : ''))"></span>
                         <span x-text="workerFailed ? 'OCR unavailable' : (workerReady ? 'On-device OCR ready' : 'Loading OCR engine…')"></span>
                         <span id="ocr-status" class="v2-help" x-text="'OCR ' + ocrStatus"></span>
-                        <button type="button" class="v2-btn v2-btn--secondary v2-btn--xs" x-show="workerFailed"
-                            @click="retryOcrWorker()">Retry OCR</button>
                     </div>
 
-                    <p class="v2-error-text" id="scan-error" x-show="ocrError" x-text="ocrError"></p>
+                    <div id="scan-error" class="v2-scan-alert" role="alert" x-show="ocrError" x-cloak>
+                        <p class="v2-scan-alert__text" x-text="ocrError"></p>
+                        <div class="v2-scan-alert__actions">
+                            <button type="button" id="scan-retry-ocr-btn" class="v2-btn v2-btn--secondary v2-btn--xs"
+                                @click="retryScanOcr()">Retry OCR</button>
+                            <button type="button" id="scan-choose-photo-btn" class="v2-btn v2-btn--ghost v2-btn--xs"
+                                @click="openUploadCardPicker()">Choose another photo</button>
+                        </div>
+                    </div>
 
                     <div class="v2-panel" x-show="frontText || backText || frontPreview || backPreview">
                         <div class="v2-scan-captured">
@@ -314,6 +330,8 @@
                                 x-show="!reviewPreviewsOpen || (!frontPreview && !backPreview)"
                                 x-text="reviewPreviewsOpen ? 'No card previews — entered manually or pasted text' : 'Card previews hidden'"></span>
                         </div>
+                        <span id="review-ocr-badge" class="v2-ocr-badge" :class="{ 'is-empty': !ocrText }"
+                            x-text="ocrText ? 'OCR Extracted' : 'No text detected'">OCR Extracted</span>
                         <button type="button" id="review-preview-toggle" class="v2-preview-strip__toggle"
                             :aria-expanded="reviewPreviewsOpen ? 'true' : 'false'"
                             @click="toggleReviewPreviews()"
@@ -348,25 +366,99 @@
                     </div>
                 </div>
 
+                <!-- Review workflow summary + confidence -->
+                <div id="review-workflow-summary" class="v2-workflow-card"
+                    :class="reviewState.requiresManualReview ? 'is-warning' : 'is-ready'">
+                    <div class="v2-workflow-card__head">
+                        <span class="v2-workflow-card__summary" x-text="reviewState.summaryText">MANUAL_REQUIRED</span>
+                        <span id="manual-review-flag" class="v2-pill"
+                            :class="reviewState.requiresManualReview ? 'v2-pill--warning' : 'v2-pill--ready'"
+                            x-text="reviewState.requiresManualReview ? 'Manual Review Flagged' : 'Auto-Ready'">Manual Review Flagged</span>
+                    </div>
+                    <p class="v2-workflow-card__meta">Confidence: <strong id="confidence"
+                            x-text="reviewState.confidence">0</strong>%</p>
+                    <ul class="v2-workflow-card__reasons" x-show="reviewState.reasons.length > 0">
+                        <template x-for="reason in reviewState.reasons" :key="reason">
+                            <li x-text="reason"></li>
+                        </template>
+                    </ul>
+                </div>
+
                 <!-- Core identity fields -->
                 <div class="v2-form-card">
                     <div class="v2-field">
-                        <label class="v2-label" for="review-name">Full name</label>
-                        <input id="review-name" type="text" class="v2-input"
-                            :class="{ 'is-warning': reviewNameWarning }" x-model="review.name"
-                            placeholder="e.g. Rajesh Mehta" autocomplete="name" />
+                        <div class="v2-field__head">
+                            <label class="v2-label" for="review-name">Full name</label>
+                            <span class="v2-confidence" :class="'v2-confidence--' + reviewFieldState('name')">
+                                <span class="v2-confidence__dot" aria-hidden="true"></span>
+                                <span id="review-name-status" class="v2-confidence__text"
+                                    x-text="reviewFieldStatus('name')">Missing</span>
+                            </span>
+                        </div>
+                        <div class="v2-field__control">
+                            <input id="review-name" type="text" class="v2-input"
+                                :class="{ 'is-warning': reviewNameWarning }" x-model="review.name"
+                                @focus="reviewActiveField = 'name'" placeholder="e.g. Rajesh Mehta"
+                                autocomplete="name" />
+                            <button type="button" id="review-name-clear" class="v2-field__clear"
+                                aria-label="Clear full name" x-show="review.name"
+                                @click="clearReviewField('name')">&times;</button>
+                        </div>
                         <p id="name-confidence-hint" class="v2-hint" x-show="reviewNameWarning" x-cloak>Missing or
                             low-confidence name — please verify.</p>
                     </div>
                     <div class="v2-field">
-                        <label class="v2-label" for="review-role">Role / Designation</label>
-                        <input id="review-role" type="text" class="v2-input" x-model="review.role"
-                            placeholder="e.g. Managing Director" />
+                        <div class="v2-field__head">
+                            <label class="v2-label" for="review-role">Role / Designation</label>
+                            <span class="v2-confidence" :class="'v2-confidence--' + reviewFieldState('role')">
+                                <span class="v2-confidence__dot" aria-hidden="true"></span>
+                                <span id="review-role-status" class="v2-confidence__text"
+                                    x-text="reviewFieldStatus('role')">Missing</span>
+                            </span>
+                        </div>
+                        <div class="v2-field__control">
+                            <input id="review-role" type="text" class="v2-input" x-model="review.role"
+                                @focus="reviewActiveField = 'role'" placeholder="e.g. Managing Director" />
+                            <button type="button" id="review-role-clear" class="v2-field__clear"
+                                aria-label="Clear job title" x-show="review.role"
+                                @click="clearReviewField('role')">&times;</button>
+                        </div>
                     </div>
                     <div class="v2-field">
-                        <label class="v2-label" for="review-company">Company</label>
-                        <input id="review-company" type="text" class="v2-input" x-model="review.company"
-                            placeholder="e.g. Mehta Hardware &amp; Tools Pvt Ltd" />
+                        <div class="v2-field__head">
+                            <label class="v2-label" for="review-company">Company</label>
+                            <span class="v2-confidence" :class="'v2-confidence--' + reviewFieldState('company')">
+                                <span class="v2-confidence__dot" aria-hidden="true"></span>
+                                <span id="review-company-status" class="v2-confidence__text"
+                                    x-text="reviewFieldStatus('company')">Missing</span>
+                            </span>
+                        </div>
+                        <div class="v2-field__control">
+                            <input id="review-company" type="text" class="v2-input" x-model="review.company"
+                                @focus="reviewActiveField = 'company'"
+                                placeholder="e.g. Mehta Hardware &amp; Tools Pvt Ltd" />
+                            <button type="button" id="review-company-clear" class="v2-field__clear"
+                                aria-label="Clear company name" x-show="review.company"
+                                @click="clearReviewField('company')">&times;</button>
+                        </div>
+                    </div>
+                    <div class="v2-field">
+                        <div class="v2-field__head">
+                            <label class="v2-label" for="review-email">Email</label>
+                            <span class="v2-confidence" :class="'v2-confidence--' + reviewFieldState('email')">
+                                <span class="v2-confidence__dot" aria-hidden="true"></span>
+                                <span id="review-email-status" class="v2-confidence__text"
+                                    x-text="reviewFieldStatus('email')">Missing</span>
+                            </span>
+                        </div>
+                        <div class="v2-field__control">
+                            <input id="review-email" type="email" class="v2-input" x-model="review.email"
+                                @focus="reviewActiveField = 'email'" placeholder="name@company.in"
+                                autocomplete="email" />
+                            <button type="button" id="review-email-clear" class="v2-field__clear"
+                                aria-label="Clear email" x-show="review.email"
+                                @click="clearReviewField('email')">&times;</button>
+                        </div>
                     </div>
                 </div>
 
@@ -380,6 +472,14 @@
                         <button type="button" id="add-phone-btn" class="v2-btn v2-btn--secondary v2-btn--xs"
                             @click="addReviewPhone()">+ Add phone</button>
                     </div>
+                    <div class="v2-phone-confidence-row">
+                        <span class="v2-label v2-label--inline">Phone</span>
+                        <span class="v2-confidence" :class="'v2-confidence--' + reviewFieldState('phone')">
+                            <span class="v2-confidence__dot" aria-hidden="true"></span>
+                            <span id="review-phone-status" class="v2-confidence__text"
+                                x-text="reviewFieldStatus('phone')">Missing</span>
+                        </span>
+                    </div>
                     <div id="review-phone-list" class="v2-phone-list">
                         <template x-for="(phone, index) in review.phones" :key="index">
                             <div class="v2-phone-row" :data-phone-index="index">
@@ -387,7 +487,11 @@
                                     <input type="tel" class="v2-input"
                                         :class="{ 'is-warning': reviewPhoneWarning }" x-model="phone.number"
                                         :id="'review-phone-' + index" placeholder="+91 98204 11223"
-                                        :aria-label="'Phone number ' + (index + 1)" />
+                                        :aria-label="'Phone number ' + (index + 1)"
+                                        @focus="reviewActiveField = 'phone'" />
+                                    <button type="button" class="v2-phone-row__clear"
+                                        :aria-label="'Clear phone number ' + (index + 1)" x-show="phone.number"
+                                        @click="phone.number = ''">&times;</button>
                                     <button type="button" class="v2-phone-row__remove" aria-label="Remove phone"
                                         x-show="review.phones.length > 1" @click="removeReviewPhone(index)">&times;</button>
                                 </div>
@@ -417,15 +521,10 @@
                 <div class="v2-form-card">
                     <button type="button" id="review-more-toggle" class="v2-collapsible-toggle"
                         :aria-expanded="reviewMoreOpen ? 'true' : 'false'" @click="reviewMoreOpen = !reviewMoreOpen">
-                        <span>More details · Email, Website, GSTIN, Address</span>
+                        <span>More details · Website, GSTIN, Address</span>
                         <span class="v2-collapsible-toggle__chev" x-text="reviewMoreOpen ? 'Hide' : 'Show'"></span>
                     </button>
                     <div class="v2-more-details" x-show="reviewMoreOpen" x-cloak>
-                        <div class="v2-field">
-                            <label class="v2-label" for="review-email">Email</label>
-                            <input id="review-email" type="email" class="v2-input" x-model="review.email"
-                                placeholder="name@company.in" autocomplete="email" />
-                        </div>
                         <div class="v2-field">
                             <label class="v2-label" for="review-website">Website</label>
                             <input id="review-website" type="text" class="v2-input" x-model="review.website"
@@ -440,11 +539,6 @@
                             <label class="v2-label" for="review-address">Address</label>
                             <textarea id="review-address" class="v2-textarea" rows="2" x-model="review.address"
                                 placeholder="Street, area, city, PIN"></textarea>
-                        </div>
-                        <div class="v2-field">
-                            <label class="v2-label" for="review-city">City</label>
-                            <input id="review-city" type="text" class="v2-input" x-model="review.city"
-                                placeholder="e.g. Thane" />
                         </div>
                     </div>
                 </div>
@@ -476,12 +570,68 @@
                     </div>
                 </div>
 
-                <!-- Quick note with Web Speech API mic -->
+                <!-- Scan-captured lead fields -->
                 <div class="v2-form-card">
-                    <label class="v2-label" for="review-note">Quick note</label>
+                    <h2 class="v2-form-card__title">Scan captured fields</h2>
+                    <div class="v2-field">
+                        <label class="v2-label" for="review-city">City</label>
+                        <input id="review-city" type="text" class="v2-input" x-model="review.city"
+                            placeholder="e.g. Thane" />
+                    </div>
+                    <div class="v2-field">
+                        <label class="v2-label" for="review-niche">Niche</label>
+                        <input id="review-niche" type="text" class="v2-input" x-model="review.niche"
+                            placeholder="e.g. Logistics" />
+                    </div>
+                    <div class="v2-field">
+                        <label class="v2-label" for="review-status">Status</label>
+                        <select id="review-status" class="v2-input v2-select" x-model="review.crmStatus">
+                            <option value="NEW">NEW</option>
+                            <option value="CONTACTED">CONTACTED</option>
+                            <option value="FOLLOW_UP">FOLLOW_UP</option>
+                            <option value="QUALIFIED">QUALIFIED</option>
+                            <option value="WON">WON</option>
+                            <option value="LOST">LOST</option>
+                        </select>
+                    </div>
+                    <div class="v2-field">
+                        <label class="v2-label" for="review-followup-date">Follow-Up Date</label>
+                        <input id="review-followup-date" type="date" class="v2-input" x-model="review.followUpDate" />
+                    </div>
+                </div>
+
+                <!-- Detected OCR snippets with assign-to select -->
+                <div id="review-snippets" class="v2-form-card" x-show="reviewSnippets.length > 0" x-cloak>
+                    <h2 class="v2-form-card__title">Detected text snippets</h2>
+                    <p class="v2-help v2-snippets__hint"
+                        x-text="'Tap a snippet to add it to ' + reviewTargetFieldLabel"></p>
+                    <div id="review-snippet-list" class="v2-snippets">
+                        <template x-for="(line, idx) in reviewSnippets" :key="line + '-' + idx">
+                            <div class="v2-snippet">
+                                <button type="button" class="v2-snippet__chip"
+                                    :aria-label="'Add ' + line + ' to ' + reviewTargetFieldLabel"
+                                    @click="assignSnippetToFocusedField(line, idx)" x-text="line"></button>
+                                <select class="v2-snippet__select"
+                                    :aria-label="'Assign ' + line + ' to a field'"
+                                    @change="assignSnippetToField(line, idx, $event.target.value); $event.target.value = ''">
+                                    <option value="">Assign to...</option>
+                                    <option value="name">Name</option>
+                                    <option value="phone">Phone</option>
+                                    <option value="email">Email</option>
+                                    <option value="company">Company</option>
+                                    <option value="role">Title</option>
+                                </select>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Notes with Web Speech API mic -->
+                <div class="v2-form-card">
+                    <label class="v2-label" for="review-note">Notes</label>
                     <div class="v2-note-row">
                         <textarea id="review-note" class="v2-textarea" rows="2" x-model="review.note"
-                            placeholder="Meeting context, requirement, follow-up cue…"></textarea>
+                            placeholder="Follow-up context or meeting notes..."></textarea>
                         <button type="button" id="review-mic-btn" class="v2-mic-btn"
                             :class="{ 'is-listening': reviewMicActive }"
                             :aria-pressed="reviewMicActive ? 'true' : 'false'"
@@ -494,6 +644,13 @@
                         </button>
                     </div>
                     <p class="v2-help" id="review-note-status" x-show="reviewNoteStatus" x-text="reviewNoteStatus"></p>
+                </div>
+
+                <!-- Raw OCR text preview -->
+                <div class="v2-form-card">
+                    <h2 class="v2-form-card__title">Recognized OCR text</h2>
+                    <pre id="ocr-text" class="v2-code"
+                        x-text="ocrText || 'No OCR text recognized yet.'">No OCR text recognized yet.</pre>
                 </div>
 
                 <!-- Sticky dual CTAs -->
@@ -1190,6 +1347,7 @@
     <script src="crm-lead-schema.js"></script>
     <script src="crm-lead-store.js"></script>
     <script src="crm-whatsapp-link.js"></script>
+    <script src="ocr-review-workflow.js"></script>
     <script src="clienthub-v2-core.js"></script>
     <script src="clienthub-v2-ui.js"></script>
     <script type="module">
