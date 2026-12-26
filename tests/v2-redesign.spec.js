@@ -174,6 +174,12 @@ const SAMPLE_FRONT = [
 ].join('\n');
 const SAMPLE_BACK = 'Branch: 4th Floor, MIDC, Pune 411018';
 
+function wordsText(count, prefix) {
+    const words = [];
+    for (let i = 0; i < count; i += 1) words.push(i === 0 ? (prefix || 'Word') : `w${i}`);
+    return words.join(' ');
+}
+
 test.describe('ClientHub v2 redesign', () => {
     test('renders the 54px top bar, 3-tab bottom nav, and scan controls', async ({ browser }) => {
         const app = await openApp(browser);
@@ -942,6 +948,148 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#review-company')).toHaveValue('Deshmukh Traders');
             await expect(page.locator('#review-phone-0')).toHaveValue('9820445566');
             await expect(page.locator('#v2-toast')).toContainText('Voice details captured');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('restores scenario outreach packs, cadence, context tokens, readiness, compliance toggles and sticky context', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_meera',
+                    name: 'Meera Nair',
+                    role: 'Founder',
+                    company: 'Nair Logistics',
+                    status: 'Pending',
+                    phones: [{ number: '9820477889', type: 'whatsapp' }],
+                    note: 'Met at expo\nEvent: SaaS Rising Bengaluru\nHook: AI invoice demo\nProof: a 6-person agency booked 11 calls'
+                }),
+                seedLead({
+                    id: 'lead_sticky',
+                    name: 'Sticky Lead',
+                    company: 'Sticky Co',
+                    phones: [{ number: '9876500012', type: 'whatsapp' }]
+                })
+            ]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.locator('.v2-lead-row[data-lead-id="lead_meera"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+
+            const packs = page.locator('#wa-pack-pills .v2-step-pill');
+            await expect(packs).toHaveText(['Event & Expo', 'Founder & SaaS', 'MSME & Local Business', 'Custom']);
+            await expect(page.locator('#wa-event-context')).toHaveValue('SaaS Rising Bengaluru');
+            await expect(page.locator('#wa-hook-note')).toHaveValue('AI invoice demo');
+            await expect(page.locator('#wa-proof-point')).toHaveValue('a 6-person agency booked 11 calls');
+
+            // Opening the sheet still uses the first shared template.
+            const messageBox = page.locator('#wa-message-box');
+            await expect(messageBox).toHaveValue(/Hi Meera/);
+
+            // Event pack Day 0 / Day 3 / Day 7 cadence with context interpolation.
+            await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'Event & Expo' }).click();
+            await expect(messageBox).toHaveValue('Hi Meera, great meeting you at SaaS Rising Bengaluru today! AI invoice demo Happy to stay connected—what are you focusing on most at Nair Logistics right now?');
+            await expect(page.locator('#wa-active-preset')).toContainText('Loaded: Event & Expo - Day 0 Same-Day Handshake');
+            await expect(page.locator('#wa-stage-pills .v2-step-pill')).toHaveText(['Day 0', 'Day 3', 'Day 7']);
+            await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 3' }).click();
+            await expect(messageBox).toHaveValue('Hi Meera, quick thought after SaaS Rising Bengaluru—a 6-person agency booked 11 calls. Happy to share a 2-line breakdown if useful for Nair Logistics?');
+            await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 7' }).click();
+            await expect(messageBox).toHaveValue('Hi Meera, last note from my side after SaaS Rising Bengaluru. If timing is off, no stress at all—should I check back next month?');
+
+            // Founder pack.
+            await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'Founder & SaaS' }).click();
+            await expect(messageBox).toHaveValue("Hi Meera, noticed what you're building at Nair Logistics (AI invoice demo). We built a lightweight offline tool for founder follow-ups on WhatsApp. Open to swapping notes?");
+            await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 3' }).click();
+            await expect(messageBox).toHaveValue("Hi Meera, quick example from a fellow founder: a 6-person agency booked 11 calls. Worth a 5-min look? Just reply YES and I'll send a short demo.");
+
+            // MSME pack + clearing context re-renders and cleans optional tokens.
+            await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'MSME & Local Business' }).click();
+            await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 3' }).click();
+            await page.fill('#wa-event-context', '');
+            await page.fill('#wa-hook-note', '');
+            await page.fill('#wa-proof-point', '');
+            await expect(messageBox).toHaveValue("Hi Meera, sharing a quick result. Reply YES if you'd like me to share how to set this up for Nair Logistics.");
+            const cleaned = await messageBox.inputValue();
+            expect(cleaned).not.toContain('{{');
+            expect(cleaned).not.toMatch(/\s{2,}|\(\s*\)/);
+
+            // Custom pack keeps its built-in Day 0 template.
+            await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'Custom' }).click();
+            await expect(page.locator('#wa-stage-pills .v2-step-pill')).toHaveText(['Day 0']);
+            await expect(messageBox).toHaveValue('Hi Meera, following up from ClientHub regarding Nair Logistics. Let me know a good time to connect.');
+
+            // Reply readiness badge tones and non-blocking spam hint.
+            await messageBox.fill(wordsText(50));
+            await expect(page.locator('#wa-word-count')).toHaveText('50 words');
+            await expect(page.locator('#wa-word-count')).toHaveClass(/v2-wa-pill--success/);
+            await expect(page.locator('#wa-readiness-label')).toHaveText('Concise');
+            await messageBox.fill(wordsText(51));
+            await expect(page.locator('#wa-word-count')).toHaveText('51 words');
+            await expect(page.locator('#wa-word-count')).toHaveClass(/v2-wa-pill--warning/);
+            await expect(page.locator('#wa-readiness-label')).toHaveText('Getting long');
+            await messageBox.fill(wordsText(81));
+            await expect(page.locator('#wa-word-count')).toHaveText('81 words');
+            await expect(page.locator('#wa-word-count')).toHaveClass(/v2-wa-pill--danger/);
+            await expect(page.locator('#wa-readiness-label')).toHaveText('Shorten for better replies');
+            await messageBox.fill('Hi Meera, just checking in and bumping this 10x');
+            await expect(page.locator('#wa-spam-hint')).toBeVisible();
+            await expect(page.locator('#wa-spam-hint')).toContainText('lead with value');
+            await messageBox.fill('Hi Meera, sharing a quick pricing breakdown.');
+            await expect(page.locator('#wa-spam-hint')).toBeHidden();
+            await expect(page.locator('#wa-timing-hint')).toContainText('Best B2B windows: within 2 hrs of meeting, or Tue-Thu 10-12 / 2-4 PM.');
+
+            // Compliance footer toggles append and remove exact copy.
+            await messageBox.fill('Hi {{name}}');
+            await page.click('#wa-cta-toggle');
+            await expect(messageBox).toHaveValue('Hi {{name}} Just reply YES if relevant.');
+            await expect(page.locator('#wa-cta-toggle')).toHaveAttribute('aria-pressed', 'true');
+            await page.click('#wa-optout-toggle');
+            await expect(messageBox).toHaveValue("Hi {{name}} Just reply YES if relevant. Not relevant? Reply STOP and I won't follow up.");
+            await expect(page.locator('#wa-optout-toggle')).toHaveAttribute('aria-pressed', 'true');
+            await page.click('#wa-cta-toggle');
+            await expect(messageBox).toHaveValue("Hi {{name}} Not relevant? Reply STOP and I won't follow up.");
+            await expect(page.locator('#wa-cta-toggle')).toHaveAttribute('aria-pressed', 'false');
+
+            // Save the active scenario preset into shared templates.
+            await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'Event & Expo' }).click();
+            await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 3' }).click();
+            await expect(page.locator('#wa-save-template-btn')).toBeVisible();
+            await page.click('#wa-save-template-btn');
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await expect(page.locator('#template-label-input')).toHaveValue('Event & Expo - Day 3 Value Follow-Up');
+            await expect(page.locator('#template-text-input')).toHaveValue(/\{\{name\}\}.*\{\{event\}\}.*\{\{proof\}\}/);
+            await page.click('#template-save-btn');
+            await expect(page.locator('#template-editor-sheet')).toBeHidden();
+            await expect(page.locator('#wa-step-pills')).toContainText('Event & Expo - Day 3 Value Follow-Up');
+            const saved = await app.readState();
+            expect(saved.templates).toHaveLength(5);
+            const savedOutreach = saved.templates.find((tpl) => tpl.label === 'Event & Expo - Day 3 Value Follow-Up');
+            expect(savedOutreach.step).toBe(3);
+            expect(savedOutreach.text).toContain('{{proof}}');
+
+            // Sticky event context persists across reload for a lead without note context.
+            await page.click('#wa-close-btn');
+            await expect(page.locator('#wa-sheet')).toBeHidden();
+            await page.locator('.v2-lead-row[data-lead-id="lead_sticky"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            await page.fill('#wa-event-context', 'Founder Meetup Mumbai');
+            await page.reload({ waitUntil: 'load' });
+            await page.waitForFunction(() => {
+                const appEl = document.querySelector('#v2-app');
+                if (!window.Alpine || typeof window.Alpine.$data !== 'function' || !appEl) return false;
+                const data = window.Alpine.$data(appEl);
+                return Boolean(data && typeof data.setTab === 'function');
+            }, null, { timeout: 20000 });
+            await page.waitForTimeout(100);
+            await page.locator('.v2-lead-row[data-lead-id="lead_sticky"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            await expect(page.locator('#wa-event-context')).toHaveValue('Founder Meetup Mumbai');
+            await expect(page.locator('#wa-message-box')).toHaveValue(/Hi Sticky/);
+
             app.assertClean();
         } finally {
             await app.close();

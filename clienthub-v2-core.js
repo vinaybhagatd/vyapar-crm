@@ -457,17 +457,136 @@
         return name.split(/\s+/)[0];
     }
 
-    function interpolateTemplate(template, lead) {
-        const source = String(template == null ? '' : template);
+    function parseOutreachContext(lead) {
         const data = lead && typeof lead === 'object' ? lead : {};
+        const context = {
+            event: cleanLine(String(data.event || data.Event || '')),
+            hook: cleanLine(String(data.hook || data.Hook || '')),
+            proof: cleanLine(String(data.proof || data.Proof || '')),
+            jobTitle: cleanLine(String(data.role || data.Role || data.jobTitle || data.JobTitle || data.designation || ''))
+        };
+        const noteLines = String(data.note || data.Notes || data.noteContext || '').split(/\r?\n/);
+        for (const line of noteLines) {
+            const match = line.match(/^\s*(event|hook|proof)\s*:\s*(.+?)\s*$/i);
+            if (!match) continue;
+            const key = match[1].toLowerCase();
+            if (!context[key]) context[key] = cleanLine(match[2]);
+        }
+        return context;
+    }
+
+    function primaryLeadPhone(lead) {
+        const data = lead && typeof lead === 'object' ? lead : {};
+        if (Array.isArray(data.phones)) {
+            const preferred = data.phones.find((phone) => phone && phone.type === 'whatsapp' && phone.number)
+                || data.phones.find((phone) => phone && (phone.number || typeof phone === 'string'));
+            if (preferred) return cleanLine(String(preferred.number || preferred));
+        }
+        return cleanLine(String(data.phone || data.Phone || ''));
+    }
+
+    function resolveOutreachValues(lead, options) {
+        const data = lead && typeof lead === 'object' ? lead : {};
+        const opts = options && typeof options === 'object' ? options : {};
+        const parsed = parseOutreachContext(data);
+        const hasOption = (key) => Object.prototype.hasOwnProperty.call(opts, key) && typeof opts[key] === 'string';
+        const leadValue = (keys, fallback) => {
+            for (const key of keys) {
+                if (typeof data[key] === 'string' && data[key].trim()) return cleanLine(data[key]);
+            }
+            return fallback;
+        };
+        const contextValue = (optionKey, contextKey, leadKeys) => {
+            if (hasOption(optionKey)) return cleanLine(opts[optionKey]);
+            return leadValue(leadKeys, parsed[contextKey] || '');
+        };
         const firstName = firstNameFromLead(data);
-        const company = cleanLine(String(data.company || data.Business || ''));
-        const noteContext = cleanLine(String(data.note || data.Notes || ''));
-        return source
-            .split('{FirstName}').join(firstName)
-            .split('{Company}').join(company)
-            .split('{NoteContext}').join(noteContext)
-            .replace(/\s+([.,!?])/g, '$1');
+        const company = leadValue(['company', 'Company', 'Business', 'business'], 'your business');
+        return {
+            FirstName: firstName,
+            Name: firstName,
+            Company: company,
+            Business: company,
+            NoteContext: cleanLine(String(data.note || data.Notes || data.noteContext || '')),
+            JobTitle: contextValue('jobTitle', 'jobTitle', ['role', 'Role', 'jobTitle', 'JobTitle', 'designation']),
+            Event: contextValue('event', 'event', ['event', 'Event']),
+            Hook: contextValue('hook', 'hook', ['hook', 'Hook']),
+            Proof: contextValue('proof', 'proof', ['proof', 'Proof']),
+            Phone: hasOption('phone') ? cleanLine(opts.phone) : primaryLeadPhone(data),
+            Email: leadValue(['email', 'Email'], hasOption('email') ? cleanLine(opts.email) : ''),
+            City: leadValue(['city', 'City'], hasOption('city') ? cleanLine(opts.city) : ''),
+            Niche: leadValue(['industry', 'Industry', 'Niche', 'niche'], hasOption('niche') ? cleanLine(opts.niche) : ''),
+            Status: leadValue(['status', 'Status'], 'Pending'),
+            FollowUpDate: leadValue(['nextFollowUp', 'FollowUpDate'], '')
+        };
+    }
+
+    function tokenPattern(key) {
+        return `(?:\\{\\{\\s*${key}\\s*\\}\\}|\\{\\s*${key}\\s*\\})`;
+    }
+
+    function interpolateTemplate(template, lead, options) {
+        const source = String(template == null ? '' : template);
+        const values = resolveOutreachValues(lead, options);
+        let message = source;
+
+        if (!values.Event) {
+            message = message
+                .replace(new RegExp(`\\bat\\s+${tokenPattern('event')}\\s+today\\b`, 'gi'), 'today')
+                .replace(new RegExp(`\\bafter\\s+${tokenPattern('event')}`, 'gi'), 'recently')
+                .replace(new RegExp(`\\bfrom\\s+${tokenPattern('event')}`, 'gi'), 'from the event')
+                .replace(new RegExp(`\\bregarding\\s+${tokenPattern('event')}`, 'gi'), 'regarding the event')
+                .replace(new RegExp(tokenPattern('event'), 'gi'), 'the event');
+        }
+
+        if (!values.Hook) {
+            message = message
+                .replace(new RegExp(`\\(\\s*${tokenPattern('hook')}\\s*\\)`, 'gi'), '')
+                .replace(new RegExp(tokenPattern('hook'), 'gi'), '');
+        }
+
+        if (!values.Proof) {
+            message = message
+                .replace(new RegExp(`\\bfrom a fellow founder:\\s*${tokenPattern('proof')}`, 'gi'), 'from a fellow founder')
+                .replace(new RegExp(`\\bquick result\\s*[-\\u2013\\u2014]\\s*${tokenPattern('proof')}`, 'gi'), 'quick result')
+                .replace(new RegExp(tokenPattern('proof'), 'gi'), 'a quick example');
+        }
+
+        if (!values.JobTitle) {
+            message = message.replace(new RegExp(tokenPattern('jobtitle'), 'gi'), '');
+        }
+
+        const tokenLookup = {
+            firstname: values.FirstName,
+            name: values.Name,
+            company: values.Company,
+            business: values.Business,
+            notecontext: values.NoteContext,
+            jobtitle: values.JobTitle,
+            role: values.JobTitle,
+            event: values.Event,
+            hook: values.Hook,
+            proof: values.Proof,
+            phone: values.Phone,
+            email: values.Email,
+            city: values.City,
+            niche: values.Niche,
+            status: values.Status,
+            followupdate: values.FollowUpDate
+        };
+
+        message = message.replace(/\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}|\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}/g, (_match, doubleKey, singleKey) => {
+            const key = String(doubleKey || singleKey || '').toLowerCase();
+            return Object.prototype.hasOwnProperty.call(tokenLookup, key) ? String(tokenLookup[key] || '') : '';
+        });
+
+        return message
+            .replace(/\(\s*\)/g, '')
+            .replace(/[ \t]+([,.;:!?])/g, '$1')
+            .replace(/[ \t]*[-\u2013\u2014][ \t]*(?=[,.;:!?]|$)/gm, '')
+            .replace(/[ \t]{2,}/g, ' ')
+            .replace(/[ \t]+$/gm, '')
+            .trim();
     }
 
     function cloneSeedTemplates() {
@@ -846,6 +965,8 @@
         findDuplicateLead,
         normalizePhoneDigits,
         interpolateTemplate,
+        parseOutreachContext,
+        resolveOutreachValues,
         firstNameFromLead,
         cloneSeedTemplates,
         normalizeTemplate,

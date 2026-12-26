@@ -11,6 +11,36 @@
     const INDUSTRY_CHIPS = Object.freeze(['Retail', 'Wholesale', 'Services', 'Pharma', 'Other']);
     const TEMP_OPTIONS = Object.freeze(['Hot', 'Warm', 'Cold']);
 
+    const OUTREACH_CTA_TEXT = 'Just reply YES if relevant.';
+    const OUTREACH_OPTOUT_TEXT = "Not relevant? Reply STOP and I won't follow up.";
+    const OUTREACH_EVENT_STORAGE_KEY = 'clienthub_whatsapp_event_context';
+    const OUTREACH_PACK_STORAGE_KEY = 'clienthub_v2_outreach_pack';
+    const OUTREACH_SPAM_PATTERNS = Object.freeze(['just checking in', 'just following up', 'bumping this', '10x']);
+    const OUTREACH_PACKS_FALLBACK = Object.freeze([
+        Object.freeze({ id: 'event', label: 'Event & Expo' }),
+        Object.freeze({ id: 'founder', label: 'Founder & SaaS' }),
+        Object.freeze({ id: 'msme', label: 'MSME & Local Business' }),
+        Object.freeze({ id: 'custom', label: 'Custom' })
+    ]);
+
+    function whatsAppLinkApi() {
+        return globalScope.ClientHubWhatsAppLink || null;
+    }
+
+    function readLocalValue(key) {
+        try {
+            return typeof localStorage !== 'undefined' ? String(localStorage.getItem(key) || '') : '';
+        } catch (_err) {
+            return '';
+        }
+    }
+
+    function writeLocalValue(key, value) {
+        try {
+            if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(value || ''));
+        } catch (_err) { /* storage optional */ }
+    }
+
     function createEmptyReview() {
         return {
             id: '',
@@ -36,6 +66,8 @@
     function clientHubV2() {
         const initial = Core ? Core.loadState() : { leads: [], templates: [], lastBackupAt: null, newLeadsSinceBackup: 0 };
         initial.templates = (initial.templates || []).slice().sort((a, b) => Number(a.step) - Number(b.step));
+        const initialPack = readLocalValue(OUTREACH_PACK_STORAGE_KEY) || 'event';
+        const initialEventContext = readLocalValue(OUTREACH_EVENT_STORAGE_KEY) || '';
 
         return {
             // ── Navigation / shell ───────────────────────────────────────────
@@ -111,6 +143,14 @@
             waStage: 'compose',
             waManageOpen: false,
             lastWaUrl: '',
+            waPack: initialPack,
+            waPresetId: '',
+            waTouchStage: 'Day 0',
+            waEventContext: initialEventContext,
+            waHookNote: '',
+            waProofPoint: '',
+            waJobTitle: '',
+            waMessageDirty: false,
 
             // ── Template editor sheet ────────────────────────────────────────
             templateEditorOpen: false,
@@ -1148,6 +1188,90 @@
                 return (this.leads || []).find((lead) => lead.id === this.waLeadId) || null;
             },
 
+            get waPackOptions() {
+                const api = whatsAppLinkApi();
+                if (api && Array.isArray(api.WHATSAPP_OUTREACH_PACKS) && api.WHATSAPP_OUTREACH_PACKS.length) {
+                    return api.WHATSAPP_OUTREACH_PACKS;
+                }
+                return OUTREACH_PACKS_FALLBACK;
+            },
+
+            get waPresetsForPack() {
+                const api = whatsAppLinkApi();
+                if (!api || typeof api.getWhatsAppPresetsByPack !== 'function') return [];
+                const presets = api.getWhatsAppPresetsByPack(this.waPack || 'event') || [];
+                return presets.filter((preset) => preset && preset.channel !== 'email');
+            },
+
+            get waStageOptions() {
+                const stages = [];
+                for (const preset of this.waPresetsForPack) {
+                    if (preset.touchStage && !stages.includes(preset.touchStage)) stages.push(preset.touchStage);
+                }
+                return stages.length ? stages : ['Day 0'];
+            },
+
+            get waActivePreset() {
+                if (!this.waPresetId) return null;
+                const api = whatsAppLinkApi();
+                if (!api || typeof api.getWhatsAppPresetById !== 'function') return null;
+                return api.getWhatsAppPresetById(this.waPresetId) || null;
+            },
+
+            get waActivePresetLabel() {
+                const preset = this.waActivePreset;
+                if (!preset) return '';
+                return `${preset.packLabel || ''} - ${preset.touchStage || ''} ${preset.label || ''}`.replace(/\s+/g, ' ').trim();
+            },
+
+            get waOutreachOptions() {
+                return {
+                    event: this.waEventContext,
+                    hook: this.waHookNote,
+                    proof: this.waProofPoint,
+                    jobTitle: this.waJobTitle
+                };
+            },
+
+            get waReadiness() {
+                const text = String(this.waMessage || '');
+                const api = whatsAppLinkApi();
+                if (api && typeof api.evaluateWhatsAppReplyReadiness === 'function') {
+                    try {
+                        return api.evaluateWhatsAppReplyReadiness(text);
+                    } catch (_err) { /* fall through */ }
+                }
+                const wordCount = text.trim() ? text.trim().split(/\s+/).filter(Boolean).length : 0;
+                let tone = 'success';
+                let label = 'Concise';
+                if (wordCount > 80) {
+                    tone = 'danger';
+                    label = 'Shorten for better replies';
+                } else if (wordCount > 50) {
+                    tone = 'warning';
+                    label = 'Getting long';
+                }
+                const lower = text.toLowerCase();
+                const spamMatches = OUTREACH_SPAM_PATTERNS.filter((phrase) => lower.includes(phrase));
+                return {
+                    wordCount,
+                    tone,
+                    label,
+                    spamMatches,
+                    spamHint: spamMatches.length
+                        ? 'Soft hint: lead with value instead of "just checking in", "just following up", "bumping this" or "10x".'
+                        : ''
+                };
+            },
+
+            get waCtaOn() {
+                return String(this.waMessage || '').includes(OUTREACH_CTA_TEXT);
+            },
+
+            get waOptoutOn() {
+                return String(this.waMessage || '').includes(OUTREACH_OPTOUT_TEXT);
+            },
+
             openWhatsAppFromDetail(lead) {
                 if (!lead) return;
                 const id = lead.id || '';
@@ -1156,12 +1280,30 @@
                 this.waLeadId = id;
             },
 
+            renderOutreachMessage(templateText) {
+                const lead = this.waLead;
+                if (!lead) return '';
+                return Core.interpolateTemplate(templateText || '', lead, this.waOutreachOptions);
+            },
+
             openWhatsAppSheet(lead) {
                 if (!lead) return;
                 this.waLeadId = lead.id || '';
+                const context = Core.parseOutreachContext(lead);
+                const stickyEvent = readLocalValue(OUTREACH_EVENT_STORAGE_KEY);
+                this.waEventContext = context.event || stickyEvent || '';
+                this.waHookNote = context.hook || '';
+                this.waProofPoint = context.proof || '';
+                this.waJobTitle = context.jobTitle || '';
+                const validPackIds = this.waPackOptions.map((pack) => pack.id);
+                const storedPack = readLocalValue(OUTREACH_PACK_STORAGE_KEY);
+                this.waPack = validPackIds.includes(storedPack) ? storedPack : (validPackIds[0] || 'event');
+                this.waPresetId = '';
+                this.waTouchStage = 'Day 0';
+                this.waMessageDirty = false;
                 const firstTemplate = this.templates && this.templates.length ? this.templates[0] : null;
                 this.waTemplateId = firstTemplate ? firstTemplate.id : '';
-                this.waMessage = firstTemplate ? Core.interpolateTemplate(firstTemplate.text, lead) : '';
+                this.waMessage = firstTemplate ? Core.interpolateTemplate(firstTemplate.text, lead, this.waOutreachOptions) : '';
                 this.waStage = 'compose';
                 this.waManageOpen = false;
                 this.lastWaUrl = '';
@@ -1173,20 +1315,104 @@
                 this.waSheetOpen = false;
                 this.waManageOpen = false;
                 this.waStage = 'compose';
+                this.waPresetId = '';
+                this.waMessageDirty = false;
             },
 
             selectWaTemplate(templateId) {
                 const template = (this.templates || []).find((item) => item.id === templateId);
                 if (!template) return;
                 this.waTemplateId = template.id;
-                const lead = this.waLead;
-                if (lead) this.waMessage = Core.interpolateTemplate(template.text, lead);
+                this.waPresetId = '';
+                this.waMessage = this.renderOutreachMessage(template.text);
+                this.waMessageDirty = false;
+            },
+
+            selectWaPack(packId) {
+                if (!packId) return;
+                this.waPack = packId;
+                writeLocalValue(OUTREACH_PACK_STORAGE_KEY, packId);
+                const presets = (this.waPresetsForPack || []);
+                const first = presets.find((preset) => preset.touchStage === 'Day 0') || presets[0] || null;
+                if (first) {
+                    this.applyWaPreset(first);
+                } else {
+                    this.waPresetId = '';
+                    this.waTouchStage = 'Day 0';
+                }
+            },
+
+            selectWaStage(stage) {
+                if (!stage) return;
+                this.waTouchStage = stage;
+                const preset = this.waPresetsForPack.find((item) => item.touchStage === stage) || null;
+                if (preset) this.applyWaPreset(preset);
+            },
+
+            applyWaPreset(preset) {
+                if (!preset) return;
+                this.waPresetId = preset.id || '';
+                this.waPack = preset.pack || this.waPack;
+                this.waTouchStage = preset.touchStage || 'Day 0';
+                this.waTemplateId = '';
+                this.waMessage = this.renderOutreachMessage(preset.template);
+                this.waMessageDirty = false;
+            },
+
+            onWaContextChange() {
+                writeLocalValue(OUTREACH_EVENT_STORAGE_KEY, this.waEventContext || '');
+                const preset = this.waActivePreset;
+                if (preset && !this.waMessageDirty) {
+                    this.waMessage = this.renderOutreachMessage(preset.template);
+                }
+            },
+
+            onWaMessageEdited() {
+                this.waMessageDirty = true;
+            },
+
+            toggleWaFooter(kind) {
+                const snippet = kind === 'cta' ? OUTREACH_CTA_TEXT : (kind === 'optout' ? OUTREACH_OPTOUT_TEXT : '');
+                if (!snippet) return;
+                let message = String(this.waMessage || '');
+                if (message.includes(snippet)) {
+                    message = message
+                        .replace(snippet, '')
+                        .replace(/[ \t]{2,}/g, ' ')
+                        .replace(/[ \t]+$/gm, '')
+                        .trim();
+                } else {
+                    const base = message.trim();
+                    message = base ? `${base} ${snippet}` : snippet;
+                }
+                this.waMessage = message;
+                this.waMessageDirty = true;
+            },
+
+            openTemplateEditorFromScenario() {
+                const preset = this.waActivePreset;
+                if (!preset) return;
+                const stepMatch = String(preset.touchStage || '').match(/(\d+)/);
+                const step = stepMatch ? Number(stepMatch[1]) : 0;
+                const label = `${preset.packLabel || 'Outreach'} - ${preset.touchStage || 'Day 0'} ${preset.label || ''}`
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                this.templateDraft = {
+                    id: '',
+                    step,
+                    label,
+                    text: preset.template || '',
+                    isNew: true
+                };
+                this.templateEditorOpen = true;
             },
 
             insertWaToken(token) {
                 if (!token) return;
                 const base = String(this.waMessage || '');
-                this.waMessage = base ? `${base} ${token}` : token;
+                const spacer = base && !/[ \t\n]$/.test(base) ? ' ' : '';
+                this.waMessage = base ? `${base}${spacer}${token}` : token;
+                this.waMessageDirty = true;
             },
 
             editTemplateFromWa(template) {
@@ -1354,7 +1580,10 @@
                 }
                 if (this.waTemplateId && saved && this.waTemplateId === saved.id) {
                     const lead = this.waLead;
-                    if (lead) this.waMessage = Core.interpolateTemplate(saved.text, lead);
+                    if (lead) {
+                        this.waMessage = Core.interpolateTemplate(saved.text, lead, this.waOutreachOptions);
+                        this.waMessageDirty = false;
+                    }
                 }
                 this.persist();
                 this.templateEditorOpen = false;
@@ -1376,7 +1605,10 @@
                     const nextTemplate = this.templates[0];
                     this.waTemplateId = nextTemplate ? nextTemplate.id : '';
                     const lead = this.waLead;
-                    if (nextTemplate && lead) this.waMessage = Core.interpolateTemplate(nextTemplate.text, lead);
+                    if (nextTemplate && lead) {
+                        this.waMessage = Core.interpolateTemplate(nextTemplate.text, lead, this.waOutreachOptions);
+                        this.waMessageDirty = false;
+                    }
                 }
                 if (this.templateDraft && this.templateDraft.id === id) this.templateEditorOpen = false;
                 this.persist();

@@ -86,6 +86,56 @@ test('Template interpolation', () => {
     assert.strictEqual(message, 'Hi Priya at Swastik Pharma (CMPL Expo)');
 });
 
+test('Outreach context parses labelled note lines and role', () => {
+    const context = core.parseOutreachContext({
+        role: 'Founder',
+        note: 'Met at expo\nEvent: SaaS Rising Bengaluru\nHook: AI invoice demo\nProof: a 6-person agency booked 11 calls'
+    });
+    assert.deepStrictEqual(context, {
+        event: 'SaaS Rising Bengaluru',
+        hook: 'AI invoice demo',
+        proof: 'a 6-person agency booked 11 calls',
+        jobTitle: 'Founder'
+    });
+});
+
+test('Outreach tokens resolve and collapse empty optional context cleanly', () => {
+    const lead = {
+        name: 'Meera Nair',
+        company: 'Nair Logistics',
+        role: 'Founder',
+        phones: [{ number: '9820477889', type: 'whatsapp' }],
+        email: 'meera@nairlogistics.in',
+        note: 'Event: SaaS Rising Bengaluru\nHook: AI invoice demo\nProof: a 6-person agency booked 11 calls'
+    };
+    const eventDay0 = 'Hi {{name}}, great meeting you at {{event}} today! {{hook}} Happy to stay connected-what are you focusing on most at {{company}} right now?';
+    assert.strictEqual(
+        core.interpolateTemplate(eventDay0, lead),
+        'Hi Meera, great meeting you at SaaS Rising Bengaluru today! AI invoice demo Happy to stay connected-what are you focusing on most at Nair Logistics right now?'
+    );
+    assert.strictEqual(
+        core.interpolateTemplate(eventDay0, lead, { event: '', hook: '', proof: '' }),
+        'Hi Meera, great meeting you today! Happy to stay connected-what are you focusing on most at Nair Logistics right now?'
+    );
+
+    const founderDay0 = "Hi {{name}}, noticed what you're building at {{company}} ({{hook}}). We built a lightweight offline tool for founder follow-ups on WhatsApp. Open to swapping notes?";
+    assert.strictEqual(
+        core.interpolateTemplate(founderDay0, lead, { hook: '' }),
+        "Hi Meera, noticed what you're building at Nair Logistics. We built a lightweight offline tool for founder follow-ups on WhatsApp. Open to swapping notes?"
+    );
+
+    const msmeDay3 = "Hi {{name}}, sharing a quick result-{{proof}}. Reply YES if you'd like me to share how to set this up for {{company}}.";
+    assert.strictEqual(
+        core.interpolateTemplate(msmeDay3, lead, { proof: '' }),
+        "Hi Meera, sharing a quick result. Reply YES if you'd like me to share how to set this up for Nair Logistics."
+    );
+
+    const combined = core.interpolateTemplate('Hi {{name}} ({{jobTitle}}) {{Phone}} {{Email}}', lead);
+    assert.strictEqual(combined, 'Hi Meera (Founder) 9820477889 meera@nairlogistics.in');
+    assert.strictEqual(core.interpolateTemplate('Hi {{name}} {{unknown}} - {{jobTitle}} for {{company}}.', lead, { jobTitle: '' }), 'Hi Meera - for Nair Logistics.');
+    assert.strictEqual(core.interpolateTemplate('Hi {FirstName} at {Company} ({NoteContext})', { name: 'Priya Deshmukh', company: 'Swastik Pharma', note: '' }), 'Hi Priya at Swastik Pharma');
+});
+
 test('Company inferred from non-free email domain', () => {
     const parsed = core.parseIndianVisitingCard('Priya Deshmukh\npriya@swastik-pharma.in\n9820411223', '');
     assert.strictEqual(parsed.company, 'Swastik Pharma');
