@@ -138,6 +138,12 @@ test('Duplicate detection by last-10 phone digits and lowercase email', () => {
 
     const none = core.findDuplicateLead({ phones: [{ number: '9811111111' }], email: 'new@example.com' }, leads);
     assert.strictEqual(none, null);
+
+    const sameNameDifferentContact = core.findDuplicateLead(
+        { name: 'Mehta', phones: [{ number: '9811111112' }], email: 'other@example.com' },
+        leads
+    );
+    assert.strictEqual(sameNameDifferentContact, null);
 });
 
 test('Template interpolation', () => {

@@ -458,6 +458,170 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('shows uploaded card scanning instead of camera and resets between non-duplicate cards', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
+        try {
+            const { page } = app;
+            await page.evaluate(() => {
+                if (!navigator.mediaDevices) {
+                    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {} });
+                }
+                navigator.mediaDevices.getUserMedia = async () => new MediaStream();
+            });
+
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true && data.cameraActive === true;
+            }, null, { timeout: 5000 });
+            await page.evaluate(() => { window.__ocrMode = 'slow'; });
+
+            const firstText = [
+                'Asha Rao',
+                'Founder',
+                'Asha Retail',
+                'WA: +91 98765 43210',
+                'asha@asharetail.in'
+            ].join('\n');
+            await page.evaluate(({ text, lead }) => {
+                window.__ocrResult = { text, boxes: [], lead };
+            }, {
+                text: firstText,
+                lead: {
+                    name: 'Asha Rao',
+                    email: 'asha@asharetail.in',
+                    phone: '+919876543210',
+                    company: 'Asha Retail',
+                    rawText: firstText
+                }
+            });
+
+            const [chooser] = await Promise.all([
+                page.waitForEvent('filechooser'),
+                page.click('#scan-upload-card-btn')
+            ]);
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.cameraActive === false;
+            }, null, { timeout: 5000 });
+            const firstBuffer = await createCardBuffer(page, 700, 400);
+            await chooser.setFiles({ name: 'first-card.png', mimeType: 'image/png', buffer: firstBuffer });
+
+            await expect(page.locator('#scan-upload-preview')).toBeVisible();
+            await expect(page.locator('.v2-scanline')).toBeVisible();
+            await expect(page.locator('.v2-progress-pill')).toBeVisible();
+            const previewState = await page.evaluate(() => {
+                const img = document.querySelector('#scan-upload-preview');
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return {
+                    src: img ? (img.getAttribute('src') || '') : '',
+                    cameraActive: data.cameraActive,
+                    scanStage: data.scanStage
+                };
+            });
+            expect(previewState.src.startsWith('data:image/png')).toBeTruthy();
+            expect(previewState.cameraActive).toBe(false);
+            expect(previewState.scanStage).toBe('scanning');
+
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            await page.click('#scan-continue-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-name')).toHaveValue('Asha Rao');
+            await expect(page.locator('#review-role')).toHaveValue('Founder');
+            await expect(page.locator('#review-company')).toHaveValue('Asha Retail');
+            await expect(page.locator('#review-email')).toHaveValue('asha@asharetail.in');
+            await expect(page.locator('#review-phone-0')).toHaveValue('9876543210');
+            await expect(page.locator('#review-preview-dock')).toHaveCount(0);
+            await expect(page.locator('#v2-review-view img')).toHaveCount(0);
+            await page.click('#review-save-btn');
+            await expect(page.locator('#v2-leads-view')).toBeVisible();
+            await expect(page.locator('#leads-list .v2-lead-row')).toHaveCount(1);
+
+            const afterSave = await page.evaluate(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return {
+                    side: data.scanSide,
+                    frontText: data.frontText,
+                    backText: data.backText,
+                    frontPreview: data.frontPreview,
+                    backPreview: data.backPreview,
+                    frontOcrLead: data.frontOcrLead,
+                    backOcrLead: data.backOcrLead
+                };
+            });
+            expect(afterSave).toEqual({
+                side: 'front',
+                frontText: '',
+                backText: '',
+                frontPreview: '',
+                backPreview: '',
+                frontOcrLead: null,
+                backOcrLead: null
+            });
+
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.currentView === 'scan' && data.cameraActive === true;
+            }, null, { timeout: 5000 });
+            await page.evaluate(() => { window.__ocrMode = 'slow'; });
+
+            const secondText = [
+                'Vikram Shah',
+                'Proprietor',
+                'Shah Wholesale',
+                'WA: +91 98111 22334',
+                'vikram@shahwholesale.in',
+                'Shop 7, MG Road, Surat 395003'
+            ].join('\n');
+            await page.evaluate(({ text, lead }) => {
+                window.__ocrResult = { text, boxes: [], lead };
+            }, {
+                text: secondText,
+                lead: {
+                    name: 'Vikram Shah',
+                    email: 'vikram@shahwholesale.in',
+                    phone: '+919811122334',
+                    company: 'Shah Wholesale',
+                    rawText: secondText
+                }
+            });
+
+            const secondBuffer = await createCardBuffer(page, 700, 400);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'second-card.png',
+                mimeType: 'image/png',
+                buffer: secondBuffer
+            });
+            await expect(page.locator('#scan-upload-preview')).toBeVisible();
+            const secondCameraActive = await page.evaluate(() =>
+                window.Alpine.$data(document.querySelector('#v2-app')).cameraActive);
+            expect(secondCameraActive).toBe(false);
+
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            await page.click('#scan-continue-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#duplicate-banner')).toBeHidden();
+            await expect(page.locator('#review-name')).toHaveValue('Vikram Shah');
+            await expect(page.locator('#review-role')).toHaveValue('Proprietor');
+            await expect(page.locator('#review-company')).toHaveValue('Shah Wholesale');
+            await expect(page.locator('#review-email')).toHaveValue('vikram@shahwholesale.in');
+            await expect(page.locator('#review-phone-0')).toHaveValue('9811122334');
+            await expect(page.locator('#ocr-text')).toContainText('Vikram Shah');
+            await expect(page.locator('#ocr-text')).not.toContainText('Asha Rao');
+            await expect(page.locator('#v2-review-view img')).toHaveCount(0);
+
+            await page.click('#review-save-btn');
+            await expect(page.locator('#v2-leads-view')).toBeVisible();
+            const saved = await app.readState();
+            expect(saved.leads).toHaveLength(2);
+            expect(saved.leads.map((lead) => lead.name).sort()).toEqual(['Asha Rao', 'Vikram Shah']);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
     test('restores the V38 scanning stage overlay, helper pill, engine badge, and review thumb badge', async ({ browser }) => {
         const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
         try {

@@ -618,13 +618,6 @@ test.describe('ClientHub UI overlap and layout gate', () => {
                     issues.push(Object.assign({ viewport: viewport.name, stage: 'review-more-details' }, issue));
                 }
 
-                await app.page.click('#review-preview-toggle');
-                await app.page.waitForTimeout(80);
-                const collapsedAudit = await auditLayout(app.page);
-                for (const issue of collapsedAudit.issues) {
-                    issues.push(Object.assign({ viewport: viewport.name, stage: 'review-previews-collapsed' }, issue));
-                }
-
                 if (app.pageErrors.length) issues.push({ type: 'page-errors', viewport: viewport.name, errors: app.pageErrors });
                 if (app.consoleErrors.length) issues.push({ type: 'console-errors', viewport: viewport.name, errors: app.consoleErrors });
 

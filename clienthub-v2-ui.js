@@ -109,6 +109,7 @@
             cameraActive: false,
             cameraStream: null,
             _cameraStarting: false,
+            _cameraStartToken: 0,
             scanBusy: false,
             scanStage: 'capture',
             _lastScanFile: null,
@@ -131,7 +132,6 @@
             review: createEmptyReview(),
             reviewSnippets: [],
             reviewActiveField: 'name',
-            reviewPreviewsOpen: true,
             reviewMoreOpen: false,
             reviewAllowDuplicate: false,
             reviewSaving: false,
@@ -581,6 +581,7 @@
 
             async runScanFile(file) {
                 if (!file || this.scanBusy) return;
+                this.stopScanCamera();
                 this.scanBusy = true;
                 this.scanStage = 'scanning';
                 this.ocrError = '';
@@ -589,6 +590,8 @@
                 let succeeded = false;
                 try {
                     const preview = await this.readFileAsDataUrl(file);
+                    if (side === 'front') this.frontPreview = preview;
+                    else this.backPreview = preview;
                     const imageData = await this.imageFileToImageData(file);
                     await this.finishOcrForSide(side, preview, imageData);
                     succeeded = true;
@@ -623,6 +626,7 @@
 
             openUploadCardPicker() {
                 if (this.scanBusy) return;
+                this.stopScanCamera();
                 const input = this.$refs && this.$refs.scanUploadInput ? this.$refs.scanUploadInput : document.getElementById('scan-upload-input');
                 if (input && typeof input.click === 'function') input.click();
             },
@@ -675,12 +679,22 @@
                     if (!silent) this.toast('Camera not available — use Upload card.', 'warn');
                     return false;
                 }
+                const token = (this._cameraStartToken || 0) + 1;
+                this._cameraStartToken = token;
                 this._cameraStarting = true;
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({
                         video: { facingMode: { ideal: 'environment' } },
                         audio: false
                     });
+                    if (this._cameraStartToken !== token) {
+                        if (stream && typeof stream.getTracks === 'function') {
+                            stream.getTracks().forEach((track) => {
+                                try { track.stop(); } catch (_err) { /* ignore */ }
+                            });
+                        }
+                        return false;
+                    }
                     this.cameraStream = stream;
                     this.cameraActive = true;
                     this.runNextTick(() => {
@@ -689,14 +703,16 @@
                     });
                     return true;
                 } catch (_err) {
-                    if (!silent) this.toast('Camera unavailable — use Upload card.', 'warn');
+                    if (this._cameraStartToken === token && !silent) this.toast('Camera unavailable — use Upload card.', 'warn');
                     return false;
                 } finally {
-                    this._cameraStarting = false;
+                    if (this._cameraStartToken === token) this._cameraStarting = false;
                 }
             },
 
             stopScanCamera() {
+                this._cameraStartToken = (this._cameraStartToken || 0) + 1;
+                this._cameraStarting = false;
                 if (this.cameraStream && typeof this.cameraStream.getTracks === 'function') {
                     this.cameraStream.getTracks().forEach((track) => {
                         try { track.stop(); } catch (_err) { /* ignore */ }
@@ -753,6 +769,7 @@
             },
 
             continueToReview() {
+                if (this.scanBusy || this.scanStage === 'scanning') return;
                 this.openReviewFromTexts();
             },
 
@@ -962,6 +979,12 @@
             },
 
             // ── OCR Review ───────────────────────────────────────────────────
+            get scanViewfinderPreview() {
+                return this.scanSide === 'back'
+                    ? (this.backPreview || this.frontPreview || '')
+                    : (this.frontPreview || '');
+            },
+
             get scanAligned() {
                 return Boolean(this.frontPreview || this.backPreview || this.scanStage === 'scanning');
             },
@@ -1019,7 +1042,6 @@
                 this.reviewSnippets = Core.extractUnmappedCardLines(this.frontText || '', this.backText || '', mappedValues);
                 this.reviewActiveField = 'name';
                 this.reviewAllowDuplicate = false;
-                this.reviewPreviewsOpen = true;
                 this.reviewMoreOpen = false;
                 this.reviewDuplicateFlash = false;
                 this.reviewMicActive = false;
@@ -1195,10 +1217,6 @@
                 this.review.temp = value;
             },
 
-            toggleReviewPreviews() {
-                this.reviewPreviewsOpen = !this.reviewPreviewsOpen;
-            },
-
             toggleNoteMic() {
                 const SpeechRecognitionCtor = globalScope.SpeechRecognition || globalScope.webkitSpeechRecognition;
                 if (!SpeechRecognitionCtor) {
@@ -1287,7 +1305,6 @@
                 this.reviewAllowDuplicate = false;
                 this.reviewDuplicateFlash = false;
                 this.reviewSaving = false;
-                this.reviewPreviewsOpen = true;
                 this.reviewMoreOpen = false;
             },
 
@@ -1314,6 +1331,7 @@
                     this.persist();
                     this.reviewSaving = false;
                     this.resetReview();
+                    this.resetScan();
                     this.currentView = 'leads';
                     this.activeTab = 'leads';
                     if (openWhatsApp) {
@@ -1375,6 +1393,7 @@
                 this.leads = (this.leads || []).map((lead) => lead.id === match.id ? merged : lead);
                 this.persist();
                 this.resetReview();
+                this.resetScan();
                 this.currentView = 'leads';
                 this.activeTab = 'leads';
                 this.toast(`Merged into ${merged.name || 'existing lead'}.`, 'success');

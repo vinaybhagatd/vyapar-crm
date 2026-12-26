@@ -169,6 +169,9 @@
                         x-text="workerFailed ? 'OCR unavailable' : (workerReady ? 'OCR Engine Ready' : 'Loading OCR...')">Loading OCR...</span>
 
                     <div class="v2-card-guide" :class="{ 'is-aligned': scanAligned }">
+                        <img id="scan-upload-preview" class="v2-card-guide__preview"
+                            x-show="!cameraActive && scanViewfinderPreview"
+                            :src="scanViewfinderPreview || null" alt="Uploaded card preview" />
                         <span class="v2-card-guide__corner v2-card-guide__corner--tl"></span>
                         <span class="v2-card-guide__corner v2-card-guide__corner--tr"></span>
                         <span class="v2-card-guide__corner v2-card-guide__corner--bl"></span>
@@ -226,7 +229,7 @@
                         </div>
                     </div>
 
-                    <div class="v2-panel" x-show="frontText || backText || frontPreview || backPreview">
+                    <div class="v2-panel" x-show="!scanBusy && scanStage !== 'scanning' && (frontText || backText || frontPreview || backPreview)">
                         <div class="v2-scan-captured">
                             <div class="v2-captured-thumb" x-show="frontPreview">
                                 <img :src="frontPreview" alt="Front of scanned card" />
@@ -310,43 +313,10 @@
                         scan</button>
                 </div>
 
-                <!-- Pinned collapsible Front/Back preview -->
-                <div class="v2-review-preview-dock" id="review-preview-dock">
-                    <div class="v2-preview-strip">
-                        <div class="v2-preview-strip__thumbs">
-                            <template x-if="reviewPreviewsOpen && (frontPreview || backPreview)">
-                                <div class="v2-preview-thumb" x-show="frontPreview">
-                                    <img :src="frontPreview" alt="Front card preview" />
-                                    <span>Front</span>
-                                </div>
-                            </template>
-                            <template x-if="reviewPreviewsOpen && (frontPreview || backPreview)">
-                                <div class="v2-preview-thumb" x-show="backPreview">
-                                    <img :src="backPreview" alt="Back card preview" />
-                                    <span>Back</span>
-                                </div>
-                            </template>
-                            <span class="v2-preview-empty"
-                                x-show="!reviewPreviewsOpen || (!frontPreview && !backPreview)"
-                                x-text="reviewPreviewsOpen ? 'No card previews — entered manually or pasted text' : 'Card previews hidden'"></span>
-                        </div>
-                        <span id="review-ocr-badge" class="v2-ocr-badge" :class="{ 'is-empty': !ocrText }"
-                            x-text="ocrText ? 'OCR Extracted' : 'No text detected'">OCR Extracted</span>
-                        <button type="button" id="review-preview-toggle" class="v2-preview-strip__toggle"
-                            :aria-expanded="reviewPreviewsOpen ? 'true' : 'false'"
-                            @click="toggleReviewPreviews()"
-                            x-text="reviewPreviewsOpen ? 'Collapse' : 'Expand'"></button>
-                    </div>
-                    <div class="v2-preview-expanded" x-show="reviewPreviewsOpen && (frontPreview || backPreview)">
-                        <div class="v2-preview-expanded__item" x-show="frontPreview">
-                            <img :src="frontPreview" alt="Front card enlarged" />
-                            <span>Front side</span>
-                        </div>
-                        <div class="v2-preview-expanded__item" x-show="backPreview">
-                            <img :src="backPreview" alt="Back side enlarged" />
-                            <span>Back side</span>
-                        </div>
-                    </div>
+                <!-- OCR status only; Review Contact shows captured form fields, not card images -->
+                <div class="v2-review-ocr-row">
+                    <span id="review-ocr-badge" class="v2-ocr-badge" :class="{ 'is-empty': !ocrText }"
+                        x-text="ocrText ? 'OCR Extracted' : 'No text detected'">OCR Extracted</span>
                 </div>
 
                 <!-- Duplicate Detection Banner -->
