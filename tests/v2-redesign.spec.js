@@ -163,19 +163,21 @@ async function pasteAndParse(page, frontText, backText) {
     await expect(page.locator('#v2-review-view')).toBeVisible();
 }
 
-async function createCardBuffer(page) {
-    const dataUrl = await page.evaluate(() => {
+async function createCardBuffer(page, width, height) {
+    const cardWidth = width || 700;
+    const cardHeight = height || 400;
+    const dataUrl = await page.evaluate(({ w, h }) => {
         const canvas = document.createElement('canvas');
-        canvas.width = 700;
-        canvas.height = 400;
+        canvas.width = w;
+        canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, 700, 400);
+        ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = '#000000';
         ctx.font = 'bold 30px Arial';
         ctx.fillText('Asha Rao', 30, 80);
         return canvas.toDataURL('image/png');
-    });
+    }, { w: cardWidth, h: cardHeight });
     return Buffer.from(dataUrl.split(',')[1], 'base64');
 }
 
@@ -197,6 +199,10 @@ function fakeOcrWorkerInit() {
         postMessage(message) {
             window.__workerMessages.push(message);
             if (message && message.type === 'RUN_OCR') {
+                const imageData = message.payload && message.payload.imageData;
+                if (imageData) {
+                    window.__workerImageSize = { width: imageData.width, height: imageData.height };
+                }
                 const mode = window.__ocrMode || 'success';
                 const delay = mode === 'slow' ? 350 : 15;
                 setTimeout(() => {
@@ -205,10 +211,9 @@ function fakeOcrWorkerInit() {
                         this.onmessage({ data: { status: 'ERROR', message: 'OCR failed on test card' } });
                         return;
                     }
-                    this.onmessage({
-                        data: {
-                            status: 'COMPLETE',
-                            message: 'OCR completed',
+                    const result = window.__ocrResult && typeof window.__ocrResult === 'object'
+                        ? window.__ocrResult
+                        : {
                             text: [
                                 'Asha Rao',
                                 'Founder',
@@ -218,7 +223,9 @@ function fakeOcrWorkerInit() {
                             ].join('\n'),
                             boxes: [],
                             lead: { rawText: '' }
-                        }
+                        };
+                    this.onmessage({
+                        data: Object.assign({ status: 'COMPLETE', message: 'OCR completed' }, result)
                     });
                 }, delay);
             }
@@ -380,6 +387,71 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#review-company')).toHaveValue('Asha Retail');
             await expect(page.locator('#review-phone-0')).toHaveValue('9876543210');
             await expect(page.locator('#review-email')).toHaveValue('asha@asharetail.in');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('uses the worker OCR lead for identity fields and keeps card details out of Address', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const appEl = document.querySelector('#v2-app');
+                const data = window.Alpine.$data(appEl);
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+
+            const ocrText = [
+                'BALSANKAR P.B.',
+                'Director-Sales & Marketing',
+                'Ph: +919809450603',
+                'THE MUNNAR OUEEN RESORT & SPA',
+                'Chithirapuram P.O., Munnar, Idukki (Dist), Kerala 685565',
+                'bookings@themunnarqueen.in',
+                'www.munnarqueen.in',
+                'ADIVISION OF RJM HOSPITALITY'
+            ].join('\n');
+            await page.evaluate((text) => {
+                window.__ocrResult = {
+                    text,
+                    boxes: [],
+                    lead: {
+                        name: 'BALSANKAR P.B.',
+                        email: 'bookings@themunnarqueen.in',
+                        phone: '+919809450603',
+                        company: 'Themunnarqueen',
+                        rawText: text
+                    }
+                };
+            }, ocrText);
+
+            // Full-resolution upload input matches the V38 scanner path.
+            const buffer = await createCardBuffer(page, 1600, 1000);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'visiting-card.png',
+                mimeType: 'image/png',
+                buffer
+            });
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            const imageSize = await page.evaluate(() => window.__workerImageSize);
+            expect(imageSize).toEqual({ width: 1600, height: 1000 });
+
+            await page.click('#scan-continue-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-name')).toHaveValue('BALSANKAR P.B.');
+            await expect(page.locator('#review-role')).toHaveValue('Director-Sales & Marketing');
+            await expect(page.locator('#review-company')).toHaveValue('Themunnarqueen');
+            await expect(page.locator('#review-email')).toHaveValue('bookings@themunnarqueen.in');
+            await expect(page.locator('#review-phone-0')).toHaveValue('9809450603');
+
+            await page.click('#review-more-toggle');
+            await expect(page.locator('#review-address')).toHaveValue('Chithirapuram P.O., Munnar, Idukki (Dist), Kerala 685565');
+            await page.locator('#review-snippets').scrollIntoViewIfNeeded();
+            await expect(page.locator('#review-snippets')).toContainText('ADIVISION OF RJM HOSPITALITY');
+            await expect(page.locator('#review-snippets')).toContainText('THE MUNNAR OUEEN RESORT & SPA');
             app.assertClean();
         } finally {
             await app.close();

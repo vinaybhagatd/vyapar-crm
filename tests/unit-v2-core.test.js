@@ -51,16 +51,78 @@ test('Name vs company vs role separation', () => {
     assert.strictEqual(parsed.role, 'Managing Director');
 });
 
-test('Front + back address merge', () => {
+test('Front + back address merge keeps only address lines', () => {
     const parsed = core.parseIndianVisitingCard(
         'Mehta Hardware & Tools Pvt Ltd\nRajesh Mehta\nManaging Director\nShop 12, Main Road, Thane 400604\nTel: 022-25441234\ninfo@mehtahardware.in',
         'Branch: 4th Floor, MIDC, Pune 411018\nTel: 020-12345678'
     );
     assert.ok(parsed.address.includes('Shop 12, Main Road, Thane 400604'));
-    assert.ok(parsed.address.includes('• Branch: 4th Floor, MIDC, Pune 411018'));
-    assert.ok(parsed.address.includes('• Tel: 020-12345678'));
+    assert.ok(parsed.address.includes('Branch: 4th Floor, MIDC, Pune 411018'));
+    assert.ok(!parsed.address.includes('020-12345678'));
     assert.strictEqual(parsed.email, 'info@mehtahardware.in');
     assert.strictEqual(parsed.company, 'Mehta Hardware & Tools Pvt Ltd');
+});
+
+test('Email captured and non-address card details are not crammed into Address', () => {
+    const parsed = core.parseIndianVisitingCard(
+        [
+            'TravelKutir',
+            'EXPLORE THE WORLD',
+            'ANKIT SINGH MAURYA',
+            'Vill-Bhatti ohta, Varanasi',
+            'Uttar Pradesh-221107',
+            '+91 8052577700',
+            'travelkutir@gmail.com',
+            'www.travelkutir.in'
+        ].join('\n'),
+        ''
+    );
+    assert.strictEqual(parsed.email, 'travelkutir@gmail.com');
+    assert.strictEqual(parsed.name, 'ANKIT SINGH MAURYA');
+    assert.strictEqual(parsed.address, 'Vill-Bhatti ohta, Varanasi\nUttar Pradesh-221107');
+    assert.ok(!parsed.address.includes('EXPLORE THE WORLD'));
+    assert.ok(!parsed.address.includes('TravelKutir'));
+    assert.ok(!parsed.address.includes('8052577700'));
+    assert.ok(!parsed.address.includes('travelkutir@gmail.com'));
+    assert.ok(!parsed.address.includes('www.travelkutir.in'));
+});
+
+test('Worker OCR lead overrides parser identity fields and keeps role/address', () => {
+    const text = [
+        'Director-Sales & Marketing',
+        'Ph: +919809450603',
+        'THE MUNNAR OUEEN RESORT & SPA',
+        'Chithirapuram P.O., Munnar, Idukki (Dist), Kerala 685565',
+        'bookings@themunnarqueen.in',
+        'www.munnarqueen.in',
+        'ADIVISION OF RJM HOSPITALITY'
+    ].join('\n');
+    const parsed = core.parseIndianVisitingCard(text, '');
+    const merged = core.mergeOcrLeadIntoCard(parsed, {
+        name: 'BALSANKAR P.B.',
+        email: 'bookings@themunnarqueen.in',
+        phone: '+919809450603',
+        company: 'Themunnarqueen'
+    });
+    assert.strictEqual(merged.name, 'BALSANKAR P.B.');
+    assert.strictEqual(merged.role, 'Director-Sales & Marketing');
+    assert.strictEqual(merged.company, 'Themunnarqueen');
+    assert.strictEqual(merged.email, 'bookings@themunnarqueen.in');
+    assert.strictEqual(merged.phones[0].number, '9809450603');
+    assert.strictEqual(merged.phones[0].type, 'whatsapp');
+    assert.ok(merged.address.includes('Chithirapuram P.O.'));
+    assert.ok(!merged.address.includes('BALSANKAR'));
+    assert.ok(!merged.address.includes('ADIVISION'));
+    assert.strictEqual(merged.website, 'www.munnarqueen.in');
+});
+
+test('Phone label suffix does not create spurious phone numbers', () => {
+    const parsed = core.parseIndianVisitingCard(
+        '+91-94038 92313（Hotline）\nenquiry@luxurioustrips.com',
+        ''
+    );
+    assert.strictEqual(parsed.phones[0].number, '9403892313');
+    assert.ok(!parsed.phones.some((phone) => phone.number === '038-9231301'));
 });
 
 test('Duplicate detection by last-10 phone digits and lowercase email', () => {

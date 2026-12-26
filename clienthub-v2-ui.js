@@ -100,6 +100,8 @@
             backPreview: '',
             frontText: '',
             backText: '',
+            frontOcrLead: null,
+            backOcrLead: null,
             rawPasteOpen: false,
             rawFrontText: '',
             rawBackText: '',
@@ -510,17 +512,13 @@
             async imageFileToImageData(file) {
                 const bitmap = await createImageBitmap(file);
                 try {
-                    const maxSide = 1280;
-                    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-                    const width = Math.max(1, Math.round(bitmap.width * scale));
-                    const height = Math.max(1, Math.round(bitmap.height * scale));
                     const canvas = document.createElement('canvas');
-                    canvas.width = width;
-                    canvas.height = height;
+                    canvas.width = bitmap.width;
+                    canvas.height = bitmap.height;
                     const context = canvas.getContext('2d', { willReadFrequently: true });
                     if (!context) throw new Error('Could not prepare image for OCR.');
-                    context.drawImage(bitmap, 0, 0, width, height);
-                    return context.getImageData(0, 0, width, height);
+                    context.drawImage(bitmap, 0, 0);
+                    return context.getImageData(0, 0, canvas.width, canvas.height);
                 } finally {
                     if (typeof bitmap.close === 'function') bitmap.close();
                 }
@@ -547,9 +545,24 @@
                     else this.backPreview = previewDataUrl;
                 }
                 const response = await this.runOcrImageData(imageData);
+                const responseLead = response && response.lead && typeof response.lead === 'object'
+                    ? response.lead
+                    : (response && response.ocrResult && response.ocrResult.lead && typeof response.ocrResult.lead === 'object'
+                        ? response.ocrResult.lead
+                        : {});
                 const text = typeof response.text === 'string'
                     ? response.text
-                    : (response.lead && typeof response.lead.rawText === 'string' ? response.lead.rawText : '');
+                    : (response && response.ocrResult && typeof response.ocrResult.text === 'string'
+                        ? response.ocrResult.text
+                        : (typeof responseLead.rawText === 'string' ? responseLead.rawText : ''));
+                const ocrLead = {
+                    name: typeof responseLead.name === 'string' ? responseLead.name.trim() : '',
+                    email: typeof responseLead.email === 'string' ? responseLead.email.trim() : '',
+                    phone: typeof responseLead.phone === 'string' ? responseLead.phone.trim() : '',
+                    company: typeof responseLead.company === 'string' ? responseLead.company.trim() : ''
+                };
+                if (side === 'front') this.frontOcrLead = ocrLead;
+                else this.backOcrLead = ocrLead;
                 this.applyOcrTextForSide(side, text);
                 this.ocrStatus = 'COMPLETE';
                 if (side === 'front' && !this.backText) {
@@ -630,10 +643,8 @@
                         this.ocrError = '';
                         const side = this.scanSide;
                         try {
-                            const maxSide = 1280;
-                            const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
-                            const width = Math.max(1, Math.round(video.videoWidth * scale));
-                            const height = Math.max(1, Math.round(video.videoHeight * scale));
+                            const width = Math.max(1, Math.round(video.videoWidth));
+                            const height = Math.max(1, Math.round(video.videoHeight));
                             const canvas = document.createElement('canvas');
                             canvas.width = width;
                             canvas.height = height;
@@ -748,6 +759,8 @@
             parseRawPaste() {
                 this.frontText = String(this.rawFrontText || '');
                 this.backText = String(this.rawBackText || '');
+                this.frontOcrLead = null;
+                this.backOcrLead = null;
                 this.rawPasteOpen = false;
                 this.openReviewFromTexts();
             },
@@ -937,6 +950,8 @@
                 this.backPreview = '';
                 this.frontText = '';
                 this.backText = '';
+                this.frontOcrLead = null;
+                this.backOcrLead = null;
                 this.rawFrontText = '';
                 this.rawBackText = '';
                 this.scanSide = 'front';
@@ -965,7 +980,11 @@
 
             openReviewFromTexts() {
                 this.cancelVoiceCapture();
-                const parsed = Core.parseIndianVisitingCard(this.frontText || '', this.backText || '');
+                let parsed = Core.parseIndianVisitingCard(this.frontText || '', this.backText || '');
+                if (Core && typeof Core.mergeOcrLeadIntoCard === 'function') {
+                    if (this.backOcrLead) parsed = Core.mergeOcrLeadIntoCard(parsed, this.backOcrLead);
+                    if (this.frontOcrLead) parsed = Core.mergeOcrLeadIntoCard(parsed, this.frontOcrLead);
+                }
                 const phones = (parsed.phones && parsed.phones.length > 0)
                     ? parsed.phones.map((phone) => ({ number: phone.number, type: phone.type }))
                     : [{ number: '', type: 'whatsapp' }];

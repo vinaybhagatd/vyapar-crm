@@ -63,9 +63,14 @@
     }
 
     function cleanPhoneNoise(line) {
-        return String(line || '')
-            .replace(/[Oo]/g, '0')
-            .replace(/[lI|]/g, '1');
+        // Only repair OCR letter noise inside digit-bearing alphanumeric runs.
+        // Rewriting words like "Hotline" turns labels into spurious phone digits.
+        return String(line || '').replace(/[0-9OoIl|]+/g, (run) => {
+            if (!/\d/.test(run)) return run;
+            return run
+                .replace(/[Oo]/g, '0')
+                .replace(/[lI|]/g, '1');
+        });
     }
 
     function formatLandline(digits) {
@@ -179,7 +184,7 @@
         return '';
     }
 
-    const ADDRESS_KEYWORDS = /\b(road|rd|street|st\.?|lane|ln|nagar|colony|estate|industrial|midc|gidc|floor|flr|building|bldg|shop|office|plot|sector|phase|block|opp|near|market|complex|tower|chawl|house|survey|village|taluka|district|marg|path|park|society|chambers|plaza|centre|center|hub|branch|unit|gala|room|no\.?|mumbai|thane|pune|delhi|bengaluru|bangalore|chennai|kolkata|hyderabad|ahmedabad)\b/i;
+    const ADDRESS_KEYWORDS = /\b(road|rd|street|st\.?|lane|ln|nagar|colony|estate|industrial|midc|gidc|floor|flr|building|bldg|shop|office|plot|sector|phase|block|opp|near|market|complex|tower|chawl|house|survey|village|vill|taluka|taluk|district|dist|post|p\.?o\.?|marg|path|park|society|chambers|plaza|centre|center|hub|branch|unit|gala|room|flat|apartment|apt|no\.?|mumbai|thane|pune|delhi|bengaluru|bangalore|chennai|kolkata|hyderabad|ahmedabad)\b/i;
 
     function extractPinAndCity(lines) {
         let pin = '';
@@ -212,8 +217,12 @@
     }
 
     function isAddressLine(line, pin) {
-        if (ADDRESS_KEYWORDS.test(line)) return true;
-        if (pin && line.includes(pin) && /,/.test(line)) return true;
+        const text = cleanLine(line);
+        if (!text) return false;
+        if (isGstinLine(text)) return false;
+        if (ADDRESS_KEYWORDS.test(text)) return true;
+        if (/\d+(?:st|nd|rd|th)?\s*floor/i.test(text)) return true;
+        if (pin && text.includes(pin) && !isPhoneKeywordLine(text)) return true;
         return false;
     }
 
@@ -223,13 +232,24 @@
         if (isGstinLine(text)) return true;
         if (email && text.toLowerCase().includes(email)) return true;
         if (website && text.toLowerCase().includes(website)) return true;
-        if (isPhoneKeywordLine(text) && cleanPhoneNoise(text).replace(/\D/g, '').length >= 10) return true;
+        const digits = cleanPhoneNoise(text).replace(/\D/g, '');
+        if (isPhoneKeywordLine(text) && digits.length >= 10) return true;
+        const letters = (text.match(/[A-Za-z]/g) || []).length;
+        if (digits.length >= 10 && letters <= 2) return true;
         return false;
     }
 
     const COMPANY_SUFFIX = /\b(pvt|private|ltd|limited|llp|inc|incorporated|corp|corporation|company|co\.?|enterprises?|traders?|trading|solutions?|diagnostics?|industries?|industrial|technologies|technology|tech|systems?|services?|agencies|agency|associates|group|labs?|pharma|pharmaceuticals?|logistics|motors?|hardware|tools?|exports?|imports?|mills?|stores?|steels?|plastics?|textiles?|papers?|automation|consulting|consultants?|works|infra|projects?|builders?|constructions?|medical|clinic|hospital|foods?|beverages?|hotels?|resorts?|distributors?|suppliers?|retail(?:ers?)?|wholesale(?:rs?)?|showrooms?|supermarkets?|marts?|overseas|marketing|digital|media|studio|printers?|packaging|electricals?|electronics?|auto|spares?|fintech|ventures?|holdings?|international)\b/i;
 
     const ROLE_PATTERN = /\b(ceo|cto|cfo|coo|cmo|vp|vice president|managing director|director|founder|co-founder|partner|proprietor|owner|general manager|sales manager|marketing manager|manager|head|president|chairman|secretary|treasurer|architect|engineer|consultant|doctor|advocate|accountant|superintendent|principal|officer|executive)\b/i;
+
+    function looksLikeRoleLine(line) {
+        const text = cleanLine(line);
+        if (!text) return false;
+        if (!ROLE_PATTERN.test(text)) return false;
+        if (/\b(pvt|private|ltd|limited|llp|inc|incorporated|corp|corporation)\b/i.test(text)) return false;
+        return text.split(/\s+/).length <= 6;
+    }
 
     function titleCaseWords(value) {
         return String(value || '')
@@ -292,13 +312,17 @@
             frontContactKeys.add(cleaned.toLowerCase());
         });
 
-        let address = '';
-        for (const line of frontLines) {
-            if (isAddressLine(line, pin)) {
-                addressParts.push(cleanLine(line));
-            }
+        const addressSeen = new Set();
+        for (const line of allLines) {
+            if (isContactOnlyLine(line, email, website)) continue;
+            if (!isAddressLine(line, pin)) continue;
+            const cleaned = cleanLine(line);
+            const key = cleaned.toLowerCase();
+            if (!cleaned || addressSeen.has(key)) continue;
+            addressSeen.add(key);
+            addressParts.push(cleaned);
         }
-        address = addressParts.join('\n');
+        const address = addressParts.join('\n');
 
         for (const line of frontLines) {
             if (isContactOnlyLine(line, email, website)) continue;
@@ -308,7 +332,9 @@
             for (const part of parts) {
                 if (isContactOnlyLine(part, email, website)) continue;
                 if (isAddressLine(part, pin)) continue;
-                if (COMPANY_SUFFIX.test(part)) {
+                if (looksLikeRoleLine(part)) {
+                    identityCandidates.push(part);
+                } else if (COMPANY_SUFFIX.test(part)) {
                     companyLines.add(part);
                 } else {
                     identityCandidates.push(part);
@@ -375,22 +401,6 @@
             company = inferCompanyFromEmail(email);
         }
 
-        // Remove consumed snippets from leftover identity lines and keep them out of address.
-        if (!address && remaining.length > 0) {
-            const leftover = remaining.filter((line) => line !== name && line !== role && !companyLines.has(line));
-            if (leftover.length > 0 && pin) {
-                address = leftover.join('\n');
-            }
-        }
-
-        const backBullets = backLines
-            .map((line) => cleanLine(line))
-            .filter(Boolean)
-            .map((line) => `• ${line}`);
-        if (backBullets.length > 0) {
-            address = address ? `${address}\n${backBullets.join('\n')}` : backBullets.join('\n');
-        }
-
         return {
             name: name || '',
             role: role || '',
@@ -403,6 +413,50 @@
             city: city || '',
             pin: pin || ''
         };
+    }
+
+    function mergeOcrLeadIntoCard(parsed, ocrLead) {
+        const base = parsed && typeof parsed === 'object' ? parsed : {};
+        const lead = ocrLead && typeof ocrLead === 'object' ? ocrLead : {};
+        const out = {
+            name: cleanLine(String(base.name || '')),
+            role: cleanLine(String(base.role || '')),
+            company: cleanLine(String(base.company || '')),
+            phones: Array.isArray(base.phones)
+                ? base.phones
+                    .map((phone) => ({
+                        number: cleanLine(String(phone && phone.number ? phone.number : '')),
+                        type: phone && phone.type ? phone.type : 'whatsapp'
+                    }))
+                    .filter((phone) => phone.number)
+                : [],
+            email: cleanLine(String(base.email || '')).toLowerCase(),
+            website: cleanLine(String(base.website || '')),
+            gstin: cleanLine(String(base.gstin || '')).toUpperCase(),
+            address: typeof base.address === 'string' ? base.address : '',
+            city: cleanLine(String(base.city || '')),
+            pin: cleanLine(String(base.pin || ''))
+        };
+
+        const name = cleanLine(String(lead.name || lead.Name || ''));
+        if (name) out.name = name;
+        const email = cleanLine(String(lead.email || lead.Email || '')).toLowerCase();
+        if (email) out.email = email;
+        const company = cleanLine(String(lead.company || lead.Business || ''));
+        if (company) out.company = company;
+
+        const phoneRaw = cleanLine(String(lead.phone || lead.Phone || ''));
+        if (phoneRaw) {
+            const extracted = extractPhones([phoneRaw]);
+            const primary = extracted[0] || { number: phoneRaw, type: 'whatsapp' };
+            const primaryKey = normalizePhoneDigits(primary.number);
+            const extras = out.phones.filter((phone) => normalizePhoneDigits(phone.number) !== primaryKey);
+            out.phones = normalizePhoneList([{ number: primary.number, type: primary.type }].concat(extras));
+        } else if (out.phones.length > 0) {
+            out.phones = normalizePhoneList(out.phones);
+        }
+
+        return out;
     }
 
     // ── Duplicate detection ────────────────────────────────────────────────
@@ -1034,6 +1088,7 @@
         SEED_TEMPLATES,
         FREE_EMAIL_DOMAINS,
         parseIndianVisitingCard,
+        mergeOcrLeadIntoCard,
         findDuplicateLead,
         normalizePhoneDigits,
         interpolateTemplate,
