@@ -97,7 +97,7 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
         }
 
         const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v48-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v49-cache';");
         expect(sw).toContain('"./src/styles/v2.css"');
         expect(sw).toContain('"./crm-whatsapp-link.js"');
         expect(sw).toContain('"./google-reviews.js"');

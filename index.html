@@ -672,6 +672,16 @@
                                 </div>
                                 <div class="v2-followup-row__date v2-followup-row__date--overdue"
                                     x-text="followUpLabel(lead)"></div>
+                                <div class="v2-followup-row__review"
+                                    x-show="lead.reviewRequestStatus === 'REQUESTED' || Boolean(googleReviewUrl)" x-cloak>
+                                    <span class="v2-review-pill v2-review-pill--done"
+                                        data-google-review-status :data-lead-id="lead.id"
+                                        x-show="lead.reviewRequestStatus === 'REQUESTED'">Review requested</span>
+                                    <button type="button" class="v2-review-pill v2-review-pill--action"
+                                        data-google-review-request :data-lead-id="lead.id"
+                                        x-show="lead.reviewRequestStatus !== 'REQUESTED' && Boolean(googleReviewUrl)"
+                                        @click.stop="requestGoogleReview(lead)">Request review</button>
+                                </div>
                             </div>
                             <div class="v2-row-actions">
                                 <button type="button" class="v2-row-btn v2-row-btn--wa"
@@ -700,6 +710,16 @@
                                 </div>
                                 <div class="v2-followup-row__date v2-followup-row__date--today"
                                     x-text="followUpLabel(lead)"></div>
+                                <div class="v2-followup-row__review"
+                                    x-show="lead.reviewRequestStatus === 'REQUESTED' || Boolean(googleReviewUrl)" x-cloak>
+                                    <span class="v2-review-pill v2-review-pill--done"
+                                        data-google-review-status :data-lead-id="lead.id"
+                                        x-show="lead.reviewRequestStatus === 'REQUESTED'">Review requested</span>
+                                    <button type="button" class="v2-review-pill v2-review-pill--action"
+                                        data-google-review-request :data-lead-id="lead.id"
+                                        x-show="lead.reviewRequestStatus !== 'REQUESTED' && Boolean(googleReviewUrl)"
+                                        @click.stop="requestGoogleReview(lead)">Request review</button>
+                                </div>
                             </div>
                             <div class="v2-row-actions">
                                 <button type="button" class="v2-row-btn v2-row-btn--wa"
@@ -731,6 +751,16 @@
                                 <div class="v2-followup-row__date"
                                     :class="lead.status === 'Done' ? 'v2-followup-row__date--done' : ''"
                                     x-text="followUpLabel(lead)"></div>
+                                <div class="v2-followup-row__review"
+                                    x-show="lead.reviewRequestStatus === 'REQUESTED' || Boolean(googleReviewUrl)" x-cloak>
+                                    <span class="v2-review-pill v2-review-pill--done"
+                                        data-google-review-status :data-lead-id="lead.id"
+                                        x-show="lead.reviewRequestStatus === 'REQUESTED'">Review requested</span>
+                                    <button type="button" class="v2-review-pill v2-review-pill--action"
+                                        data-google-review-request :data-lead-id="lead.id"
+                                        x-show="lead.reviewRequestStatus !== 'REQUESTED' && Boolean(googleReviewUrl)"
+                                        @click.stop="requestGoogleReview(lead)">Request review</button>
+                                </div>
                             </div>
                             <div class="v2-row-actions">
                                 <button type="button" class="v2-row-btn v2-row-btn--wa"

@@ -2117,6 +2117,268 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('follow-up rows show compact review request affordance and requested status', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_pill_overdue', name: 'Overdue One', company: 'Overdue Co',
+                    nextFollowUp: todayKey(-1), status: 'Pending',
+                    phones: [{ number: '9876500021', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_pill_today', name: 'Today One', company: 'Today Co',
+                    nextFollowUp: todayKey(0), status: 'Contacted', phones: []
+                }),
+                seedLead({
+                    id: 'lead_pill_upcoming', name: 'Upcoming One', company: 'Upcoming Co',
+                    nextFollowUp: todayKey(3), status: 'Pending',
+                    phones: [{ number: '9876500023', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_pill_done', name: 'Done One', company: 'Done Co',
+                    nextFollowUp: todayKey(-2), status: 'Done',
+                    reviewRequestStatus: 'REQUESTED',
+                    reviewRequestAt: '2026-12-20T10:00:00.000Z',
+                    reviewRequestUrl: 'https://search.google.com/local/writereview?placeid=ChIJOld'
+                })
+            ]
+        };
+
+        const withoutConfig = await openApp(browser, { state });
+        try {
+            const { page } = withoutConfig;
+            await page.click('#bottom-nav-followups');
+            await page.click('#followups-upcoming-toggle');
+            await expect(page.locator('#clienthub-bottom-nav button')).toHaveCount(3);
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_overdue"]')).toBeHidden();
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_today"]')).toBeHidden();
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_upcoming"]')).toBeHidden();
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_done"]')).toBeHidden();
+            await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_done"]')).toBeVisible();
+            await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_done"]')).toHaveText('Review requested');
+            withoutConfig.assertClean();
+        } finally {
+            await withoutConfig.close();
+        }
+
+        const googleSeed = {
+            config: { businessName: 'Nair Logistics', placeId: 'ChIJFollowPlace', googleMapsUrl: '' }
+        };
+        let persistedAfterRequests = null;
+        const app = await openApp(browser, {
+            state,
+            beforeLoad: (seed) => {
+                localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+            },
+            beforeLoadArg: googleSeed
+        });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-followups');
+            await page.click('#followups-upcoming-toggle');
+
+            for (const leadId of ['lead_pill_overdue', 'lead_pill_today', 'lead_pill_upcoming', 'lead_pill_done']) {
+                const button = page.locator(`[data-google-review-request][data-lead-id="${leadId}"]`);
+                const status = page.locator(`[data-google-review-status][data-lead-id="${leadId}"]`);
+                if (leadId === 'lead_pill_done') {
+                    await expect(button).toBeHidden();
+                    await expect(status).toBeVisible();
+                    await expect(status).toHaveText('Review requested');
+                } else {
+                    await expect(button).toBeVisible();
+                    await expect(button).toHaveText('Request review');
+                    await expect(status).toBeHidden();
+                }
+            }
+
+            await page.evaluate(() => {
+                window.__reviewOpened = [];
+                window.open = (url) => {
+                    window.__reviewOpened.push(url);
+                    return null;
+                };
+            });
+
+            await page.locator('[data-google-review-request][data-lead-id="lead_pill_overdue"]').click();
+            await expect(page.locator('#v2-toast')).toContainText('Review request opened for Overdue One.');
+            await expect(page.locator('#wa-sheet')).toBeHidden();
+            await expect(page.locator('#lead-detail-drawer')).toBeHidden();
+            await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_overdue"]')).toBeVisible();
+            await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_overdue"]')).toHaveText('Review requested');
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_overdue"]')).toBeHidden();
+            let opened = await page.evaluate(() => window.__reviewOpened);
+            expect(opened).toHaveLength(1);
+            expect(opened[0].startsWith('https://wa.me/919876500021?text=')).toBeTruthy();
+            let persisted = await app.readState();
+            let requested = persisted.leads.find((lead) => lead.id === 'lead_pill_overdue');
+            expect(requested.reviewRequestStatus).toBe('REQUESTED');
+            expect(requested.reviewRequestUrl).toBe('https://search.google.com/local/writereview?placeid=ChIJFollowPlace');
+            expect(new Date(requested.reviewRequestAt).toString()).not.toBe('Invalid Date');
+
+            await page.locator('[data-google-review-request][data-lead-id="lead_pill_today"]').click();
+            await expect(page.locator('#v2-toast')).toContainText('Review request opened for Today One.');
+            await expect(page.locator('#wa-sheet')).toBeHidden();
+            await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_today"]')).toBeVisible();
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_today"]')).toBeHidden();
+            opened = await page.evaluate(() => window.__reviewOpened);
+            expect(opened).toHaveLength(2);
+            expect(opened[1]).toBe('https://search.google.com/local/writereview?placeid=ChIJFollowPlace');
+            persisted = await app.readState();
+            requested = persisted.leads.find((lead) => lead.id === 'lead_pill_today');
+            expect(requested.reviewRequestStatus).toBe('REQUESTED');
+            expect(requested.reviewRequestUrl).toBe('https://search.google.com/local/writereview?placeid=ChIJFollowPlace');
+            persistedAfterRequests = persisted;
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+
+        const reloaded = await openApp(browser, {
+            state: persistedAfterRequests,
+            beforeLoad: (seed) => {
+                localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+            },
+            beforeLoadArg: googleSeed
+        });
+        try {
+            const { page } = reloaded;
+            await page.click('#bottom-nav-followups');
+            await page.click('#followups-upcoming-toggle');
+            await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_overdue"]')).toBeVisible();
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_overdue"]')).toBeHidden();
+            await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_today"]')).toBeVisible();
+            await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_today"]')).toBeHidden();
+            reloaded.assertClean();
+        } finally {
+            await reloaded.close();
+        }
+    });
+
+    test('follow-up review pills stay inside rows at 320, 390 and 1280 px viewports', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_pill_layout_overdue',
+                    name: 'Overdue Customer With A Very Long Business Name',
+                    company: 'Long Company Name That Should Truncate Cleanly',
+                    nextFollowUp: todayKey(-1), status: 'Pending',
+                    phones: [{ number: '9876500031', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_pill_layout_today',
+                    name: 'Today Customer With A Very Long Business Name',
+                    company: 'Another Long Company Name That Should Truncate',
+                    nextFollowUp: todayKey(0), status: 'Contacted',
+                    phones: [{ number: '9876500032', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_pill_layout_upcoming',
+                    name: 'Upcoming Customer With A Very Long Business Name',
+                    company: 'Upcoming Long Company Name',
+                    nextFollowUp: todayKey(3), status: 'Pending',
+                    phones: [{ number: '9876500033', type: 'whatsapp' }],
+                    reviewRequestStatus: 'REQUESTED',
+                    reviewRequestAt: '2026-12-20T10:00:00.000Z',
+                    reviewRequestUrl: 'https://search.google.com/local/writereview?placeid=ChIJLayoutFollow'
+                }),
+                seedLead({
+                    id: 'lead_pill_layout_done',
+                    name: 'Completed Customer With A Very Long Business Name',
+                    company: 'Completed Long Company Name',
+                    nextFollowUp: todayKey(-2), status: 'Done',
+                    phones: [{ number: '9876500034', type: 'whatsapp' }]
+                })
+            ]
+        };
+        const googleSeed = {
+            config: { businessName: 'Nair Logistics', placeId: 'ChIJLayoutFollow', googleMapsUrl: '' }
+        };
+        for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+            const app = await openApp(browser, {
+                viewport,
+                state,
+                beforeLoad: (seed) => {
+                    localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+                },
+                beforeLoadArg: googleSeed
+            });
+            try {
+                const { page } = app;
+                await page.click('#bottom-nav-followups');
+                await page.click('#followups-upcoming-toggle');
+                await expect(page.locator('#clienthub-bottom-nav button')).toHaveCount(3);
+                await expect(page.locator('[data-google-review-request][data-lead-id="lead_pill_layout_overdue"]')).toBeVisible();
+                await expect(page.locator('[data-google-review-status][data-lead-id="lead_pill_layout_upcoming"]')).toBeVisible();
+                const audit = await page.evaluate(() => {
+                    const vw = window.innerWidth;
+                    const root = document.querySelector('#v2-followups-view');
+                    const isVisible = (el) => {
+                        if (!el || !el.isConnected) return false;
+                        const style = getComputedStyle(el);
+                        const r = el.getBoundingClientRect();
+                        return style.display !== 'none' && style.visibility !== 'hidden' &&
+                            Number(style.opacity) !== 0 && r.width > 0.5 && r.height > 0.5;
+                    };
+                    const controls = Array.from(root.querySelectorAll('button, a[href], input, select, textarea, [role="button"]'))
+                        .filter(isVisible);
+                    const describe = (el) => el.id || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32) || el.tagName.toLowerCase();
+                    const insideHorizontalScroller = (el) => {
+                        let node = el.parentElement;
+                        while (node && node !== document.documentElement) {
+                            const style = getComputedStyle(node);
+                            if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) return true;
+                            node = node.parentElement;
+                        }
+                        return false;
+                    };
+                    const clipped = controls.filter((el) => {
+                        if (insideHorizontalScroller(el)) return false;
+                        const r = el.getBoundingClientRect();
+                        return r.left < -1 || r.right > vw + 1;
+                    }).map(describe);
+                    const overlaps = [];
+                    for (let i = 0; i < controls.length; i += 1) {
+                        for (let j = i + 1; j < controls.length; j += 1) {
+                            const a = controls[i];
+                            const b = controls[j];
+                            if (a.contains(b) || b.contains(a)) continue;
+                            const ra = a.getBoundingClientRect();
+                            const rb = b.getBoundingClientRect();
+                            const width = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+                            const height = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+                            if (width > 2 && height > 2) overlaps.push({ a: describe(a), b: describe(b) });
+                        }
+                    }
+                    const pills = Array.from(root.querySelectorAll('[data-google-review-request], [data-google-review-status]'))
+                        .filter(isVisible);
+                    const pillsOutsideRows = pills.filter((el) => {
+                        const row = el.closest('.v2-followup-row');
+                        if (!row) return true;
+                        const rr = row.getBoundingClientRect();
+                        const pr = el.getBoundingClientRect();
+                        return pr.left < rr.left - 1 || pr.right > rr.right + 1;
+                    }).map(describe);
+                    return {
+                        vw,
+                        scrollWidth: document.documentElement.scrollWidth,
+                        clipped,
+                        overlaps,
+                        pillsOutsideRows,
+                        visiblePills: pills.length
+                    };
+                });
+                expect(audit.scrollWidth, `followups @${viewport.width}`).toBeLessThanOrEqual(audit.vw + 1);
+                expect(audit.clipped, `clipped @${viewport.width}`).toEqual([]);
+                expect(audit.overlaps, `overlaps @${viewport.width}`).toEqual([]);
+                expect(audit.pillsOutsideRows, `pills outside rows @${viewport.width}`).toEqual([]);
+                expect(audit.visiblePills, `visible pills @${viewport.width}`).toBe(4);
+                app.assertClean();
+            } finally {
+                await app.close();
+            }
+        }
+    });
+
     test('google reviews settings and sheet stay within 320, 390 and 1280 px viewports', async ({ browser }) => {
         const state = {
             leads: [seedLead({ id: 'lead_layout', name: 'Layout Lead' })]
@@ -2216,7 +2478,7 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v48-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v49-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });
