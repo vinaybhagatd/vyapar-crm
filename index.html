@@ -72,6 +72,18 @@
                     </template>
                 </div>
 
+                <button type="button" id="open-outreach-queue-btn" class="v2-queue-launcher"
+                    @click="openOutreachQueue()">
+                    <span class="v2-queue-launcher__main">
+                        <span class="v2-queue-launcher__title">Outreach Queue</span>
+                        <span class="v2-queue-launcher__sub">
+                            <span id="leads-queue-ready" x-text="outreachQueueState.eligibleCount">0</span> ready ·
+                            <span x-text="queuedContactedIds.length">0</span> opened this session
+                        </span>
+                    </span>
+                    <span class="v2-queue-launcher__cta">Open</span>
+                </button>
+
                 <template x-if="filteredLeads.length === 0">
                     <div class="v2-empty">
                         <template x-if="leads.length === 0">
@@ -961,6 +973,107 @@
             </div>
         </div>
 
+        <!-- ── OUTREACH QUEUE BOTTOM SHEET ───────────────────────────────── -->
+        <div class="v2-overlay" x-show="queueSheetOpen" x-cloak @click.self="closeOutreachQueue()">
+            <section id="queue-sheet" class="v2-sheet" role="dialog" aria-modal="true" aria-label="Outreach Queue">
+                <div class="v2-sheet__grip"></div>
+                <div class="v2-sheet__head">
+                    <div>
+                        <h2 class="v2-sheet__title">Outreach Queue</h2>
+                        <p class="v2-sheet__sub">Manual batch open · no auto-send</p>
+                    </div>
+                    <button type="button" id="queue-close-btn" class="v2-sheet__close"
+                        aria-label="Close outreach queue" @click="closeOutreachQueue()">&times;</button>
+                </div>
+
+                <div class="v2-queue-summary">
+                    <span id="queue-session-progress" class="v2-wa-pill v2-wa-pill--success"
+                        x-text="queuedContactedIds.length + ' opened this session · ' + outreachQueueState.eligibleCount + ' left'">0 opened this session · 0 left</span>
+                    <p class="v2-queue-ready-line">
+                        Ready to message: <strong id="queue-eligible-count"
+                            x-text="outreachQueueState.eligibleCount">0</strong>
+                        <span id="queue-ineligible-note" x-show="outreachQueueState.ineligibleCount > 0"
+                            x-text="' (' + outreachQueueState.ineligibleCount + ' missing valid phone)'"></span>
+                        <span id="queue-next-lead" x-show="Boolean(queueNextEligibleItem)"
+                            x-text="queueNextEligibleItem ? ' · Next: ' + queueNextLeadLabel : ''"></span>
+                    </p>
+                </div>
+
+                <div id="outreach-progress" class="v2-progress" role="progressbar"
+                    aria-label="Outreach queue progress" aria-valuemin="0" aria-valuemax="100"
+                    :aria-valuenow="getOutreachProgressPercent()"
+                    :aria-valuetext="queuedContactedIds.length + ' of ' + (queuedContactedIds.length + outreachQueueState.eligibleCount) + ' opened'">
+                    <div class="v2-progress__fill" :style="'width: ' + getOutreachProgressPercent() + '%'"></div>
+                </div>
+
+                <div class="v2-field v2-mt-8">
+                    <label class="v2-label" for="queue-template-select">Message template</label>
+                    <select id="queue-template-select" class="v2-input" x-model="queueTemplateId"
+                        aria-label="Queue message template">
+                        <template x-for="tpl in templates" :key="tpl.id">
+                            <option :value="tpl.id" x-text="tpl.label"></option>
+                        </template>
+                    </select>
+                    <p id="queue-message-preview" class="v2-queue-message-preview" x-show="Boolean(queueMessagePreview)"
+                        x-text="queueMessagePreview ? 'Next message: ' + queueMessagePreview : ''"></p>
+                </div>
+
+                <div class="v2-queue-grid">
+                    <input id="queue-search-input" type="search" class="v2-input" x-model="queueSearchQuery"
+                        placeholder="Filter name, city, niche, phone…" aria-label="Filter outreach queue" />
+                    <select id="queue-status-filter" class="v2-input" x-model="queueStatusFilter"
+                        aria-label="Filter outreach queue by status">
+                        <option value="ALL">All statuses</option>
+                        <option value="NEW">Pending</option>
+                        <option value="CONTACTED">Contacted</option>
+                        <option value="DONE">Done</option>
+                    </select>
+                </div>
+                <label class="v2-queue-check">
+                    <input id="queue-due-only-checkbox" type="checkbox" x-model="queueDueTodayOnly" />
+                    <span>Follow-up due today or earlier</span>
+                </label>
+
+                <div class="v2-queue-actions">
+                    <button type="button" id="open-next-queue-btn" class="v2-btn v2-btn--wa"
+                        :disabled="outreachQueueState.eligibleCount === 0"
+                        @click="openNextQueuedLead()">Open Next (1)</button>
+                    <button type="button" id="batch-open-queue-btn" class="v2-btn v2-btn--primary"
+                        :disabled="outreachQueueState.eligibleCount === 0"
+                        @click="batchOpenQueuedLeads()"
+                        x-text="'Batch Open (' + Math.min(queueBatchSize, outreachQueueState.eligibleCount) + ')'">Batch Open (0)</button>
+                </div>
+                <p id="queue-notice" class="v2-help" role="status" aria-live="polite" x-show="queueNotice"
+                    x-text="queueNotice"></p>
+
+                <div class="v2-queue-options">
+                    <label class="v2-queue-check">
+                        <input id="queue-auto-mark-contacted" type="checkbox" x-model="queueAutoMarkContacted" />
+                        <span>Mark Pending leads as Contacted when opened</span>
+                    </label>
+                    <button type="button" id="reset-outreach-session-btn"
+                        class="v2-btn v2-btn--ghost v2-btn--small"
+                        x-show="queuedContactedIds.length > 0" x-cloak @click="resetOutreachSession()"
+                        x-text="'Reset session (' + queuedContactedIds.length + ' opened)'"></button>
+                </div>
+
+                <div id="queue-contacted-list" class="v2-queue-contacted" x-show="queueContactedLeads.length > 0"
+                    x-cloak>
+                    <p class="v2-label">Contacted this session</p>
+                    <template x-for="lead in queueContactedLeads" :key="lead.id">
+                        <div class="v2-queue-contacted__row" :data-queue-contacted="lead.id">
+                            <span class="v2-queue-contacted__name" x-text="lead.name || 'Unnamed lead'"></span>
+                            <span class="v2-wa-pill v2-wa-pill--success">Opened</span>
+                        </div>
+                    </template>
+                </div>
+
+                <p id="queue-empty-hint" class="v2-help" x-show="outreachQueueState.eligibleCount === 0">
+                    No eligible leads for these filters. Add a valid phone or clear filters.
+                </p>
+            </section>
+        </div>
+
         <!-- ── 1-TAP WHATSAPP BOTTOM SHEET ────────────────────────────────── -->
         <div class="v2-overlay" x-show="waSheetOpen" x-cloak @click.self="closeWhatsAppSheet()">
             <section id="wa-sheet" class="v2-sheet" role="dialog" aria-modal="true" aria-label="1-Tap WhatsApp">
@@ -1319,6 +1432,7 @@
     <script src="crm-lead-schema.js"></script>
     <script src="crm-lead-store.js"></script>
     <script src="crm-whatsapp-link.js"></script>
+    <script src="crm-whatsapp-queue.js"></script>
     <script src="ocr-review-workflow.js"></script>
     <script src="clienthub-v2-core.js"></script>
     <script src="clienthub-v2-ui.js"></script>

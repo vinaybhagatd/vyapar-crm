@@ -75,9 +75,16 @@
 
         matched.forEach((lead, index) => {
             const rec = lead && typeof lead === 'object' ? lead : {};
-            const url = linkApi && typeof linkApi.buildWhatsAppChatUrl === 'function'
-                ? linkApi.buildWhatsAppChatUrl(rec, opts)
-                : null;
+            let url = null;
+            if (typeof opts.buildUrl === 'function') {
+                try {
+                    url = opts.buildUrl(rec, opts);
+                } catch (_err) {
+                    url = null;
+                }
+            } else if (linkApi && typeof linkApi.buildWhatsAppChatUrl === 'function') {
+                url = linkApi.buildWhatsAppChatUrl(rec, opts);
+            }
             const eligible = Boolean(url);
 
             if (eligible) {

@@ -1598,10 +1598,299 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('outreach queue filters leads, previews template, opens next, auto-marks and resets', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_q1',
+                    name: 'Asha Rao',
+                    company: 'Rao Textiles',
+                    city: 'Pune',
+                    industry: 'Retail',
+                    note: 'Met at expo',
+                    status: 'Pending',
+                    nextFollowUp: todayKey(0),
+                    phones: [{ number: '9820400001', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_q2',
+                    name: 'Vikram Shah',
+                    company: 'Shah Foods',
+                    city: 'Mumbai',
+                    industry: 'Food',
+                    status: 'Pending',
+                    nextFollowUp: todayKey(2),
+                    phones: [{ number: '9820400002', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_q3',
+                    name: 'No Phone Lead',
+                    company: 'Ghost Co',
+                    status: 'Pending',
+                    nextFollowUp: todayKey(-1),
+                    phones: [{ number: '123', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_q4',
+                    name: 'Done Lead',
+                    company: 'Done Co',
+                    status: 'Done',
+                    nextFollowUp: todayKey(-2),
+                    phones: [{ number: '9820400003', type: 'whatsapp' }]
+                })
+            ],
+            templates: [
+                { id: 'tpl_queue_a', step: 0, label: 'Queue Hello', text: 'Hi {FirstName}, quick note for {Company}.' },
+                { id: 'tpl_queue_b', step: 2, label: 'Queue Follow-up', text: 'Hi {FirstName}, follow-up for {Company} at {City}.' }
+            ]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await expect(page.locator('#open-outreach-queue-btn')).toBeVisible();
+            await expect(page.locator('#leads-queue-ready')).toHaveText('3');
+
+            await page.click('#open-outreach-queue-btn');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await expect(page.locator('#queue-eligible-count')).toHaveText('3');
+            await expect(page.locator('#queue-ineligible-note')).toContainText('1 missing valid phone');
+            await expect(page.locator('#queue-next-lead')).toContainText('Next: Asha Rao');
+            await expect(page.locator('#queue-session-progress')).toContainText('0 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('3 left');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('role', 'progressbar');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '0');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '0 of 3 opened');
+
+            const trackBox = await page.locator('#outreach-progress').boundingBox();
+            expect(trackBox.height).toBeGreaterThanOrEqual(5.5);
+            expect(trackBox.height).toBeLessThanOrEqual(6.5);
+            const trackStyle = await page.locator('#outreach-progress').evaluate((el) => {
+                const style = getComputedStyle(el);
+                return { bg: style.backgroundColor, shadow: style.boxShadow };
+            });
+            expect(trackStyle.bg).not.toBe('rgba(0, 0, 0, 0)');
+            expect(trackStyle.shadow).toBe('none');
+
+            await expect(page.locator('#queue-message-preview')).toHaveText('Next message: Hi Asha, quick note for Rao Textiles.');
+            await page.selectOption('#queue-template-select', 'tpl_queue_b');
+            await expect(page.locator('#queue-message-preview')).toHaveText('Next message: Hi Asha, follow-up for Rao Textiles at Pune.');
+
+            // Filters update the queue without mutating saved leads.
+            await page.selectOption('#queue-status-filter', 'NEW');
+            await expect(page.locator('#queue-eligible-count')).toHaveText('2');
+            await expect(page.locator('#queue-ineligible-note')).toContainText('1 missing valid phone');
+            await page.check('#queue-due-only-checkbox');
+            await expect(page.locator('#queue-eligible-count')).toHaveText('1');
+            await expect(page.locator('#queue-next-lead')).toContainText('Next: Asha Rao');
+            await page.uncheck('#queue-due-only-checkbox');
+            await page.fill('#queue-search-input', 'shah');
+            await expect(page.locator('#queue-eligible-count')).toHaveText('1');
+            await expect(page.locator('#queue-ineligible-note')).toBeHidden();
+            await expect(page.locator('#queue-next-lead')).toContainText('Next: Vikram Shah');
+            await expect(page.locator('#queue-message-preview')).toHaveText('Next message: Hi Vikram, follow-up for Shah Foods at Mumbai.');
+            await page.fill('#queue-search-input', '');
+            await page.selectOption('#queue-status-filter', 'ALL');
+            await expect(page.locator('#queue-eligible-count')).toHaveText('3');
+
+            await page.evaluate(() => {
+                window.__queueOpened = [];
+                window.open = (url) => {
+                    window.__queueOpened.push(url);
+                    return null;
+                };
+            });
+            await page.click('#open-next-queue-btn');
+            await expect(page.locator('#queue-session-progress')).toContainText('1 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('2 left');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '33');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '1 of 3 opened');
+            await expect(page.locator('#queue-next-lead')).toContainText('Next: Vikram Shah');
+            await expect(page.locator('[data-queue-contacted="lead_q1"]')).toBeVisible();
+            await expect(page.locator('#reset-outreach-session-btn')).toBeVisible();
+            await expect(page.locator('#queue-notice')).toContainText('Opened WhatsApp chat for Asha Rao');
+
+            const opened = await page.evaluate(() => window.__queueOpened);
+            expect(opened).toHaveLength(1);
+            expect(opened[0].startsWith('https://wa.me/919820400001?text=')).toBeTruthy();
+            expect(decodeURIComponent(opened[0].split('?text=')[1])).toBe('Hi Asha, follow-up for Rao Textiles at Pune.');
+            let persisted = await app.readState();
+            expect(persisted.leads.find((lead) => lead.id === 'lead_q1').status).toBe('Contacted');
+            expect(persisted.leads.find((lead) => lead.id === 'lead_q2').status).toBe('Pending');
+
+            await page.click('#reset-outreach-session-btn');
+            await expect(page.locator('#queue-session-progress')).toContainText('0 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('3 left');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '0');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '0 of 3 opened');
+            await expect(page.locator('#queue-contacted-list')).toBeHidden();
+            await expect(page.locator('#reset-outreach-session-btn')).toBeHidden();
+
+            await page.click('#queue-close-btn');
+            await expect(page.locator('#queue-sheet')).toBeHidden();
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('outreach queue reports 50% progress after one of two leads and auto-marks Contacted', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_half_a',
+                    name: 'Anita Desai',
+                    company: 'Desai Studio',
+                    status: 'Pending',
+                    phones: [{ number: '9820400011', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_half_b',
+                    name: 'Bharat Jain',
+                    company: 'Jain Traders',
+                    status: 'Pending',
+                    phones: [{ number: '9820400012', type: 'whatsapp' }]
+                })
+            ],
+            templates: [{ id: 'tpl_half', step: 0, label: 'Half Test', text: 'Hi {FirstName} from {Company}' }]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.click('#open-outreach-queue-btn');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '0');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '0 of 2 opened');
+
+            await page.evaluate(() => {
+                window.__halfOpened = [];
+                window.open = (url) => {
+                    window.__halfOpened.push(url);
+                    return null;
+                };
+            });
+            await page.click('#open-next-queue-btn');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '50');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '1 of 2 opened');
+            await expect(page.locator('#queue-session-progress')).toContainText('1 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('1 left');
+            await expect.poll(async () => {
+                return page.evaluate(() => {
+                    const track = document.querySelector('#outreach-progress').getBoundingClientRect();
+                    const fill = document.querySelector('.v2-progress__fill').getBoundingClientRect();
+                    return track.width > 0 ? fill.width / track.width : 0;
+                });
+            }).toBeGreaterThan(0.45);
+            const halfRatio = await page.evaluate(() => {
+                const track = document.querySelector('#outreach-progress').getBoundingClientRect();
+                const fill = document.querySelector('.v2-progress__fill').getBoundingClientRect();
+                return fill.width / track.width;
+            });
+            expect(halfRatio).toBeLessThan(0.55);
+
+            let persisted = await app.readState();
+            expect(persisted.leads.find((lead) => lead.id === 'lead_half_a').status).toBe('Contacted');
+            expect(persisted.leads.find((lead) => lead.id === 'lead_half_b').status).toBe('Pending');
+
+            await page.click('#open-next-queue-btn');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '100');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '2 of 2 opened');
+            await expect(page.locator('#queue-session-progress')).toContainText('2 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('0 left');
+            await expect(page.locator('#open-next-queue-btn')).toBeDisabled();
+            await expect(page.locator('#batch-open-queue-btn')).toBeDisabled();
+            persisted = await app.readState();
+            expect(persisted.leads.find((lead) => lead.id === 'lead_half_a').status).toBe('Contacted');
+            expect(persisted.leads.find((lead) => lead.id === 'lead_half_b').status).toBe('Contacted');
+            expect(await page.evaluate(() => window.__halfOpened)).toHaveLength(2);
+
+            await page.click('#reset-outreach-session-btn');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '0');
+            await expect(page.locator('#queue-session-progress')).toContainText('0 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('2 left');
+            await expect(page.locator('#open-next-queue-btn')).toBeEnabled();
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('outreach queue batch open caps at 5, keeps Pending when auto-mark is off, and resets', async ({ browser }) => {
+        const leads = [];
+        for (let i = 1; i <= 8; i += 1) {
+            leads.push(seedLead({
+                id: `lead_batch_${i}`,
+                name: `Batch Lead ${i}`,
+                company: `Batch Co ${i}`,
+                status: 'Pending',
+                phones: [{ number: `98204001${String(i).padStart(2, '0')}`, type: 'whatsapp' }]
+            }));
+        }
+        const state = {
+            leads,
+            templates: [{ id: 'tpl_batch', step: 0, label: 'Batch Test', text: 'Hi {FirstName} at {Company}' }]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.click('#open-outreach-queue-btn');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await expect(page.locator('#batch-open-queue-btn')).toHaveText('Batch Open (5)');
+            await page.uncheck('#queue-auto-mark-contacted');
+
+            await page.evaluate(() => {
+                window.__batchOpened = [];
+                window.open = (url) => {
+                    window.__batchOpened.push(url);
+                    return null;
+                };
+            });
+
+            await page.click('#batch-open-queue-btn');
+            await expect(page.locator('#queue-session-progress')).toContainText('5 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('3 left');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '63');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '5 of 8 opened');
+            await expect(page.locator('#batch-open-queue-btn')).toHaveText('Batch Open (3)');
+            await expect(page.locator('#queue-contacted-list .v2-queue-contacted__row')).toHaveCount(5);
+            expect(await page.evaluate(() => window.__batchOpened)).toHaveLength(5);
+            let persisted = await app.readState();
+            expect(persisted.leads.every((lead) => lead.status === 'Pending')).toBe(true);
+
+            await page.click('#batch-open-queue-btn');
+            await expect(page.locator('#queue-session-progress')).toContainText('8 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('0 left');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '100');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '8 of 8 opened');
+            await expect(page.locator('#batch-open-queue-btn')).toBeDisabled();
+            await expect(page.locator('#open-next-queue-btn')).toBeDisabled();
+            await expect(page.locator('#queue-contacted-list .v2-queue-contacted__row')).toHaveCount(8);
+            const opened = await page.evaluate(() => window.__batchOpened);
+            expect(opened).toHaveLength(8);
+            expect(new Set(opened).size).toBe(8);
+            persisted = await app.readState();
+            expect(persisted.leads.every((lead) => lead.status === 'Pending')).toBe(true);
+
+            await page.click('#reset-outreach-session-btn');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuenow', '0');
+            await expect(page.locator('#outreach-progress')).toHaveAttribute('aria-valuetext', '0 of 8 opened');
+            await expect(page.locator('#queue-session-progress')).toContainText('0 opened this session');
+            await expect(page.locator('#queue-session-progress')).toContainText('8 left');
+            await expect(page.locator('#batch-open-queue-btn')).toBeEnabled();
+            await expect(page.locator('#open-next-queue-btn')).toBeEnabled();
+            await expect(page.locator('#queue-contacted-list')).toBeHidden();
+            persisted = await app.readState();
+            expect(persisted.leads.every((lead) => lead.status === 'Pending')).toBe(true);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
     test('source contains no native alert/confirm/prompt calls and no inline styles', async ({ browser }) => {
         const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
         const uiJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-ui.js'), 'utf8');
         const coreJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-core.js'), 'utf8');
+        const swJs = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
         for (const [name, source] of [['index.html', html], ['clienthub-v2-ui.js', uiJs], ['clienthub-v2-core.js', coreJs]]) {
             expect(source, `${name} must not call native alert()`).not.toMatch(/\b(?:window\.)?alert\s*\(/);
             expect(source, `${name} must not call native confirm()`).not.toMatch(/\b(?:window\.)?confirm\s*\(/);
@@ -1610,7 +1899,11 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).not.toMatch(/<style[\s>]/i);
         expect(html).not.toMatch(/\sstyle\s*=\s*["']/i);
         expect(uiJs).toContain("register('./sw.js', { scope: './' })");
+        expect(html).toContain('crm-whatsapp-queue.js');
         expect(html).toContain('clienthub-v2-core.js');
         expect(html).toContain('clienthub-v2-ui.js');
+        expect(html).toContain('id="queue-sheet"');
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v47-cache';");
+        expect(swJs).toContain('./crm-whatsapp-queue.js');
     });
 });

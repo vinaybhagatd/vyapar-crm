@@ -144,6 +144,17 @@
             upcomingOpen: false,
             followTemplatesManageOpen: false,
 
+            // ── Outreach queue sheet ─────────────────────────────────────────
+            queueSheetOpen: false,
+            queueTemplateId: initial.templates[0] ? initial.templates[0].id : '',
+            queueSearchQuery: '',
+            queueStatusFilter: 'ALL',
+            queueDueTodayOnly: false,
+            queueAutoMarkContacted: true,
+            queueBatchSize: 5,
+            queuedContactedIds: [],
+            queueNotice: '',
+
             // ── WhatsApp sheet ───────────────────────────────────────────────
             waSheetOpen: false,
             waLeadId: '',
@@ -1403,6 +1414,181 @@
             saveAsNewFromDuplicate() {
                 this.reviewAllowDuplicate = true;
                 return this.saveReview(false);
+            },
+
+            // ── Outreach queue ───────────────────────────────────────────────
+            get queueActiveTemplate() {
+                const templates = Array.isArray(this.templates) ? this.templates : [];
+                return templates.find((tpl) => tpl && tpl.id === this.queueTemplateId) || templates[0] || null;
+            },
+
+            toQueueRecord(lead) {
+                const source = lead && typeof lead === 'object' ? lead : {};
+                const phone = this.primaryPhone(source, true);
+                const rawStatus = String(source.status || 'Pending').toLowerCase();
+                const status = rawStatus === 'done' ? 'DONE' : (rawStatus === 'contacted' ? 'CONTACTED' : 'NEW');
+                return {
+                    ID: source.id || '',
+                    Name: source.name || '',
+                    Business: source.company || '',
+                    Phone: phone && phone.number ? phone.number : '',
+                    Email: source.email || '',
+                    City: source.city || '',
+                    Niche: source.niche || source.industry || '',
+                    Status: status,
+                    FollowUpDate: source.nextFollowUp || '',
+                    Notes: source.note || ''
+                };
+            },
+
+            get outreachQueueState() {
+                const empty = { totalMatched: 0, eligibleCount: 0, ineligibleCount: 0, items: [] };
+                const queueApi = globalScope.ClientHubWhatsAppQueue;
+                if (!Core || !queueApi || typeof queueApi.buildOutreachQueueItems !== 'function') return empty;
+                const template = this.queueActiveTemplate;
+                const leads = Array.isArray(this.leads) ? this.leads : [];
+                const records = leads.map((lead) => this.toQueueRecord(lead));
+                const criteria = {
+                    query: this.queueSearchQuery,
+                    status: this.queueStatusFilter,
+                    dueOnOrBefore: this.queueDueTodayOnly ? Core.todayDateKey(new Date()) : '',
+                    excludeIds: this.queuedContactedIds
+                };
+                const view = this;
+                return queueApi.buildOutreachQueueItems(records, criteria, {
+                    defaultCountryCode: '91',
+                    template: template ? template.text : '',
+                    buildUrl: (record) => {
+                        if (!record || !template) return null;
+                        const lead = leads.find((item) => item && item.id === record.ID);
+                        if (!lead) return null;
+                        const message = Core.interpolateTemplate(template.text || '', lead, view.waOutreachOptions);
+                        return Core.buildWhatsAppUrl(lead, message) || null;
+                    }
+                });
+            },
+
+            get queueNextEligibleItem() {
+                const items = (this.outreachQueueState && this.outreachQueueState.items) || [];
+                return items.find((item) => item && item.eligible && item.url) || null;
+            },
+
+            get queueNextLeadLabel() {
+                const item = this.queueNextEligibleItem;
+                if (!item) return '';
+                return item.name || item.business || item.id || 'Unnamed lead';
+            },
+
+            get queueMessagePreview() {
+                const item = this.queueNextEligibleItem;
+                const template = this.queueActiveTemplate;
+                if (!item || !template || !Core) return '';
+                const lead = (this.leads || []).find((candidate) => candidate && candidate.id === item.id);
+                if (!lead) return '';
+                return Core.interpolateTemplate(template.text || '', lead, this.waOutreachOptions);
+            },
+
+            get queueContactedLeads() {
+                const ids = Array.isArray(this.queuedContactedIds) ? this.queuedContactedIds : [];
+                return ids
+                    .map((id) => (this.leads || []).find((lead) => lead && lead.id === id))
+                    .filter(Boolean);
+            },
+
+            openOutreachQueue() {
+                const templates = Array.isArray(this.templates) ? this.templates : [];
+                if (!templates.some((tpl) => tpl && tpl.id === this.queueTemplateId)) {
+                    const preferred = templates.find((tpl) => tpl && tpl.id === this.selectedFollowTemplateId) || templates[0] || null;
+                    this.queueTemplateId = preferred ? preferred.id : '';
+                }
+                this.queueNotice = '';
+                this.queueSheetOpen = true;
+                this.stopScanCamera();
+            },
+
+            closeOutreachQueue() {
+                this.queueSheetOpen = false;
+            },
+
+            resolveOpenedQueueEntries(items, summary) {
+                const openedIds = Array.isArray(summary && summary.openedIds) ? summary.openedIds : [];
+                return (Array.isArray(items) ? items : []).filter((entry) => entry && entry.id && openedIds.includes(entry.id));
+            },
+
+            markOpenedLeadsContacted(openedItems) {
+                if (!Array.isArray(openedItems) || openedItems.length === 0) return;
+                const openedIds = [];
+                for (const entry of openedItems) {
+                    const targetId = (entry && (entry.id || entry.leadId)) || '';
+                    if (targetId && !openedIds.includes(targetId)) openedIds.push(targetId);
+                }
+                if (openedIds.length === 0) return;
+
+                const queued = Array.isArray(this.queuedContactedIds) ? this.queuedContactedIds.slice() : [];
+                for (const id of openedIds) {
+                    if (!queued.includes(id)) queued.push(id);
+                }
+                this.queuedContactedIds = queued;
+
+                if (!this.queueAutoMarkContacted) return;
+                let changed = false;
+                const nextLeads = (this.leads || []).map((lead) => {
+                    if (!lead || !openedIds.includes(lead.id) || lead.status !== 'Pending') return lead;
+                    changed = true;
+                    return Object.assign({}, lead, { status: 'Contacted' });
+                });
+                if (changed) {
+                    this.leads = nextLeads;
+                    this.persist();
+                }
+            },
+
+            openNextQueuedLead() {
+                const queueApi = globalScope.ClientHubWhatsAppQueue;
+                const items = (this.outreachQueueState && this.outreachQueueState.items) || [];
+                if (!queueApi || typeof queueApi.batchOpenOutreachQueue !== 'function' || items.length === 0) return null;
+                const summary = queueApi.batchOpenOutreachQueue(items, { maxBatchSize: 1 });
+                const openedEntries = this.resolveOpenedQueueEntries(items, summary);
+                this.markOpenedLeadsContacted(openedEntries);
+                const openedName = openedEntries[0]
+                    ? (openedEntries[0].name || openedEntries[0].business || openedEntries[0].id)
+                    : '';
+                this.queueNotice = summary.openedCount > 0
+                    ? `Opened WhatsApp chat for ${openedName || 'lead'}.`
+                    : 'Popup blocked by browser — allow popups for outreach.';
+                this.toast(this.queueNotice, summary.openedCount > 0 ? 'success' : 'warn');
+                return summary;
+            },
+
+            batchOpenQueuedLeads() {
+                const queueApi = globalScope.ClientHubWhatsAppQueue;
+                const items = (this.outreachQueueState && this.outreachQueueState.items) || [];
+                if (!queueApi || typeof queueApi.batchOpenOutreachQueue !== 'function' || items.length === 0) return null;
+                const summary = queueApi.batchOpenOutreachQueue(items, {
+                    maxBatchSize: this.queueBatchSize || 5
+                });
+                const openedEntries = this.resolveOpenedQueueEntries(items, summary);
+                this.markOpenedLeadsContacted(openedEntries);
+                const remaining = Number(summary.remainingEligible || 0);
+                this.queueNotice = `Opened ${summary.openedCount} of ${summary.attempted || summary.openedCount} queued WhatsApp chat(s)` +
+                    (remaining > 0 ? ` · ${remaining} still in queue` : '');
+                this.toast(this.queueNotice, 'success');
+                return summary;
+            },
+
+            getOutreachProgressPercent() {
+                const opened = Array.isArray(this.queuedContactedIds) ? this.queuedContactedIds.length : 0;
+                const remaining = this.outreachQueueState && typeof this.outreachQueueState.eligibleCount === 'number'
+                    ? this.outreachQueueState.eligibleCount
+                    : 0;
+                const total = opened + remaining;
+                if (total <= 0) return 0;
+                return Math.min(100, Math.max(0, Math.round((opened / total) * 100)));
+            },
+
+            resetOutreachSession() {
+                this.queuedContactedIds = [];
+                this.queueNotice = 'Outreach queue session reset — ready to open leads one by one.';
             },
 
             // ── WhatsApp sheet ───────────────────────────────────────────────
