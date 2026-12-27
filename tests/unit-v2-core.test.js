@@ -226,6 +226,52 @@ test('Template normalization seeds defaults and supports CRUD data', () => {
     assert.strictEqual(custom.label, 'Day 7 — Case Study');
 });
 
+test('Seed templates use concise high-conversion pitch frameworks and upgrade untouched defaults', () => {
+    const seeds = core.normalizeTemplates([]);
+    assert.strictEqual(seeds.length, 4);
+    assert.ok(seeds[0].text.includes('no pitch'));
+    assert.ok(seeds[0].text.includes('Would it be okay'));
+    assert.ok(seeds[1].text.includes('Quick example from a fellow founder'));
+    assert.ok(seeds[2].text.includes('1-page brochure'));
+    assert.ok(seeds[3].text.includes('Would it be crazy'));
+    assert.ok(seeds[3].text.includes('No pressure either way'));
+
+    const lead = { name: 'Meera Nair', company: 'Nair Logistics' };
+    for (const seed of seeds) {
+        assert.ok(seed.text.includes('{FirstName}'), `${seed.id} should personalize the first name`);
+        assert.ok(seed.text.includes('{Company}'), `${seed.id} should personalize the company`);
+        const rendered = core.interpolateTemplate(seed.text, lead);
+        assert.ok(!/\{\{|\{|\}\}/.test(rendered), `${seed.id} left unresolved tokens: ${rendered}`);
+        assert.ok(!/\s{2,}|\(\)/.test(rendered), `${seed.id} left ragged spacing: ${rendered}`);
+        assert.ok(rendered.split(/\s+/).filter(Boolean).length <= 50, `${seed.id} should stay concise`);
+    }
+
+    const contextLead = {
+        name: 'Meera Nair',
+        company: 'Nair Logistics',
+        note: 'Met at expo\nEvent: SaaS Rising Bengaluru\nHook: AI invoice demo\nProof: a 6-person agency booked 11 calls'
+    };
+    const day0 = core.interpolateTemplate(seeds[0].text, contextLead);
+    assert.ok(day0.includes('great meeting you at SaaS Rising Bengaluru today!'));
+    assert.ok(day0.includes('(AI invoice demo)'));
+    assert.ok(day0.includes('Nair Logistics'));
+    const day2 = core.interpolateTemplate(seeds[1].text, contextLead);
+    assert.ok(day2.includes('Quick example from a fellow founder: a 6-person agency booked 11 calls.'));
+    const day1NoContext = core.interpolateTemplate(seeds[0].text, lead);
+    assert.ok(day1NoContext.includes('great meeting you today!'));
+    assert.ok(!day1NoContext.includes('()'));
+    const day2NoContext = core.interpolateTemplate(seeds[1].text, lead);
+    assert.ok(day2NoContext.includes('Quick example from a fellow founder.'));
+
+    const legacyDay0 = 'Hi {FirstName}, great meeting you. I work with businesses like {Company} on WhatsApp follow-ups and customer retention. {NoteContext}';
+    const upgraded = core.normalizeTemplates([
+        { id: 'tpl_day0_intro', step: 0, label: 'Day 0 — Intro Pitch', text: legacyDay0 },
+        { id: 'tpl_day2_value', step: 2, label: 'Day 2 — Value Follow-Up', text: 'My edited template for {Company}.' }
+    ]);
+    assert.strictEqual(upgraded.find((tpl) => tpl.id === 'tpl_day0_intro').text, seeds[0].text);
+    assert.strictEqual(upgraded.find((tpl) => tpl.id === 'tpl_day2_value').text, 'My edited template for {Company}.');
+});
+
 test('WhatsApp URL uses 91 + last 10 digits and encoded message', () => {
     const url = core.buildWhatsAppUrl(
         { phones: [{ number: '+91 98204 11223', type: 'whatsapp' }] },

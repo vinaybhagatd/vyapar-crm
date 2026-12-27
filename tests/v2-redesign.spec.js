@@ -996,6 +996,9 @@ test.describe('ClientHub v2 redesign', () => {
 
             await page.click('#template-add-btn');
             await expect(page.locator('#template-add-btn')).toHaveText('Done');
+            await expect(page.locator('#templates-list')).toContainText('no pitch');
+            await expect(page.locator('#templates-list')).toContainText('Would it be okay');
+            await expect(page.locator('#templates-list')).toContainText('No pressure either way');
             await page.click('#template-add-preset-btn');
             await expect(page.locator('#template-editor-sheet')).toBeVisible();
             await page.fill('#template-label-input', 'Day 7 — Case Study');

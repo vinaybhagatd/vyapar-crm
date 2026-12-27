@@ -10,32 +10,45 @@
     'use strict';
 
     const STORAGE_KEY = 'clienthub_v2_state';
+    // High-conversion outreach sequence built on proven pitch frameworks:
+    // Pat Flynn (permission-first, give value, easy reply), Alex Hormozi
+    // (specific outcome + proof, low effort), Seth Godin (relevant, anticipated,
+    // personal), and Chris Voss (no-oriented question / no-pressure close).
+    // Keep every message under 50 words for concise WhatsApp deliverability.
     const SEED_TEMPLATES = Object.freeze([
         {
             id: 'tpl_day0_intro',
             step: 0,
             label: 'Day 0 — Intro Pitch',
-            text: 'Hi {FirstName}, great meeting you. I work with businesses like {Company} on WhatsApp follow-ups and customer retention. {NoteContext}'
+            text: 'Hi {FirstName}, great meeting you at {Event} today! ({Hook}) I had one quick idea that could help {Company} win more repeat customers on WhatsApp — no pitch, just something useful. Would it be okay if I sent over a 2-line summary?\n\n{NoteContext}'
         },
         {
             id: 'tpl_day2_value',
             step: 2,
             label: 'Day 2 — Value Follow-Up',
-            text: 'Hi {FirstName}, sharing a quick idea for {Company} — we help teams reply faster and close more repeat orders. Worth a 5-minute call? {NoteContext}'
+            text: 'Hi {FirstName}, quick follow-up for {Company} — one simple WhatsApp follow-up system could cut manual typing and help you reply while the lead is still warm. Quick example from a fellow founder: {Proof}. Worth a 2-minute look, or should I send it as a short note instead?\n\n{NoteContext}'
         },
         {
             id: 'tpl_day5_brochure',
             step: 5,
             label: 'Day 5 — Send Brochure',
-            text: 'Hi {FirstName}, attaching our short brochure for {Company}. It covers pricing and quick setup. Let me know if I should send it across. {NoteContext}'
+            text: 'Hi {FirstName}, no rush — want me to send the 1-page brochure that shows how {Company} can follow up with every visiting card in under 2 minutes? Just reply YES and I\'ll share it here.\n\n{NoteContext}'
         },
         {
             id: 'tpl_day10_loyalty',
             step: 10,
             label: 'Day 10 — Loyalty Offer',
-            text: 'Hi {FirstName}, following up for {Company} with a limited loyalty offer for this month. Happy to share details if useful. {NoteContext}'
+            text: 'Hi {FirstName}, last quick note — we are opening a limited loyalty offer this month for {Company}: faster WhatsApp replies and more repeat orders without hiring extra staff. Would it be crazy if I sent the details? No pressure either way.\n\n{NoteContext}'
         }
     ]);
+
+    // Only untouched legacy default copy is upgraded; user-edited templates stay intact.
+    const LEGACY_SEED_TEXTS = Object.freeze({
+        tpl_day0_intro: 'Hi {FirstName}, great meeting you. I work with businesses like {Company} on WhatsApp follow-ups and customer retention. {NoteContext}',
+        tpl_day2_value: 'Hi {FirstName}, sharing a quick idea for {Company} — we help teams reply faster and close more repeat orders. Worth a 5-minute call? {NoteContext}',
+        tpl_day5_brochure: 'Hi {FirstName}, attaching our short brochure for {Company}. It covers pricing and quick setup. Let me know if I should send it across. {NoteContext}',
+        tpl_day10_loyalty: 'Hi {FirstName}, following up for {Company} with a limited loyalty offer for this month. Happy to share details if useful. {NoteContext}'
+    });
 
     const FREE_EMAIL_DOMAINS = Object.freeze([
         'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.in', 'yahoo.in',
@@ -658,9 +671,21 @@
         };
     }
 
+    function upgradeLegacySeedTemplate(tpl) {
+        const legacyText = LEGACY_SEED_TEXTS[tpl.id];
+        if (!legacyText) return tpl;
+        if (String(tpl.text || '').trim() !== legacyText) return tpl;
+        const seed = SEED_TEMPLATES.find((item) => item.id === tpl.id);
+        if (!seed) return tpl;
+        return Object.assign({}, tpl, { text: seed.text });
+    }
+
     function normalizeTemplates(list) {
         if (!Array.isArray(list) || list.length === 0) return cloneSeedTemplates();
-        const normalized = list.map((item, index) => normalizeTemplate(item, index)).filter((item) => item.text || item.label);
+        const normalized = list
+            .map((item, index) => normalizeTemplate(item, index))
+            .filter((item) => item.text || item.label)
+            .map(upgradeLegacySeedTemplate);
         return normalized.length > 0 ? normalized : cloneSeedTemplates();
     }
 
