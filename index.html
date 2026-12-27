@@ -1096,8 +1096,20 @@
                     <p class="v2-label">Contacted this session</p>
                     <template x-for="lead in queueContactedLeads" :key="lead.id">
                         <div class="v2-queue-contacted__row" :data-queue-contacted="lead.id">
-                            <span class="v2-queue-contacted__name" x-text="lead.name || 'Unnamed lead'"></span>
-                            <span class="v2-wa-pill v2-wa-pill--success">Opened</span>
+                            <div class="v2-queue-contacted__main">
+                                <span class="v2-queue-contacted__name" x-text="lead.name || 'Unnamed lead'"></span>
+                                <span class="v2-wa-pill v2-wa-pill--success">Opened</span>
+                            </div>
+                            <div class="v2-queue-contacted__review"
+                                x-show="lead.reviewRequestStatus === 'REQUESTED' || Boolean(googleReviewUrl)" x-cloak>
+                                <span class="v2-review-pill v2-review-pill--done"
+                                    data-google-review-status :data-lead-id="lead.id"
+                                    x-show="lead.reviewRequestStatus === 'REQUESTED'">Review requested</span>
+                                <button type="button" class="v2-review-pill v2-review-pill--action"
+                                    data-google-review-request :data-lead-id="lead.id"
+                                    x-show="lead.reviewRequestStatus !== 'REQUESTED' && Boolean(googleReviewUrl)"
+                                    @click.stop="requestGoogleReview(lead)">Request review</button>
+                            </div>
                         </div>
                     </template>
                 </div>

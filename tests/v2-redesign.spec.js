@@ -1886,6 +1886,253 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('outreach queue contacted rows show review request affordance and requested status', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_qrev_a', name: 'Asha Queue', company: 'Rao Textiles',
+                    status: 'Pending', phones: [{ number: '9820400051', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_qrev_b', name: 'Vikram Queue', company: 'Shah Foods',
+                    status: 'Pending', phones: [{ number: '9820400052', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_qrev_c', name: 'Meera Requested', company: 'Nair Studio',
+                    status: 'Pending', phones: [{ number: '9820400053', type: 'whatsapp' }],
+                    reviewRequestStatus: 'REQUESTED',
+                    reviewRequestAt: '2026-12-20T10:00:00.000Z',
+                    reviewRequestUrl: 'https://search.google.com/local/writereview?placeid=ChIJQueueOld'
+                })
+            ],
+            templates: [{ id: 'tpl_qrev', step: 0, label: 'Queue Review', text: 'Hi {FirstName}, quick note for {Company}.' }]
+        };
+
+        const withoutConfig = await openApp(browser, { state });
+        try {
+            const { page } = withoutConfig;
+            await page.click('#open-outreach-queue-btn');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await page.fill('#queue-search-input', 'Asha Queue');
+            await page.click('#open-next-queue-btn');
+            const row = page.locator('[data-queue-contacted="lead_qrev_a"]');
+            await expect(row).toBeVisible();
+            await expect(row.locator('[data-google-review-request]')).toBeHidden();
+            await expect(row.locator('[data-google-review-status]')).toBeHidden();
+            withoutConfig.assertClean();
+        } finally {
+            await withoutConfig.close();
+        }
+
+        const googleSeed = {
+            config: { businessName: 'Nair Logistics', placeId: 'ChIJQueuePlace', googleMapsUrl: '' }
+        };
+        const app = await openApp(browser, {
+            state,
+            beforeLoad: (seed) => {
+                localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+            },
+            beforeLoadArg: googleSeed
+        });
+        try {
+            const { page } = app;
+            await page.click('#open-outreach-queue-btn');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await expect(page.locator('#clienthub-bottom-nav button')).toHaveCount(3);
+            await page.evaluate(() => {
+                window.__queueReviewOpened = [];
+                window.open = (url) => {
+                    window.__queueReviewOpened.push(url);
+                    return null;
+                };
+            });
+
+            await page.fill('#queue-search-input', 'Asha Queue');
+            await page.click('#open-next-queue-btn');
+            await page.fill('#queue-search-input', 'Vikram Queue');
+            await page.click('#open-next-queue-btn');
+            await page.fill('#queue-search-input', 'Meera Requested');
+            await page.click('#open-next-queue-btn');
+
+            const rowA = page.locator('[data-queue-contacted="lead_qrev_a"]');
+            const rowB = page.locator('[data-queue-contacted="lead_qrev_b"]');
+            const rowC = page.locator('[data-queue-contacted="lead_qrev_c"]');
+            await expect(rowA).toBeVisible();
+            await expect(rowB).toBeVisible();
+            await expect(rowC).toBeVisible();
+            await expect(rowA.locator('.v2-wa-pill')).toHaveText('Opened');
+            await expect(rowA.locator('[data-google-review-request]')).toBeVisible();
+            await expect(rowA.locator('[data-google-review-request]')).toHaveText('Request review');
+            await expect(rowA.locator('[data-google-review-status]')).toBeHidden();
+            await expect(rowB.locator('[data-google-review-request]')).toBeVisible();
+            await expect(rowB.locator('[data-google-review-status]')).toBeHidden();
+            await expect(rowC.locator('[data-google-review-status]')).toBeVisible();
+            await expect(rowC.locator('[data-google-review-status]')).toHaveText('Review requested');
+            await expect(rowC.locator('[data-google-review-request]')).toBeHidden();
+
+            await page.evaluate(() => { window.__queueReviewOpened = []; });
+            await rowA.locator('[data-google-review-request]').click();
+            await expect(page.locator('#v2-toast')).toContainText('Review request opened for Asha Queue.');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await expect(rowA.locator('[data-google-review-status]')).toBeVisible();
+            await expect(rowA.locator('[data-google-review-status]')).toHaveText('Review requested');
+            await expect(rowA.locator('[data-google-review-request]')).toBeHidden();
+            await expect(rowB.locator('[data-google-review-request]')).toBeVisible();
+            await expect(rowB.locator('[data-google-review-status]')).toBeHidden();
+            let opened = await page.evaluate(() => window.__queueReviewOpened);
+            expect(opened).toHaveLength(1);
+            expect(opened[0].startsWith('https://wa.me/919820400051?text=')).toBeTruthy();
+            expect(decodeURIComponent(opened[0].split('?text=')[1]))
+                .toContain('https://search.google.com/local/writereview?placeid=ChIJQueuePlace');
+            let persisted = await app.readState();
+            let requested = persisted.leads.find((lead) => lead.id === 'lead_qrev_a');
+            expect(requested.reviewRequestStatus).toBe('REQUESTED');
+            expect(requested.reviewRequestUrl).toBe('https://search.google.com/local/writereview?placeid=ChIJQueuePlace');
+            expect(new Date(requested.reviewRequestAt).toString()).not.toBe('Invalid Date');
+
+            await rowB.locator('[data-google-review-request]').click();
+            await expect(page.locator('#v2-toast')).toContainText('Review request opened for Vikram Queue.');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await expect(rowB.locator('[data-google-review-status]')).toBeVisible();
+            await expect(rowB.locator('[data-google-review-request]')).toBeHidden();
+            opened = await page.evaluate(() => window.__queueReviewOpened);
+            expect(opened).toHaveLength(2);
+            expect(opened[1].startsWith('https://wa.me/919820400052?text=')).toBeTruthy();
+            persisted = await app.readState();
+            requested = persisted.leads.find((lead) => lead.id === 'lead_qrev_b');
+            expect(requested.reviewRequestStatus).toBe('REQUESTED');
+            expect(requested.reviewRequestUrl).toBe('https://search.google.com/local/writereview?placeid=ChIJQueuePlace');
+
+            await page.click('#reset-outreach-session-btn');
+            await expect(page.locator('#queue-contacted-list')).toBeHidden();
+            persisted = await app.readState();
+            expect(persisted.leads.find((lead) => lead.id === 'lead_qrev_a').reviewRequestStatus).toBe('REQUESTED');
+            expect(persisted.leads.find((lead) => lead.id === 'lead_qrev_b').reviewRequestStatus).toBe('REQUESTED');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('outreach queue contacted-row review pills stay inside rows at 320, 390 and 1280 px viewports', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_qrev_layout_a',
+                    name: 'Queue Customer With A Very Long Business Name',
+                    company: 'Long Queue Company Name That Should Truncate Cleanly',
+                    status: 'Pending', phones: [{ number: '9820400061', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_qrev_layout_b',
+                    name: 'Requested Queue Customer With A Long Name',
+                    company: 'Requested Queue Long Company Name',
+                    status: 'Pending', phones: [{ number: '9820400062', type: 'whatsapp' }],
+                    reviewRequestStatus: 'REQUESTED',
+                    reviewRequestAt: '2026-12-20T10:00:00.000Z',
+                    reviewRequestUrl: 'https://search.google.com/local/writereview?placeid=ChIJQueueLayout'
+                })
+            ],
+            templates: [{ id: 'tpl_qrev_layout', step: 0, label: 'Queue Layout', text: 'Hi {FirstName} at {Company}' }]
+        };
+        const googleSeed = {
+            config: { businessName: 'Nair Logistics', placeId: 'ChIJQueueLayout', googleMapsUrl: '' }
+        };
+        for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+            const app = await openApp(browser, {
+                viewport,
+                state,
+                beforeLoad: (seed) => {
+                    localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+                },
+                beforeLoadArg: googleSeed
+            });
+            try {
+                const { page } = app;
+                await page.click('#open-outreach-queue-btn');
+                await expect(page.locator('#queue-sheet')).toBeVisible();
+                await page.fill('#queue-search-input', 'Queue Customer With A Very Long');
+                await page.click('#open-next-queue-btn');
+                await page.fill('#queue-search-input', 'Requested Queue Customer');
+                await page.click('#open-next-queue-btn');
+                await expect(page.locator('[data-queue-contacted="lead_qrev_layout_a"] [data-google-review-request]')).toBeVisible();
+                await expect(page.locator('[data-queue-contacted="lead_qrev_layout_b"] [data-google-review-status]')).toBeVisible();
+
+                const audit = await page.evaluate(() => {
+                    const vw = window.innerWidth;
+                    const sheet = document.querySelector('#queue-sheet');
+                    const isVisible = (el) => {
+                        if (!el || !el.isConnected) return false;
+                        const style = getComputedStyle(el);
+                        const r = el.getBoundingClientRect();
+                        return style.display !== 'none' && style.visibility !== 'hidden' &&
+                            Number(style.opacity) !== 0 && r.width > 0.5 && r.height > 0.5;
+                    };
+                    const controls = Array.from(sheet.querySelectorAll('button, a[href], input, select, textarea, [role="button"]'))
+                        .filter(isVisible);
+                    const describe = (el) => el.id || (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 32) || el.tagName.toLowerCase();
+                    const insideHorizontalScroller = (el) => {
+                        let node = el.parentElement;
+                        while (node && node !== document.documentElement) {
+                            const style = getComputedStyle(node);
+                            if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) return true;
+                            node = node.parentElement;
+                        }
+                        return false;
+                    };
+                    const clipped = controls.filter((el) => {
+                        if (insideHorizontalScroller(el)) return false;
+                        const r = el.getBoundingClientRect();
+                        return r.left < -1 || r.right > vw + 1;
+                    }).map(describe);
+                    const overlaps = [];
+                    for (let i = 0; i < controls.length; i += 1) {
+                        for (let j = i + 1; j < controls.length; j += 1) {
+                            const a = controls[i];
+                            const b = controls[j];
+                            if (a.contains(b) || b.contains(a)) continue;
+                            const ra = a.getBoundingClientRect();
+                            const rb = b.getBoundingClientRect();
+                            const width = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+                            const height = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+                            if (width > 2 && height > 2) overlaps.push({ a: describe(a), b: describe(b) });
+                        }
+                    }
+                    const pills = Array.from(sheet.querySelectorAll('#queue-contacted-list [data-google-review-request], #queue-contacted-list [data-google-review-status]'))
+                        .filter(isVisible);
+                    const pillsOutsideRows = pills.filter((el) => {
+                        const row = el.closest('.v2-queue-contacted__row');
+                        if (!row) return true;
+                        const rr = row.getBoundingClientRect();
+                        const pr = el.getBoundingClientRect();
+                        return pr.left < rr.left - 1 || pr.right > rr.right + 1;
+                    }).map(describe);
+                    const sheetRect = sheet.getBoundingClientRect();
+                    return {
+                        vw,
+                        scrollWidth: document.documentElement.scrollWidth,
+                        sheetLeft: sheetRect.left,
+                        sheetRight: sheetRect.right,
+                        clipped,
+                        overlaps,
+                        pillsOutsideRows,
+                        visiblePills: pills.length
+                    };
+                });
+                expect(audit.scrollWidth, `queue @${viewport.width}`).toBeLessThanOrEqual(audit.vw + 1);
+                expect(audit.sheetLeft, `sheet left @${viewport.width}`).toBeGreaterThanOrEqual(-1);
+                expect(audit.sheetRight, `sheet right @${viewport.width}`).toBeLessThanOrEqual(audit.vw + 1);
+                expect(audit.clipped, `clipped @${viewport.width}`).toEqual([]);
+                expect(audit.overlaps, `overlaps @${viewport.width}`).toEqual([]);
+                expect(audit.pillsOutsideRows, `pills outside rows @${viewport.width}`).toEqual([]);
+                expect(audit.visiblePills, `visible pills @${viewport.width}`).toBe(2);
+                app.assertClean();
+            } finally {
+                await app.close();
+            }
+        }
+    });
+
     test('google reviews settings row opens layered sheet, saves setup, adds reviews and updates statuses', async ({ browser }) => {
         const app = await openApp(browser);
         try {
@@ -2478,7 +2725,7 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v49-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v50-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });
