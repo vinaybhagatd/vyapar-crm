@@ -188,6 +188,11 @@
             waProofPoint: '',
             waJobTitle: '',
             waMessageDirty: false,
+            waOutcomes: [],
+            waCustomPresetName: '',
+            waCustomPresetPack: 'custom',
+            waCustomPresetStage: 'Day 0',
+            waPresetNotice: '',
 
             // ── Template editor sheet ────────────────────────────────────────
             templateEditorOpen: false,
@@ -214,6 +219,68 @@
                 this.initWorker();
                 this.registerServiceWorker();
                 this.maybeImportLegacyIndexedDb();
+                this.loadWaOutcomes();
+            },
+
+            get waPresetPerformanceText() {
+                const preset = this.waActivePreset;
+                if (!preset) return '';
+                const outcomes = this.waOutcomes || [];
+                const filtered = outcomes.filter((o) => o.presetId === preset.id);
+                const opened = filtered.filter((o) => o.OpenedAt).length;
+                const replied = filtered.filter((o) => o.RepliedAt).length;
+                const won = filtered.filter((o) => o.WonAt).length;
+                const pct = opened > 0 ? Math.round((replied / opened) * 100) : 0;
+                return `Opened: ${opened} \u2022 Replied: ${replied} (${pct}%) \u2022 Meetings: ${won}`;
+            },
+
+            async loadWaOutcomes() {
+                const api = globalScope.ClientHubWhatsAppPresets;
+                if (api && typeof api.listOutcomes === 'function') {
+                    this.waOutcomes = await api.listOutcomes();
+                }
+            },
+
+            async recordWaOutcome(lead, type) {
+                const preset = this.waActivePreset;
+                if (!preset || !lead) return;
+                const api = globalScope.ClientHubWhatsAppPresets;
+                if (api && typeof api.recordOutcome === 'function') {
+                    await api.recordOutcome({ presetId: preset.id, leadId: lead.id, leadName: lead.name, eventType: type });
+                    await this.loadWaOutcomes();
+                    this.toast(`Outcome recorded: ${type}`, 'success');
+                }
+            },
+
+            async saveWaCustomPreset() {
+                const api = globalScope.ClientHubWhatsAppPresets;
+                if (!api || typeof api.saveCustomPreset !== 'function') return;
+                try {
+                    const preset = await api.saveCustomPreset({
+                        label: this.waCustomPresetName,
+                        pack: this.waCustomPresetPack,
+                        touchStage: this.waCustomPresetStage,
+                        template: this.waMessage
+                    });
+                    this.waPresetNotice = `Saved "${preset.label}" to ${preset.touchStage}.`;
+                    this.waCustomPresetName = '';
+                    this.applyWaPreset(preset);
+                } catch (err) {
+                    this.waPresetNotice = `Error: ${err.message}`;
+                }
+            },
+
+            async deleteWaCustomPreset() {
+                const preset = this.waActivePreset;
+                if (!preset || !preset.id.startsWith('custom_')) return;
+                const api = globalScope.ClientHubWhatsAppPresets;
+                if (api && typeof api.deleteCustomPreset === 'function') {
+                    await api.deleteCustomPreset(preset.id);
+                    this.waPresetNotice = `Deleted "${preset.label}".`;
+                    this.waPresetId = '';
+                    this.waTemplateId = this.templates[0] ? this.templates[0].id : '';
+                    this.waMessage = this.renderOutreachMessage(this.templates[0] ? this.templates[0].text : '');
+                }
             },
 
             persist() {
@@ -849,6 +916,15 @@
                 }
             },
 
+            applyVoiceCapture(parsed) {
+                if (!parsed) return;
+                if (parsed.event) this.waEventContext = parsed.event;
+                if (parsed.hook) this.waHookNote = parsed.hook;
+                if (parsed.proof) this.waProofPoint = parsed.proof;
+                this.onWaContextChange();
+                this.toast('Voice details captured', 'success');
+            },
+
             setReviewWhatsAppPhone(number) {
                 const value = String(number || '').trim();
                 if (!value) return;
@@ -883,6 +959,12 @@
                 if (parsed.company) this.review.company = String(parsed.company);
                 if (parsed.jobTitle) this.review.role = String(parsed.jobTitle);
                 if (parsed.whatsapp) this.setReviewWhatsAppPhone(parsed.whatsapp);
+
+                // Outreach context mapping
+                if (parsed.event) this.waEventContext = String(parsed.event);
+                if (parsed.hook) this.waHookNote = String(parsed.hook);
+                if (parsed.proof) this.waProofPoint = String(parsed.proof);
+                this.onWaContextChange();
 
                 const contextLines = [];
                 if (parsed.event) contextLines.push('Event: ' + parsed.event);
@@ -1906,19 +1988,36 @@
             openWhatsAppChat() {
                 const lead = this.waLead;
                 if (!lead) return;
-                const url = Core.buildWhatsAppUrl(lead, this.waMessage);
-                if (!url) {
-                    this.toast('Add a 10-digit mobile number before opening WhatsApp.', 'warn');
-                    return;
+                
+                // Check if we have a WhatsApp phone number
+                const waPhone = this.primaryPhone(lead, true);
+                const digits = waPhone ? Core.normalizePhoneDigits(waPhone.number) : '';
+                
+                if (digits.length === 10) {
+                    const url = Core.buildWhatsAppUrl(lead, this.waMessage);
+                    if (!url) return;
+                    this.lastWaUrl = url;
+                    if (lead.status === 'Pending') lead.status = 'Contacted';
+                    lead.lastContacted = new Date().toISOString();
+                    this.persist();
+                    this.waStage = 'stamp';
+                    try {
+                        globalScope.open(url, '_blank', 'noopener,noreferrer');
+                    } catch (_err) { /* popup blocked */ }
+                } else if (lead.email) {
+                    // Fallback to email
+                    const api = whatsAppLinkApi();
+                    if (api && typeof api.sendEmailFallback === 'function') {
+                        api.sendEmailFallback(lead, this.waMessage, 'Follow-up');
+                        this.toast('No WhatsApp number - email fallback triggered.', 'info');
+                        if (lead.status === 'Pending') lead.status = 'Contacted';
+                        lead.lastContacted = new Date().toISOString();
+                        this.persist();
+                        this.waSheetOpen = false;
+                    }
+                } else {
+                    this.toast('Add a 10-digit mobile number or email before opening WhatsApp.', 'warn');
                 }
-                this.lastWaUrl = url;
-                if (lead.status === 'Pending') lead.status = 'Contacted';
-                lead.lastContacted = new Date().toISOString();
-                this.persist();
-                this.waStage = 'stamp';
-                try {
-                    globalScope.open(url, '_blank', 'noopener,noreferrer');
-                } catch (_err) { /* popup blocked is non-fatal */ }
             },
 
             stampFollowUp(kind) {

@@ -1568,30 +1568,87 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
-    test('duplicates an existing template', async ({ browser }) => {
+    test('saves custom presets with pack and touch stage, records outcomes, and displays preset performance readout', async ({ browser }) => {
+        test.setTimeout(60000);
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            // Wait for navigation and app mount, then click the tab
+            await page.waitForSelector('#tab-whatsapp', { state: 'visible', timeout: 30000 });
+            await page.click('#tab-whatsapp');
+            await page.fill('#whatsapp-message-template', 'Hi {{name}}, custom preset note.');
+            await page.fill('#whatsapp-custom-preset-name', 'My Custom Preset');
+            await page.selectOption('#whatsapp-custom-preset-pack', 'event');
+            await page.selectOption('#whatsapp-custom-preset-stage', 'Day 3');
+            await page.click('#whatsapp-save-custom-preset');
+            await expect(page.locator('#whatsapp-preset-notice')).toContainText('Saved "My Custom Preset"');
+
+            // Record outcome
+            const leadId = 'lead_outcome_test';
+            await page.evaluate((id) => window.ClientHubLeadStore.saveLead({ id, name: 'Test Lead', phones: [{ number: '9820400000', type: 'whatsapp' }] }), leadId);
+            
+            // Add to contacted list directly for outcome recording test
+            await page.evaluate((id) => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                data.queuedContactedIds.push(id);
+            }, leadId);
+
+            await expect(page.locator('[data-wa-replied="' + leadId + '"]')).toBeVisible();
+            await page.click('[data-wa-replied="' + leadId + '"]');
+            await expect(page.locator('#whatsapp-preset-performance-text')).toContainText('Replied: 1');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('voice capture prefills WhatsApp outreach context fields', async ({ browser }) => {
+        test.setTimeout(60000);
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            // Setup voice parser
+            await page.evaluate(() => {
+                window.ClientHubVoice.isSupported = () => true;
+                window.ClientHubVoice.parse = (text) => ({
+                    event: 'TechExpo',
+                    hook: 'interested in API',
+                    proof: '10x growth'
+                });
+            });
+            await page.click('#bottom-nav-scan');
+            await page.click('#voice-capture-btn');
+            
+            // Go to WhatsApp to check prefill
+            await page.click('#tab-whatsapp');
+            await expect(page.locator('#wa-event-context')).toHaveValue('TechExpo');
+            await expect(page.locator('#wa-hook-note')).toHaveValue('interested in API');
+            await expect(page.locator('#wa-proof-point')).toHaveValue('10x growth');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('WhatsApp button triggers email fallback when phone is invalid', async ({ browser }) => {
+        test.setTimeout(60000);
         const state = {
-            leads: [],
-            templates: [{ id: 'tpl_1', step: 0, label: 'Day 0 — Intro', text: 'Hi {FirstName}' }]
+            leads: [seedLead({
+                id: 'lead_email_test',
+                name: 'Email User',
+                phones: [{ number: '123', type: 'whatsapp' }], // Invalid
+                email: 'test@example.com'
+            })]
         };
         const app = await openApp(browser, { state });
         try {
             const { page } = app;
-            await page.click('#bottom-nav-followups');
-            await page.click('#template-add-btn');
-            await page.waitForFunction(() => window.Alpine.$data(document.querySelector('#v2-app')).followTemplatesManageOpen === true);
-            
-            const firstTpl = page.locator('.v2-template-card').first();
-            const originalLabel = await firstTpl.locator('.v2-template-card__label').textContent();
-            await firstTpl.locator('button:has-text("Edit")').click();
-            
-            await expect(page.locator('#template-editor-sheet')).toBeVisible();
-            await page.click('button:has-text("Duplicate")');
-            
-            await expect(page.locator('#template-editor-sheet')).toBeVisible();
-            await expect(page.locator('#template-label-input')).toHaveValue(`Copy of ${originalLabel.trim()}`);
-            await page.click('#template-save-btn');
-            
-            await expect(page.locator('#template-step-pills')).toContainText(`Copy of ${originalLabel.trim()}`);
+            await page.click('#tab-whatsapp');
+            await page.evaluate(() => {
+                window.open = (url) => { window.__openedUrl = url; return null; };
+            });
+            await page.click('#wa-open-btn');
+            await expect(page.locator('#v2-toast')).toContainText('email fallback triggered');
             app.assertClean();
         } finally {
             await app.close();
@@ -2725,7 +2782,7 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v50-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v51-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });

@@ -1110,6 +1110,10 @@
                                     x-show="lead.reviewRequestStatus !== 'REQUESTED' && Boolean(googleReviewUrl)"
                                     @click.stop="requestGoogleReview(lead)">Request review</button>
                             </div>
+                            <div class="v2-queue-contacted__actions">
+                                <button type="button" class="v2-btn v2-btn--xs" :data-wa-replied="lead.id" @click.stop="recordWaOutcome(lead, 'replied')">Replied</button>
+                                <button type="button" class="v2-btn v2-btn--xs" :data-wa-won="lead.id" @click.stop="recordWaOutcome(lead, 'won')">Won / Meeting</button>
+                            </div>
                         </div>
                     </template>
                 </div>
@@ -1190,6 +1194,23 @@
                                     </div>
                                     <p id="wa-active-preset" class="v2-help"
                                         x-text="waActivePresetLabel ? 'Loaded: ' + waActivePresetLabel : 'Tap a pack to load its Day 0 / Day 3 / Day 7 cadence.'"></p>
+                                    <p id="whatsapp-preset-performance-text" class="v2-help" x-show="waActivePreset" x-text="waPresetPerformanceText"></p>
+                                    <div class="v2-wa-custom-preset-row">
+                                        <input id="whatsapp-custom-preset-name" type="text" class="v2-input" placeholder="Preset name" x-model="waCustomPresetName" />
+                                        <select id="whatsapp-custom-preset-pack" class="v2-input" x-model="waCustomPresetPack">
+                                            <option value="event">Event & Expo</option>
+                                            <option value="founder">Founder & SaaS</option>
+                                            <option value="msme">MSME & Local Business</option>
+                                        </select>
+                                        <select id="whatsapp-custom-preset-stage" class="v2-input" x-model="waCustomPresetStage">
+                                            <option value="Day 0">Day 0</option>
+                                            <option value="Day 3">Day 3</option>
+                                            <option value="Day 7">Day 7</option>
+                                        </select>
+                                        <button type="button" id="whatsapp-save-custom-preset" class="v2-btn v2-btn--secondary" @click="saveWaCustomPreset()">Save</button>
+                                        <button type="button" id="whatsapp-delete-custom-preset" class="v2-btn v2-btn--danger" x-show="waPresetId.startsWith('custom_')" @click="deleteWaCustomPreset()">Delete</button>
+                                    </div>
+                                    <p id="whatsapp-preset-notice" class="v2-help" x-text="waPresetNotice"></p>
                                 </div>
                                 <div class="v2-wa-context">
                                     <div class="v2-wa-template-bar">
@@ -1637,6 +1658,7 @@
 
     <script src="crm-lead-schema.js"></script>
     <script src="crm-lead-store.js"></script>
+    <script src="crm-whatsapp-presets.js"></script>
     <script src="crm-whatsapp-link.js"></script>
     <script src="crm-whatsapp-queue.js"></script>
     <script src="google-reviews.js"></script>

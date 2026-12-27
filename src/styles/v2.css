@@ -2330,6 +2330,13 @@ ul {
   border-top: 1px solid var(--v2-border);
 }
 
+.v2-wa-custom-preset-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .v2-wa-context-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
