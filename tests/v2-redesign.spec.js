@@ -1464,19 +1464,19 @@ test.describe('ClientHub v2 redesign', () => {
 
             // Event pack Day 0 / Day 3 / Day 7 cadence with context interpolation.
             await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'Event & Expo' }).click();
-            await expect(messageBox).toHaveValue('Hi Meera, great meeting you at SaaS Rising Bengaluru today! AI invoice demo Happy to stay connected—what are you focusing on most at Nair Logistics right now?');
+            await expect(messageBox).toHaveValue("Hi Meera, great meeting you at SaaS Rising Bengaluru today! (AI invoice demo) Would it be useful if I sent a quick summary of our chat so the leads you collected for Nair Logistics don't go cold?");
             await expect(page.locator('#wa-active-preset')).toContainText('Loaded: Event & Expo - Day 0 Same-Day Handshake');
             await expect(page.locator('#wa-stage-pills .v2-step-pill')).toHaveText(['Day 0', 'Day 3', 'Day 7']);
             await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 3' }).click();
-            await expect(messageBox).toHaveValue('Hi Meera, quick thought after SaaS Rising Bengaluru—a 6-person agency booked 11 calls. Happy to share a 2-line breakdown if useful for Nair Logistics?');
+            await expect(messageBox).toHaveValue('Hi Meera, quick follow-up after SaaS Rising Bengaluru. One idea for Nair Logistics: note the next step for each expo contact while the conversation is still fresh. Quick example from a fellow founder: a 6-person agency booked 11 calls. Worth a 2-line breakdown?');
             await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 7' }).click();
-            await expect(messageBox).toHaveValue('Hi Meera, last note from my side after SaaS Rising Bengaluru. If timing is off, no stress at all—should I check back next month?');
+            await expect(messageBox).toHaveValue('Hi Meera, last note from my side after SaaS Rising Bengaluru. If follow-ups are not a priority for Nair Logistics right now, no stress at all—should I check back next month?');
 
             // Founder pack.
             await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'Founder & SaaS' }).click();
-            await expect(messageBox).toHaveValue("Hi Meera, noticed what you're building at Nair Logistics (AI invoice demo). We built a lightweight offline tool for founder follow-ups on WhatsApp. Open to swapping notes?");
+            await expect(messageBox).toHaveValue("Hi Meera, great connecting about Nair Logistics (AI invoice demo). I had one quick thought on turning networking introductions into real conversations instead of forgotten contacts. Would you be open to swapping notes?");
             await page.locator('#wa-stage-pills .v2-step-pill', { hasText: 'Day 3' }).click();
-            await expect(messageBox).toHaveValue("Hi Meera, quick example from a fellow founder: a 6-person agency booked 11 calls. Worth a 5-min look? Just reply YES and I'll send a short demo.");
+            await expect(messageBox).toHaveValue("Hi Meera, quick follow-up for Nair Logistics. Quick example from a fellow founder: a 6-person agency booked 11 calls. Would a simple checklist for turning introductions into discovery conversations be useful?");
 
             // MSME pack + clearing context re-renders and cleans optional tokens.
             await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'MSME & Local Business' }).click();
@@ -1484,7 +1484,7 @@ test.describe('ClientHub v2 redesign', () => {
             await page.fill('#wa-event-context', '');
             await page.fill('#wa-hook-note', '');
             await page.fill('#wa-proof-point', '');
-            await expect(messageBox).toHaveValue("Hi Meera, sharing a quick result. Reply YES if you'd like me to share how to set this up for Nair Logistics.");
+            await expect(messageBox).toHaveValue("Hi Meera, sharing a quick result. If you'd like, I can send a simple follow-up checklist so Nair Logistics keeps buyer enquiries and quotations moving. Just reply YES if useful.");
             const cleaned = await messageBox.inputValue();
             expect(cleaned).not.toContain('{{');
             expect(cleaned).not.toMatch(/\s{2,}|\(\s*\)/);
@@ -1492,7 +1492,7 @@ test.describe('ClientHub v2 redesign', () => {
             // Custom pack keeps its built-in Day 0 template.
             await page.locator('#wa-pack-pills .v2-step-pill', { hasText: 'Custom' }).click();
             await expect(page.locator('#wa-stage-pills .v2-step-pill')).toHaveText(['Day 0']);
-            await expect(messageBox).toHaveValue('Hi Meera, following up from ClientHub regarding Nair Logistics. Let me know a good time to connect.');
+            await expect(messageBox).toHaveValue("Hi Meera, following up about Nair Logistics. I wanted to make sure your enquiry doesn't get lost in a busy week. Would it be useful if I sent a short summary of the next steps?");
 
             // Reply readiness badge tones and non-blocking spam hint.
             await messageBox.fill(wordsText(50));

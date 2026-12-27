@@ -7,7 +7,7 @@
 (function (globalScope) {
     'use strict';
 
-    const DEFAULT_WHATSAPP_TEMPLATE = 'Hi {{Name}}, following up from ClientHub regarding {{Business}}. Let me know a good time to connect.';
+    const DEFAULT_WHATSAPP_TEMPLATE = "Hi {{Name}}, following up about {{Business}}. I wanted to make sure your enquiry doesn't get lost in a busy week. Would it be useful if I sent a short summary of the next steps?";
     const MAX_WHATSAPP_TEXT_LENGTH = 900;
 
     const WHATSAPP_OUTREACH_PACKS = Object.freeze([
@@ -24,7 +24,7 @@
             packLabel: 'Event & Expo',
             label: 'Same-Day Handshake',
             touchStage: "Day 0",
-            template: 'Hi {{name}}, great meeting you at {{event}} today! {{hook}} Happy to stay connected—what are you focusing on most at {{company}} right now?'
+            template: "Hi {{name}}, great meeting you at {{event}} today! ({{hook}}) Would it be useful if I sent a quick summary of our chat so the leads you collected for {{company}} don't go cold?"
         }),
         Object.freeze({
             id: 'event_day3',
@@ -32,7 +32,7 @@
             packLabel: 'Event & Expo',
             label: 'Value Follow-Up',
             touchStage: "Day 3",
-            template: 'Hi {{name}}, quick thought after {{event}}—{{proof}}. Happy to share a 2-line breakdown if useful for {{company}}?'
+            template: 'Hi {{name}}, quick follow-up after {{event}}. One idea for {{company}}: note the next step for each expo contact while the conversation is still fresh. Quick example from a fellow founder: {{proof}}. Worth a 2-line breakdown?'
         }),
         Object.freeze({
             id: 'event_day7',
@@ -40,7 +40,7 @@
             packLabel: 'Event & Expo',
             label: 'Graceful Close',
             touchStage: "Day 7",
-            template: 'Hi {{name}}, last note from my side after {{event}}. If timing is off, no stress at all—should I check back next month?'
+            template: 'Hi {{name}}, last note from my side after {{event}}. If follow-ups are not a priority for {{company}} right now, no stress at all—should I check back next month?'
         }),
         Object.freeze({
             id: 'founder_day0',
@@ -48,7 +48,7 @@
             packLabel: 'Founder & SaaS',
             label: 'Mutual Builder Intro',
             touchStage: "Day 0",
-            template: "Hi {{name}}, noticed what you're building at {{company}} ({{hook}}). We built a lightweight offline tool for founder follow-ups on WhatsApp. Open to swapping notes?"
+            template: "Hi {{name}}, great connecting about {{company}} ({{hook}}). I had one quick thought on turning networking introductions into real conversations instead of forgotten contacts. Would you be open to swapping notes?"
         }),
         Object.freeze({
             id: 'founder_day3',
@@ -56,7 +56,7 @@
             packLabel: 'Founder & SaaS',
             label: 'Proof Point',
             touchStage: "Day 3",
-            template: "Hi {{name}}, quick example from a fellow founder: {{proof}}. Worth a 5-min look? Just reply YES and I'll send a short demo."
+            template: "Hi {{name}}, quick follow-up for {{company}}. Quick example from a fellow founder: {{proof}}. Would a simple checklist for turning introductions into discovery conversations be useful?"
         }),
         Object.freeze({
             id: 'founder_day7',
@@ -64,7 +64,7 @@
             packLabel: 'Founder & SaaS',
             label: 'Graceful Close',
             touchStage: "Day 7",
-            template: "Hi {{name}}, last note for now—if {{company}}'s timing isn't right, no worries at all. Should I check back next month?"
+            template: "Hi {{name}}, last note for now—if keeping introductions and follow-ups organized isn't a priority for {{company}} yet, no worries at all. Should I check back next month?"
         }),
         Object.freeze({
             id: 'msme_day0',
@@ -72,7 +72,7 @@
             packLabel: 'MSME & Local Business',
             label: 'Direct Value Opener',
             touchStage: "Day 0",
-            template: 'Hi {{name}}, nice connecting regarding {{company}}. We help businesses turn visiting cards into instant WhatsApp follow-ups without manual typing. Want to see how it works?'
+            template: 'Hi {{name}}, nice connecting regarding {{company}}. If buyer enquiries or quotations slip through after a busy week, I can share a simple way to keep every follow-up in one place and know the next step. Would that be useful?'
         }),
         Object.freeze({
             id: 'msme_day3',
@@ -80,7 +80,7 @@
             packLabel: 'MSME & Local Business',
             label: 'Simple Case Note',
             touchStage: "Day 3",
-            template: "Hi {{name}}, sharing a quick result—{{proof}}. Reply YES if you'd like me to share how to set this up for {{company}}."
+            template: "Hi {{name}}, sharing a quick result—{{proof}}. If you'd like, I can send a simple follow-up checklist so {{company}} keeps buyer enquiries and quotations moving. Just reply YES if useful."
         }),
         Object.freeze({
             id: 'msme_day7',
@@ -88,7 +88,7 @@
             packLabel: 'MSME & Local Business',
             label: 'Graceful Close',
             touchStage: "Day 7",
-            template: "Hi {{name}}, last note from my side for {{company}}. If now isn't the right time, no stress—should I check back next month?"
+            template: "Hi {{name}}, last note from my side for {{company}}. If organising enquiry follow-ups isn't a priority right now, no stress—should I check back next month?"
         }),
         Object.freeze({
             id: 'INTRO_FOLLOW_UP',
@@ -106,7 +106,7 @@
             packLabel: 'MSME Hinglish',
             label: 'Hinglish Handshake',
             touchStage: 'Day 0',
-            template: 'Hi {{name}} ji, {{event}} mein aapse milkar achha laga! {{hook}} {{company}} ke liye agar visiting cards se direct WhatsApp follow-up automate karna ho toh batayiyega.'
+            template: 'Hi {{name}} ji, {{event}} mein aapse milkar achha laga! ({{hook}}) {{company}} ke buyer enquiries aur quotations ka follow-up agar busy week mein mushkil hota hai, toh main ek simple tarika bata sakta hoon jisse next step saaf rahe. Batayiyega, useful lagega?'
         }),
 
         Object.freeze({
@@ -115,7 +115,7 @@
             packLabel: 'MSME Hinglish',
             label: 'Hinglish Value Follow-Up',
             touchStage: 'Day 3',
-            template: 'Hi {{name}} ji, {{company}} ke liye ek quick update—{{proof}}. Agar 2-min demo dekhna ho toh bas YES reply kar dijiye.'
+            template: 'Hi {{name}} ji, {{company}} ke liye ek quick result—{{proof}}. Agar buyer enquiries aur quotations ka follow-up simple tarike se organize karna ho, toh bas YES reply kar dijiye.'
         }),
 
         Object.freeze({
@@ -124,7 +124,7 @@
             packLabel: 'MSME Hinglish',
             label: 'Hinglish Graceful Close',
             touchStage: 'Day 7',
-            template: 'Hi {{name}} ji, {{event}} ke baad mera yeh last follow-up hai. Samajhta hoon {{company}} mein kaam busy rehta hai—agar abhi zaroorat nahi hai toh bilkul koi baat nahi. Not relevant? Reply STOP aur main dubara message nahi karunga.'
+            template: 'Hi {{name}} ji, {{event}} ke baad mera yeh last follow-up hai. Samajhta hoon {{company}} mein kaam busy rehta hai—agar enquiry follow-ups ko organize karna abhi priority nahi hai toh bilkul koi baat nahi. Not relevant? Reply STOP aur main dubara message nahi karunga.'
         }),
 
         /* Founder Email pack (channel: email) */
