@@ -27,6 +27,10 @@
         return globalScope.ClientHubWhatsAppLink || null;
     }
 
+    function googleReviewsApi() {
+        return globalScope.ClientHubGoogleReviews || null;
+    }
+
     function readLocalValue(key) {
         try {
             return typeof localStorage !== 'undefined' ? String(localStorage.getItem(key) || '') : '';
@@ -71,6 +75,19 @@
         initial.templates = (initial.templates || []).slice().sort((a, b) => Number(a.step) - Number(b.step));
         const initialPack = readLocalValue(OUTREACH_PACK_STORAGE_KEY) || 'event';
         const initialEventContext = readLocalValue(OUTREACH_EVENT_STORAGE_KEY) || '';
+        const googleApi = googleReviewsApi();
+        const loadedGoogleConfig = googleApi && typeof googleApi.loadConfig === 'function'
+            ? googleApi.loadConfig()
+            : {};
+        const initialGoogleConfig = {
+            businessName: loadedGoogleConfig && loadedGoogleConfig.businessName ? String(loadedGoogleConfig.businessName) : '',
+            placeId: loadedGoogleConfig && loadedGoogleConfig.placeId ? String(loadedGoogleConfig.placeId) : '',
+            googleMapsUrl: loadedGoogleConfig && loadedGoogleConfig.googleMapsUrl ? String(loadedGoogleConfig.googleMapsUrl) : ''
+        };
+        const loadedGoogleReviews = googleApi && typeof googleApi.loadReviews === 'function'
+            ? googleApi.loadReviews()
+            : [];
+        const initialGoogleReviews = Array.isArray(loadedGoogleReviews) ? loadedGoogleReviews : [];
 
         return {
             // ── Navigation / shell ───────────────────────────────────────────
@@ -175,6 +192,15 @@
             // ── Template editor sheet ────────────────────────────────────────
             templateEditorOpen: false,
             templateDraft: { id: '', step: 0, label: '', text: '', isNew: true },
+
+            // Google Reviews sheet
+            googleReviewsOpen: false,
+            googleReviewsTab: 'reviews',
+            googleReviewsConfig: initialGoogleConfig,
+            googleReviews: initialGoogleReviews,
+            googleReviewDraft: { rating: 5, author: '', text: '' },
+            googleReviewAddOpen: false,
+            googleReviewsNotice: '',
 
             // ── Settings / Backup sheet ──────────────────────────────────────
             settingsOpen: false,
@@ -1297,7 +1323,11 @@
                     status: source.crmStatus || source.status || 'Pending',
                     nextFollowUp: source.followUpDate || source.nextFollowUp || null,
                     createdAt: source.createdAt || (existing && existing.createdAt) || new Date().toISOString(),
-                    lastContacted: source.lastContacted || (existing && existing.lastContacted) || null
+                    lastContacted: source.lastContacted || (existing && existing.lastContacted) || null,
+                    reviewRequestAt: (existing && existing.reviewRequestAt) || '',
+                    reviewRequestStatus: (existing && existing.reviewRequestStatus) || 'NOT_REQUESTED',
+                    reviewRequestUrl: (existing && existing.reviewRequestUrl) || '',
+                    reviewRating: existing && existing.reviewRating !== undefined ? existing.reviewRating : null
                 });
             },
 
@@ -1399,7 +1429,13 @@
                     status: match.status === 'Done' ? match.status : (incoming.status || match.status),
                     nextFollowUp: incoming.nextFollowUp || match.nextFollowUp,
                     createdAt: match.createdAt || incoming.createdAt,
-                    lastContacted: match.lastContacted || incoming.lastContacted
+                    lastContacted: match.lastContacted || incoming.lastContacted,
+                    reviewRequestAt: match.reviewRequestAt || incoming.reviewRequestAt || '',
+                    reviewRequestStatus: match.reviewRequestStatus || incoming.reviewRequestStatus || 'NOT_REQUESTED',
+                    reviewRequestUrl: match.reviewRequestUrl || incoming.reviewRequestUrl || '',
+                    reviewRating: (match.reviewRating !== undefined && match.reviewRating !== null)
+                        ? match.reviewRating
+                        : (incoming.reviewRating !== undefined ? incoming.reviewRating : null)
                 });
                 this.leads = (this.leads || []).map((lead) => lead.id === match.id ? merged : lead);
                 this.persist();
@@ -2118,6 +2154,161 @@
                 if (days <= 0) return 'Backed up today';
                 if (days === 1) return 'Backed up 1 day ago';
                 return `Backed up ${days} days ago`;
+            },
+
+            // Google Reviews
+            get googleReviewsSorted() {
+                return (Array.isArray(this.googleReviews) ? this.googleReviews : [])
+                    .slice()
+                    .sort((a, b) => String((b && b.CreatedAt) || '').localeCompare(String((a && a.CreatedAt) || '')));
+            },
+
+            get googleReviewUrl() {
+                const api = googleReviewsApi();
+                if (!api || typeof api.buildGoogleReviewUrl !== 'function') return '';
+                try {
+                    return api.buildGoogleReviewUrl(this.googleReviewsConfig || {}) || '';
+                } catch (_err) {
+                    return '';
+                }
+            },
+
+            get googleReviewSummary() {
+                const fallback = { total: 0, ratedCount: 0, average: 0, pendingCount: 0, negativeCount: 0 };
+                const api = googleReviewsApi();
+                if (!api || typeof api.calculateReviewSummary !== 'function') return fallback;
+                try {
+                    return api.calculateReviewSummary(this.googleReviews) || fallback;
+                } catch (_err) {
+                    return fallback;
+                }
+            },
+
+            get googleReviewsEntrySub() {
+                if (!this.googleReviewUrl) return 'Set up a review link';
+                const summary = this.googleReviewSummary;
+                if (!summary || !summary.total) return 'Review link ready';
+                return `${summary.average} avg \u00b7 ${summary.pendingCount} pending`;
+            },
+
+            openGoogleReviews() {
+                this.googleReviewsTab = this.googleReviewUrl ? 'reviews' : 'setup';
+                this.googleReviewAddOpen = false;
+                this.googleReviewsNotice = '';
+                this.googleReviewsOpen = true;
+            },
+
+            closeGoogleReviews() {
+                this.googleReviewsOpen = false;
+                this.googleReviewAddOpen = false;
+            },
+
+            setGoogleReviewsTab(tab) {
+                if (!['reviews', 'setup'].includes(tab)) return;
+                this.googleReviewsTab = tab;
+                this.googleReviewsNotice = '';
+            },
+
+            saveGoogleReviewsConfig() {
+                const api = googleReviewsApi();
+                if (!api || typeof api.saveConfig !== 'function') {
+                    this.googleReviewsNotice = 'Google Reviews helper is unavailable.';
+                    return;
+                }
+                const saved = api.saveConfig(this.googleReviewsConfig || {}) || {};
+                this.googleReviewsConfig = {
+                    businessName: saved.businessName || '',
+                    placeId: saved.placeId || '',
+                    googleMapsUrl: saved.googleMapsUrl || ''
+                };
+                const hasLink = Boolean(this.googleReviewUrl);
+                this.googleReviewsNotice = hasLink
+                    ? 'Google Reviews setup saved.'
+                    : 'Setup saved. Add a Place ID or Google Maps URL.';
+                this.toast(this.googleReviewsNotice, hasLink ? 'success' : 'info');
+            },
+
+            addGoogleReview() {
+                const api = googleReviewsApi();
+                if (!api || typeof api.normalizeReview !== 'function') {
+                    this.googleReviewsNotice = 'Google Reviews helper is unavailable.';
+                    return;
+                }
+                const draft = this.googleReviewDraft || {};
+                const review = api.normalizeReview({
+                    Author: draft.author,
+                    Rating: draft.rating,
+                    Text: draft.text,
+                    Status: 'PENDING'
+                });
+                this.googleReviews = [review].concat(Array.isArray(this.googleReviews) ? this.googleReviews : []);
+                if (typeof api.saveReviews === 'function') {
+                    const saved = api.saveReviews(this.googleReviews);
+                    if (Array.isArray(saved)) this.googleReviews = saved;
+                }
+                this.googleReviewDraft.author = '';
+                this.googleReviewDraft.text = '';
+                this.googleReviewAddOpen = false;
+                this.googleReviewsNotice = 'Review added locally.';
+                this.toast('Review added locally.', 'success');
+            },
+
+            updateGoogleReviewStatus(review, nextStatus) {
+                if (!review) return;
+                const normalized = ['PENDING', 'RESPONDED', 'RESOLVED'].includes(String(nextStatus || '').toUpperCase())
+                    ? String(nextStatus || '').toUpperCase()
+                    : 'PENDING';
+                this.googleReviews = (Array.isArray(this.googleReviews) ? this.googleReviews : []).map((item) => (
+                    item && item.ID === review.ID
+                        ? Object.assign({}, item, { Status: normalized, UpdatedAt: new Date().toISOString() })
+                        : item
+                ));
+                const api = googleReviewsApi();
+                if (api && typeof api.saveReviews === 'function') {
+                    const saved = api.saveReviews(this.googleReviews);
+                    if (Array.isArray(saved)) this.googleReviews = saved;
+                }
+                this.googleReviewsNotice = `Review marked ${normalized.toLowerCase()}.`;
+                this.toast(this.googleReviewsNotice, 'success');
+            },
+
+            googleReviewRequestUrlFor(lead) {
+                const source = lead && typeof lead === 'object' ? lead : {};
+                const phone = this.primaryPhone(source, true);
+                const record = {
+                    Name: source.name || '',
+                    Business: source.company || '',
+                    Phone: phone && phone.number ? phone.number : ''
+                };
+                const api = googleReviewsApi();
+                let url = '';
+                if (api && typeof api.buildReviewRequestWhatsAppUrl === 'function') {
+                    try {
+                        url = api.buildReviewRequestWhatsAppUrl(record, this.googleReviewsConfig || {}, '91') || '';
+                    } catch (_err) {
+                        url = '';
+                    }
+                }
+                return url || this.googleReviewUrl || '';
+            },
+
+            requestGoogleReview(lead) {
+                if (!lead) return;
+                const reviewUrl = this.googleReviewUrl;
+                const targetUrl = this.googleReviewRequestUrlFor(lead);
+                if (!targetUrl) {
+                    this.toast('Configure a Google review link in Settings first.', 'warn');
+                    return;
+                }
+                const nowIso = new Date().toISOString();
+                lead.reviewRequestAt = nowIso;
+                lead.reviewRequestStatus = 'REQUESTED';
+                lead.reviewRequestUrl = reviewUrl;
+                this.persist();
+                this.toast(`Review request opened for ${lead.name || 'lead'}.`, 'success');
+                try {
+                    globalScope.open(targetUrl, '_blank', 'noopener,noreferrer');
+                } catch (_err) { /* popup blocked is non-fatal */ }
             },
 
             openSettings() {

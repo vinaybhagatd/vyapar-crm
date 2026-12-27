@@ -812,6 +812,16 @@
             nextFollowUp = null;
         }
 
+        const reviewRatingSource = lead.reviewRating !== undefined && lead.reviewRating !== null
+            ? lead.reviewRating
+            : lead.GoogleReviewRating;
+        const numericReviewRating = reviewRatingSource === '' || reviewRatingSource === null || reviewRatingSource === undefined
+            ? NaN
+            : Number(reviewRatingSource);
+        const reviewRating = Number.isFinite(numericReviewRating)
+            ? Math.max(0, Math.min(5, numericReviewRating))
+            : null;
+
         return {
             id,
             name: cleanLine(String(lead.name || lead.Name || '')),
@@ -830,7 +840,11 @@
             status,
             nextFollowUp,
             createdAt: cleanLine(String(lead.createdAt || lead.CreatedAt || '')) || nowIso,
-            lastContacted: lead.lastContacted || lead.LastContactedAt || null
+            lastContacted: lead.lastContacted || lead.LastContactedAt || null,
+            reviewRequestAt: cleanLine(String(lead.reviewRequestAt || lead.GoogleReviewRequestAt || '')),
+            reviewRequestStatus: cleanLine(String(lead.reviewRequestStatus || lead.GoogleReviewStatus || 'NOT_REQUESTED')).toUpperCase() || 'NOT_REQUESTED',
+            reviewRequestUrl: cleanLine(String(lead.reviewRequestUrl || lead.GoogleReviewUrl || '')),
+            reviewRating
         };
     }
 
@@ -855,7 +869,13 @@
             status: lead.status || lead.Status || 'Pending',
             nextFollowUp: lead.nextFollowUp || lead.FollowUpDate || null,
             createdAt: lead.createdAt || lead.CreatedAt || '',
-            lastContacted: lead.lastContacted || lead.LastContactedAt || null
+            lastContacted: lead.lastContacted || lead.LastContactedAt || null,
+            reviewRequestAt: lead.reviewRequestAt || lead.GoogleReviewRequestAt || '',
+            reviewRequestStatus: lead.reviewRequestStatus || lead.GoogleReviewStatus || 'NOT_REQUESTED',
+            reviewRequestUrl: lead.reviewRequestUrl || lead.GoogleReviewUrl || '',
+            reviewRating: lead.reviewRating !== undefined && lead.reviewRating !== null
+                ? lead.reviewRating
+                : lead.GoogleReviewRating
         });
     }
 

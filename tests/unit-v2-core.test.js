@@ -373,6 +373,40 @@ test('V38 scan captured fields map into the v2 lead model', () => {
     assert.strictEqual(withIndustry.niche, 'Hardware');
 });
 
+test('Google review request metadata survives v2 lead normalization and legacy mapping', () => {
+    const normalized = core.normalizeV2Lead({
+        name: 'Asha Rao',
+        reviewRequestAt: '2026-12-27T09:00:00.000Z',
+        reviewRequestStatus: 'requested',
+        reviewRequestUrl: 'https://search.google.com/local/writereview?placeid=ChIJ123',
+        reviewRating: 5
+    });
+    assert.strictEqual(normalized.reviewRequestAt, '2026-12-27T09:00:00.000Z');
+    assert.strictEqual(normalized.reviewRequestStatus, 'REQUESTED');
+    assert.strictEqual(normalized.reviewRequestUrl, 'https://search.google.com/local/writereview?placeid=ChIJ123');
+    assert.strictEqual(normalized.reviewRating, 5);
+
+    const legacy = core.mapLegacyLead({
+        Name: 'Vikram Shah',
+        Phone: '9820411223',
+        GoogleReviewRequestAt: '2026-12-26T08:00:00.000Z',
+        GoogleReviewStatus: 'RESPONDED',
+        GoogleReviewUrl: 'https://search.google.com/local/writereview?placeid=ChIJ456',
+        GoogleReviewRating: 4
+    });
+    assert.strictEqual(legacy.reviewRequestAt, '2026-12-26T08:00:00.000Z');
+    assert.strictEqual(legacy.reviewRequestStatus, 'RESPONDED');
+    assert.strictEqual(legacy.reviewRequestUrl, 'https://search.google.com/local/writereview?placeid=ChIJ456');
+    assert.strictEqual(legacy.reviewRating, 4);
+
+    const plain = core.normalizeV2Lead({ name: 'Plain Lead' });
+    assert.strictEqual(plain.reviewRequestAt, '');
+    assert.strictEqual(plain.reviewRequestStatus, 'NOT_REQUESTED');
+    assert.strictEqual(plain.reviewRequestUrl, '');
+    assert.strictEqual(plain.reviewRating, null);
+    assert.strictEqual(core.mapLegacyLead({ Name: 'Old Lead', GoogleReviewRating: '9' }).reviewRating, 5);
+});
+
 if (process.exitCode) {
     console.error(`\n${passed} passed, failures present`);
 } else {

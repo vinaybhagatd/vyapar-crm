@@ -945,6 +945,10 @@
                                 @click="openWhatsAppFromDetail(detailLead)">WhatsApp</button>
                             <a class="v2-btn v2-btn--secondary" :href="telHref(detailLead)">Call</a>
                         </div>
+                        <button type="button" id="lead-detail-review-btn"
+                            class="v2-btn v2-btn--secondary v2-btn--block v2-mt-8 v2-google-request-btn"
+                            data-google-review-request x-show="Boolean(googleReviewUrl)" x-cloak
+                            @click="requestGoogleReview(detailLead)">Request Google Review</button>
                         <div class="v2-detail-footer">
                             <button type="button" id="lead-detail-delete-btn"
                                 class="v2-btn v2-btn--danger v2-btn--small"
@@ -1408,6 +1412,19 @@
                 </div>
 
                 <div class="v2-settings-section">
+                    <h3 class="v2-settings-section__title">Reputation</h3>
+                    <button type="button" id="open-google-reviews-btn" class="v2-settings-entry"
+                        @click="openGoogleReviews()">
+                        <span class="v2-settings-entry__body">
+                            <span class="v2-settings-entry__title">Google Reviews</span>
+                            <span id="google-reviews-entry-sub" class="v2-settings-entry__sub"
+                                x-text="googleReviewsEntrySub">Set up a review link</span>
+                        </span>
+                        <span class="v2-settings-entry__cta">Open</span>
+                    </button>
+                </div>
+
+                <div class="v2-settings-section">
                     <h3 class="v2-settings-section__title">PWA Health Check</h3>
                     <div class="v2-pwa-box">
                         <div class="v2-pwa-status"
@@ -1425,6 +1442,153 @@
             </section>
         </div>
 
+        <!-- GOOGLE REVIEWS SHEET -->
+        <div class="v2-overlay v2-overlay--top" x-show="googleReviewsOpen" x-cloak
+            @click.self="closeGoogleReviews()">
+            <section id="google-reviews-sheet" class="v2-sheet v2-sheet--high" role="dialog" aria-modal="true"
+                aria-label="Google Reviews">
+                <div class="v2-sheet__grip"></div>
+                <div class="v2-sheet__head">
+                    <div>
+                        <h2 class="v2-sheet__title">Google Reviews</h2>
+                        <p class="v2-sheet__sub">Local reputation tracker &middot; manual, no live sync</p>
+                    </div>
+                    <button type="button" id="google-reviews-close-btn" class="v2-sheet__close"
+                        aria-label="Close Google Reviews" @click="closeGoogleReviews()">&times;</button>
+                </div>
+
+                <div id="google-review-summary" class="v2-stats-grid v2-google-sheet-summary">
+                    <div class="v2-stat">
+                        <div class="v2-stat__label">Average</div>
+                        <div id="google-review-average" class="v2-stat__value"
+                            x-text="googleReviewSummary.average ? Number(googleReviewSummary.average).toFixed(1) : '0.0'">0.0</div>
+                    </div>
+                    <div class="v2-stat">
+                        <div class="v2-stat__label">Reviews</div>
+                        <div id="google-review-count" class="v2-stat__value" x-text="googleReviewSummary.total">0</div>
+                    </div>
+                    <div class="v2-stat">
+                        <div class="v2-stat__label">Pending</div>
+                        <div id="google-review-pending" class="v2-stat__value"
+                            x-text="googleReviewSummary.pendingCount">0</div>
+                    </div>
+                    <div class="v2-stat">
+                        <div class="v2-stat__label">Needs Response</div>
+                        <div id="google-review-negative" class="v2-stat__value"
+                            x-text="googleReviewSummary.negativeCount">0</div>
+                    </div>
+                </div>
+
+                <div class="v2-google-open-link" x-show="Boolean(googleReviewUrl)" x-cloak>
+                    <a id="open-google-review-link" class="v2-btn v2-btn--primary v2-btn--block"
+                        :href="googleReviewUrl || '#'" target="_blank" rel="noopener noreferrer">Open Review Page</a>
+                </div>
+
+                <div class="v2-step-pills v2-google-tabs" id="google-reviews-tabs" role="group"
+                    aria-label="Google Reviews sections">
+                    <button type="button" id="google-reviews-tab-reviews" class="v2-step-pill"
+                        :class="googleReviewsTab === 'reviews' ? 'is-active' : ''"
+                        :aria-pressed="googleReviewsTab === 'reviews' ? 'true' : 'false'"
+                        @click="setGoogleReviewsTab('reviews')">Reviews</button>
+                    <button type="button" id="google-reviews-tab-setup" class="v2-step-pill"
+                        :class="googleReviewsTab === 'setup' ? 'is-active' : ''"
+                        :aria-pressed="googleReviewsTab === 'setup' ? 'true' : 'false'"
+                        @click="setGoogleReviewsTab('setup')">Setup</button>
+                </div>
+
+                <div id="google-reviews-reviews-view" x-show="googleReviewsTab === 'reviews'" x-cloak>
+                    <div class="v2-google-add-toggle-row">
+                        <button type="button" id="google-review-add-toggle"
+                            class="v2-btn v2-btn--secondary v2-btn--small"
+                            @click="googleReviewAddOpen = !googleReviewAddOpen">+ Add Review</button>
+                    </div>
+
+                    <div id="google-review-add-form" class="v2-google-add-form" x-show="googleReviewAddOpen" x-cloak>
+                        <div class="v2-field">
+                            <label class="v2-label" for="google-review-rating">Rating</label>
+                            <select id="google-review-rating" class="v2-input" x-model.number="googleReviewDraft.rating">
+                                <option value="5">5 - Excellent</option>
+                                <option value="4">4 - Good</option>
+                                <option value="3">3 - Okay</option>
+                                <option value="2">2 - Poor</option>
+                                <option value="1">1 - Very poor</option>
+                            </select>
+                        </div>
+                        <div class="v2-field">
+                            <label class="v2-label" for="google-review-author">Reviewer</label>
+                            <input id="google-review-author" type="text" class="v2-input"
+                                x-model="googleReviewDraft.author" placeholder="Customer name" />
+                        </div>
+                        <div class="v2-field v2-google-add-form__wide v2-google-add-form__text">
+                            <label class="v2-label" for="google-review-text">Review text</label>
+                            <textarea id="google-review-text" class="v2-textarea" rows="2"
+                                x-model="googleReviewDraft.text"
+                                placeholder="Paste or summarize the public review"></textarea>
+                        </div>
+                        <button type="button" id="add-google-review"
+                            class="v2-btn v2-btn--primary v2-btn--block v2-google-add-form__submit"
+                            @click="addGoogleReview()">Add Review</button>
+                    </div>
+
+                    <p id="google-reviews-notice" class="v2-google-notice" role="status" aria-live="polite"
+                        x-show="Boolean(googleReviewsNotice)" x-cloak x-text="googleReviewsNotice"></p>
+
+                    <div id="google-reviews-list" class="v2-google-review-list">
+                        <p class="v2-google-empty" x-show="googleReviews.length === 0">No reviews tracked yet. Add your
+                            first review above.</p>
+                        <template x-for="review in googleReviewsSorted" :key="review.ID">
+                            <article class="v2-google-review-row" :data-google-review-id="review.ID">
+                                <div class="v2-google-review-row__head">
+                                    <span class="v2-google-review-row__author"
+                                        x-text="review.Author || 'Google reviewer'"></span>
+                                    <span class="v2-wa-pill v2-google-review-row__meta"
+                                        :class="review.Rating <= 2 ? 'v2-wa-pill--danger' : 'v2-wa-pill--success'"
+                                        x-text="review.Rating + '/5'"></span>
+                                </div>
+                                <p class="v2-google-review-row__text"
+                                    x-text="review.Text || 'No review text imported.'"></p>
+                                <select class="v2-input v2-google-review-row__status"
+                                    :data-google-review-status="review.ID" :value="review.Status"
+                                    :aria-label="'Review status for ' + (review.Author || 'reviewer')"
+                                    @change="updateGoogleReviewStatus(review, $event.target.value)">
+                                    <option value="PENDING">PENDING</option>
+                                    <option value="RESPONDED">RESPONDED</option>
+                                    <option value="RESOLVED">RESOLVED</option>
+                                </select>
+                            </article>
+                        </template>
+                    </div>
+                </div>
+
+                <div id="google-reviews-setup-view" x-show="googleReviewsTab === 'setup'" x-cloak>
+                    <div class="v2-google-setup-grid">
+                        <div class="v2-field">
+                            <label class="v2-label" for="google-business-name">Business Name</label>
+                            <input id="google-business-name" type="text" class="v2-input"
+                                x-model="googleReviewsConfig.businessName" placeholder="Your business name" />
+                        </div>
+                        <div class="v2-field">
+                            <label class="v2-label" for="google-place-id">Google Place ID</label>
+                            <input id="google-place-id" type="text" class="v2-input"
+                                x-model="googleReviewsConfig.placeId" placeholder="ChIJ..." />
+                        </div>
+                        <div class="v2-field">
+                            <label class="v2-label" for="google-maps-url">Google Maps / Review URL</label>
+                            <input id="google-maps-url" type="url" class="v2-input"
+                                x-model="googleReviewsConfig.googleMapsUrl" placeholder="https://..." />
+                        </div>
+                        <button type="button" id="save-google-reviews-config"
+                            class="v2-btn v2-btn--primary v2-btn--block"
+                            @click="saveGoogleReviewsConfig()">Save Google Reviews Setup</button>
+                        <p id="google-reviews-config-status" class="v2-google-notice" role="status"
+                            aria-live="polite" x-show="Boolean(googleReviewsNotice)" x-cloak
+                            x-text="googleReviewsNotice"></p>
+                        <p class="v2-backup-note">Manual local tracking only - reviews are not fetched from Google.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
         <div id="v2-toast" class="v2-toast" :class="'v2-toast--' + toastKind" role="status" aria-live="polite"
             x-show="toastMessage" x-cloak x-text="toastMessage"></div>
     </div>
@@ -1433,6 +1597,7 @@
     <script src="crm-lead-store.js"></script>
     <script src="crm-whatsapp-link.js"></script>
     <script src="crm-whatsapp-queue.js"></script>
+    <script src="google-reviews.js"></script>
     <script src="ocr-review-workflow.js"></script>
     <script src="clienthub-v2-core.js"></script>
     <script src="clienthub-v2-ui.js"></script>

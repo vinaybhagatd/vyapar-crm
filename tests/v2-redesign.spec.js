@@ -1886,6 +1886,317 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('google reviews settings row opens layered sheet, saves setup, adds reviews and updates statuses', async ({ browser }) => {
+        const app = await openApp(browser);
+        try {
+            const { page } = app;
+            await expect(page.locator('#clienthub-bottom-nav button')).toHaveCount(3);
+            await page.click('#v2-settings-btn');
+            await expect(page.locator('#settings-sheet')).toBeVisible();
+            const entry = page.locator('#open-google-reviews-btn');
+            await expect(entry).toBeVisible();
+            await expect(entry).toContainText('Google Reviews');
+            await expect(page.locator('#google-reviews-entry-sub')).toHaveText('Set up a review link');
+
+            await entry.click();
+            await expect(page.locator('#google-reviews-sheet')).toBeVisible();
+            await expect(page.locator('#settings-sheet')).toBeVisible();
+            await expect(page.locator('#google-reviews-tab-setup')).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator('#google-reviews-tab-reviews')).toHaveAttribute('aria-pressed', 'false');
+            await expect(page.locator('#google-reviews-setup-view')).toBeVisible();
+            await expect(page.locator('#google-reviews-reviews-view')).toBeHidden();
+            await expect(page.locator('#open-google-review-link')).toBeHidden();
+            await expect(page.locator('#google-review-average')).toHaveText('0.0');
+            await expect(page.locator('#google-review-count')).toHaveText('0');
+
+            await page.fill('#google-business-name', 'Nair Logistics');
+            await page.fill('#google-place-id', 'ChIJT153Place');
+            await page.click('#save-google-reviews-config');
+            await expect(page.locator('#google-reviews-config-status')).toHaveText('Google Reviews setup saved.');
+            const savedConfig = await page.evaluate(() => JSON.parse(localStorage.getItem('clienthub_google_reviews_config') || '{}'));
+            expect(savedConfig).toMatchObject({ businessName: 'Nair Logistics', placeId: 'ChIJT153Place' });
+            await expect(page.locator('#open-google-review-link')).toBeVisible();
+            await expect(page.locator('#open-google-review-link')).toHaveAttribute('href', 'https://search.google.com/local/writereview?placeid=ChIJT153Place');
+            await expect(page.locator('#open-google-review-link')).toHaveAttribute('target', '_blank');
+
+            await page.click('#google-reviews-tab-reviews');
+            await expect(page.locator('#google-reviews-tab-reviews')).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator('#google-reviews-reviews-view')).toBeVisible();
+            await expect(page.locator('#google-reviews-list')).toContainText('No reviews tracked yet');
+            await expect(page.locator('#google-review-add-form')).toBeHidden();
+            await page.click('#google-review-add-toggle');
+            await expect(page.locator('#google-review-add-form')).toBeVisible();
+            await page.selectOption('#google-review-rating', '5');
+            await page.fill('#google-review-author', 'Asha Kapoor');
+            await page.fill('#google-review-text', 'Excellent follow-up and clear pricing.');
+            await page.click('#add-google-review');
+            await expect(page.locator('#google-reviews-list [data-google-review-id]')).toHaveCount(1);
+            const firstRow = page.locator('#google-reviews-list [data-google-review-id]').first();
+            await expect(firstRow).toContainText('Asha Kapoor');
+            await expect(firstRow).toContainText('5/5');
+            await expect(firstRow).toContainText('Excellent follow-up and clear pricing.');
+            await expect(page.locator('#google-review-average')).toHaveText('5.0');
+            await expect(page.locator('#google-review-count')).toHaveText('1');
+            await expect(page.locator('#google-review-pending')).toHaveText('1');
+            await expect(page.locator('#google-review-negative')).toHaveText('0');
+            await expect(page.locator('#google-review-add-form')).toBeHidden();
+            await expect(page.locator('#google-reviews-notice')).toHaveText('Review added locally.');
+            await expect(page.locator('#google-review-author')).toHaveValue('');
+            await expect(page.locator('#google-review-text')).toHaveValue('');
+            let storedReviews = await page.evaluate(() => JSON.parse(localStorage.getItem('clienthub_google_reviews') || '[]'));
+            expect(storedReviews).toHaveLength(1);
+            expect(storedReviews[0]).toMatchObject({ Author: 'Asha Kapoor', Rating: 5, Status: 'PENDING' });
+            const firstId = storedReviews[0].ID;
+            expect(firstId).toBeTruthy();
+
+            await page.click('#google-review-add-toggle');
+            await page.selectOption('#google-review-rating', '2');
+            await page.fill('#google-review-author', 'Ravi Menon');
+            await page.fill('#google-review-text', 'Response was slow.');
+            await page.click('#add-google-review');
+            const rows = page.locator('#google-reviews-list [data-google-review-id]');
+            await expect(rows).toHaveCount(2);
+            await expect(rows.first()).toContainText('Ravi Menon');
+            await expect(rows.first()).toContainText('2/5');
+            await expect(page.locator('#google-review-average')).toHaveText('3.5');
+            await expect(page.locator('#google-review-pending')).toHaveText('2');
+            await expect(page.locator('#google-review-negative')).toHaveText('1');
+            storedReviews = await page.evaluate(() => JSON.parse(localStorage.getItem('clienthub_google_reviews') || '[]'));
+            expect(new Set(storedReviews.map((review) => review.ID)).size).toBe(2);
+            const secondId = storedReviews.find((review) => review.ID !== firstId).ID;
+
+            await page.locator(`[data-google-review-status="${firstId}"]`).selectOption('RESPONDED');
+            await expect(page.locator('#google-review-pending')).toHaveText('1');
+            await expect(page.locator('#google-reviews-notice')).toHaveText('Review marked responded.');
+            storedReviews = await page.evaluate(() => JSON.parse(localStorage.getItem('clienthub_google_reviews') || '[]'));
+            expect(storedReviews.find((review) => review.ID === firstId).Status).toBe('RESPONDED');
+            expect(storedReviews.find((review) => review.ID === secondId).Status).toBe('PENDING');
+
+            await page.locator(`[data-google-review-status="${firstId}"]`).selectOption('RESOLVED');
+            await expect(page.locator('#google-reviews-notice')).toHaveText('Review marked resolved.');
+            storedReviews = await page.evaluate(() => JSON.parse(localStorage.getItem('clienthub_google_reviews') || '[]'));
+            expect(storedReviews.find((review) => review.ID === firstId).Status).toBe('RESOLVED');
+
+            await page.click('#google-reviews-close-btn');
+            await expect(page.locator('#google-reviews-sheet')).toBeHidden();
+            await expect(page.locator('#settings-sheet')).toBeVisible();
+            await expect(page.locator('#google-reviews-entry-sub')).toHaveText('3.5 avg \u00b7 1 pending');
+            await page.click('#open-google-reviews-btn');
+            await expect(page.locator('#google-reviews-sheet')).toBeVisible();
+            await expect(page.locator('#google-reviews-tab-reviews')).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator(`[data-google-review-status="${firstId}"]`)).toHaveValue('RESOLVED');
+            await expect(page.locator(`[data-google-review-status="${secondId}"]`)).toHaveValue('PENDING');
+
+            await page.click('#google-reviews-close-btn');
+            await expect(page.locator('#google-reviews-sheet')).toBeHidden();
+            await page.click('#settings-close-btn');
+            await expect(page.locator('#settings-sheet')).toBeHidden();
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('google reviews loads stored config and reviews with helper summary and newest-first list', async ({ browser }) => {
+        const googleSeed = {
+            config: { businessName: 'Nair Logistics', placeId: 'ChIJStoredPlace', googleMapsUrl: '' },
+            reviews: [
+                { ID: 'review_a', Author: 'Asha Kapoor', Rating: 5, Text: 'Great', Status: 'PENDING', CreatedAt: '2026-12-20T10:00:00.000Z' },
+                { ID: 'review_b', Author: 'Ravi Menon', Rating: 2, Text: 'Slow', Status: 'RESPONDED', CreatedAt: '2026-12-21T10:00:00.000Z' },
+                { ID: 'review_c', Author: 'Meera Nair', Rating: 1, Text: 'Poor', Status: 'PENDING', CreatedAt: '2026-12-22T10:00:00.000Z' }
+            ]
+        };
+        const app = await openApp(browser, {
+            beforeLoad: (seed) => {
+                localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+                localStorage.setItem('clienthub_google_reviews', JSON.stringify(seed.reviews));
+            },
+            beforeLoadArg: googleSeed
+        });
+        try {
+            const { page } = app;
+            expect(await page.evaluate(() => Boolean(window.ClientHubGoogleReviews))).toBe(true);
+            await page.click('#v2-settings-btn');
+            await expect(page.locator('#google-reviews-entry-sub')).toHaveText('2.7 avg \u00b7 2 pending');
+            await page.click('#open-google-reviews-btn');
+            await expect(page.locator('#google-reviews-sheet')).toBeVisible();
+            await expect(page.locator('#google-reviews-tab-reviews')).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator('#google-review-average')).toHaveText('2.7');
+            await expect(page.locator('#google-review-count')).toHaveText('3');
+            await expect(page.locator('#google-review-pending')).toHaveText('2');
+            await expect(page.locator('#google-review-negative')).toHaveText('2');
+            await expect(page.locator('#open-google-review-link')).toHaveAttribute('href', 'https://search.google.com/local/writereview?placeid=ChIJStoredPlace');
+            const rowIds = await page.locator('#google-reviews-list [data-google-review-id]')
+                .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-google-review-id')));
+            expect(rowIds).toEqual(['review_c', 'review_b', 'review_a']);
+            await expect(page.locator('[data-google-review-id="review_c"]')).toContainText('Meera Nair');
+            await expect(page.locator('[data-google-review-status="review_b"]')).toHaveValue('RESPONDED');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('lead details requests Google reviews only when configured and tracks request metadata', async ({ browser }) => {
+        const state = {
+            leads: [
+                seedLead({
+                    id: 'lead_review_phone', name: 'Asha Rao', company: 'Asha Retail',
+                    phones: [{ number: '9876500011', type: 'whatsapp' }]
+                }),
+                seedLead({
+                    id: 'lead_review_nophone', name: 'No Phone Lead', company: 'Ghost Co', phones: []
+                })
+            ]
+        };
+        const withoutConfig = await openApp(browser, { state });
+        try {
+            const { page } = withoutConfig;
+            await page.locator('.v2-lead-row[data-lead-id="lead_review_phone"]').click();
+            await expect(page.locator('#lead-detail-drawer')).toBeVisible();
+            await expect(page.locator('#lead-detail-review-btn')).toBeHidden();
+            withoutConfig.assertClean();
+        } finally {
+            await withoutConfig.close();
+        }
+
+        const googleSeed = {
+            config: { businessName: 'Nair Logistics', placeId: 'ChIJReviewPlace', googleMapsUrl: '' }
+        };
+        const app = await openApp(browser, {
+            state,
+            beforeLoad: (seed) => {
+                localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+            },
+            beforeLoadArg: googleSeed
+        });
+        try {
+            const { page } = app;
+            await page.locator('.v2-lead-row[data-lead-id="lead_review_phone"]').click();
+            await expect(page.locator('#lead-detail-drawer')).toBeVisible();
+            await expect(page.locator('#lead-detail-review-btn')).toBeVisible();
+            await expect(page.locator('#lead-detail-review-btn')).toHaveText('Request Google Review');
+            await page.evaluate(() => {
+                window.__reviewOpened = [];
+                window.open = (url) => {
+                    window.__reviewOpened.push(url);
+                    return null;
+                };
+            });
+            await page.click('#lead-detail-review-btn');
+            await expect(page.locator('#v2-toast')).toContainText('Review request opened for Asha Rao.');
+            let opened = await page.evaluate(() => window.__reviewOpened);
+            expect(opened).toHaveLength(1);
+            expect(opened[0].startsWith('https://wa.me/919876500011?text=')).toBeTruthy();
+            const message = decodeURIComponent(opened[0].split('?text=')[1]);
+            expect(message).toContain('Hi Asha Rao,');
+            expect(message).toContain('Thank you for choosing Asha Retail.');
+            expect(message).toContain('https://search.google.com/local/writereview?placeid=ChIJReviewPlace');
+            let persisted = await app.readState();
+            let requested = persisted.leads.find((lead) => lead.id === 'lead_review_phone');
+            expect(requested.reviewRequestStatus).toBe('REQUESTED');
+            expect(requested.reviewRequestUrl).toBe('https://search.google.com/local/writereview?placeid=ChIJReviewPlace');
+            expect(new Date(requested.reviewRequestAt).toString()).not.toBe('Invalid Date');
+
+            await page.locator('#lead-detail-drawer [aria-label="Close lead details"]').click();
+            await expect(page.locator('#lead-detail-drawer')).toBeHidden();
+            await page.locator('.v2-lead-row[data-lead-id="lead_review_nophone"]').click();
+            await expect(page.locator('#lead-detail-review-btn')).toBeVisible();
+            await page.click('#lead-detail-review-btn');
+            await expect(page.locator('#v2-toast')).toContainText('Review request opened for No Phone Lead.');
+            opened = await page.evaluate(() => window.__reviewOpened);
+            expect(opened).toHaveLength(2);
+            expect(opened[1]).toBe('https://search.google.com/local/writereview?placeid=ChIJReviewPlace');
+            persisted = await app.readState();
+            requested = persisted.leads.find((lead) => lead.id === 'lead_review_nophone');
+            expect(requested.reviewRequestStatus).toBe('REQUESTED');
+            expect(requested.reviewRequestUrl).toBe('https://search.google.com/local/writereview?placeid=ChIJReviewPlace');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('google reviews settings and sheet stay within 320, 390 and 1280 px viewports', async ({ browser }) => {
+        const state = {
+            leads: [seedLead({ id: 'lead_layout', name: 'Layout Lead' })]
+        };
+        const googleSeed = {
+            config: { businessName: 'Nair Logistics', placeId: 'ChIJLayoutPlace', googleMapsUrl: '' },
+            reviews: [{
+                ID: 'review_layout_a',
+                Author: 'Asha Kapoor With A Long Reviewer Name',
+                Rating: 5,
+                Text: 'A long review text to ensure wrapping does not push controls outside a narrow viewport.',
+                Status: 'PENDING',
+                CreatedAt: '2026-12-22T10:00:00.000Z'
+            }]
+        };
+        for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+            const app = await openApp(browser, {
+                viewport,
+                state,
+                beforeLoad: (seed) => {
+                    localStorage.setItem('clienthub_google_reviews_config', JSON.stringify(seed.config));
+                    localStorage.setItem('clienthub_google_reviews', JSON.stringify(seed.reviews));
+                },
+                beforeLoadArg: googleSeed
+            });
+            try {
+                const { page } = app;
+                await page.click('#v2-settings-btn');
+                await expect(page.locator('#open-google-reviews-btn')).toBeVisible();
+                let audit = await page.evaluate(() => {
+                    const vw = window.innerWidth;
+                    const root = document.querySelector('#settings-sheet');
+                    const clipped = Array.from(root.querySelectorAll('button, input, select, textarea, a')).filter((el) => {
+                        const style = getComputedStyle(el);
+                        const r = el.getBoundingClientRect();
+                        return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+                    }).filter((el) => {
+                        const r = el.getBoundingClientRect();
+                        return r.left < -1 || r.right > vw + 1;
+                    }).map((el) => el.id || (el.textContent || '').trim().slice(0, 24));
+                    return { vw, scrollWidth: document.documentElement.scrollWidth, clipped };
+                });
+                expect(audit.scrollWidth, `settings @${viewport.width}`).toBeLessThanOrEqual(audit.vw + 1);
+                expect(audit.clipped, `settings clipped @${viewport.width}`).toEqual([]);
+
+                await page.click('#open-google-reviews-btn');
+                await expect(page.locator('#google-reviews-sheet')).toBeVisible();
+                await page.click('#google-review-add-toggle');
+                await expect(page.locator('#google-review-add-form')).toBeVisible();
+                audit = await page.evaluate(() => {
+                    const vw = window.innerWidth;
+                    const sheet = document.querySelector('#google-reviews-sheet');
+                    const clipped = Array.from(sheet.querySelectorAll('button, input, select, textarea, a')).filter((el) => {
+                        const style = getComputedStyle(el);
+                        const r = el.getBoundingClientRect();
+                        return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+                    }).filter((el) => {
+                        const r = el.getBoundingClientRect();
+                        return r.left < -1 || r.right > vw + 1;
+                    }).map((el) => el.id || (el.textContent || '').trim().slice(0, 24));
+                    const sheetRect = sheet.getBoundingClientRect();
+                    return {
+                        vw,
+                        scrollWidth: document.documentElement.scrollWidth,
+                        sheetLeft: sheetRect.left,
+                        sheetRight: sheetRect.right,
+                        clipped
+                    };
+                });
+                expect(audit.scrollWidth, `reviews @${viewport.width}`).toBeLessThanOrEqual(audit.vw + 1);
+                expect(audit.sheetLeft, `sheet left @${viewport.width}`).toBeGreaterThanOrEqual(-1);
+                expect(audit.sheetRight, `sheet right @${viewport.width}`).toBeLessThanOrEqual(audit.vw + 1);
+                expect(audit.clipped, `reviews clipped @${viewport.width}`).toEqual([]);
+                app.assertClean();
+            } finally {
+                await app.close();
+            }
+        }
+    });
+
     test('source contains no native alert/confirm/prompt calls and no inline styles', async ({ browser }) => {
         const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
         const uiJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-ui.js'), 'utf8');
@@ -1900,10 +2211,13 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).not.toMatch(/\sstyle\s*=\s*["']/i);
         expect(uiJs).toContain("register('./sw.js', { scope: './' })");
         expect(html).toContain('crm-whatsapp-queue.js');
+        expect(html).toContain('google-reviews.js');
         expect(html).toContain('clienthub-v2-core.js');
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v47-cache';");
+        expect(html).toContain('id="google-reviews-sheet"');
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v48-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
+        expect(swJs).toContain('./google-reviews.js');
     });
 });
