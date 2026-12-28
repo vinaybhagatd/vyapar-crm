@@ -987,11 +987,30 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#followups-upcoming')).toContainText('Completed One');
 
             const stepPills = page.locator('#template-step-pills .v2-step-pill');
-            await expect(stepPills).toHaveCount(4);
+            await expect(stepPills).toHaveCount(13);
             await expect(page.locator('#template-step-pills')).toContainText('Day 0 — Intro Pitch');
             await expect(page.locator('#template-step-pills')).toContainText('Day 2 — Value Follow-Up');
             await expect(page.locator('#template-step-pills')).toContainText('Day 5 — Send Brochure');
             await expect(page.locator('#template-step-pills')).toContainText('Day 10 — Loyalty Offer');
+            await expect(page.locator('#template-step-pills')).toContainText('Trade Exhibition Exhibitors — Opener');
+            await expect(page.locator('#template-step-pills')).toContainText('Real Estate Brokers — Opener');
+
+            await page.locator('#template-step-pills .v2-step-pill', { hasText: 'Trade Exhibition Exhibitors — Opener' }).click();
+            const selectedCardText = page.locator('#templates-list .v2-template-card__text');
+            await expect(selectedCardText).toContainText('Hi [Name], saw you exhibited at [Expo Name].');
+            await expect(selectedCardText).not.toContainText('{FirstName}');
+
+            // Multi-line bullet templates preserve line breaks in the rendered card.
+            await page.locator('#template-step-pills .v2-step-pill', { hasText: 'Trade Exhibition Exhibitors — Follow-up Questions' }).click();
+            const followupText = await selectedCardText.evaluate((el) => ({
+                text: el.textContent,
+                whiteSpace: getComputedStyle(el).whiteSpace,
+                innerText: el.innerText
+            }));
+            expect(followupText.whiteSpace).toBe('pre-wrap');
+            expect(followupText.text.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(4);
+            expect(followupText.innerText.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(4);
+
             await expect(page.locator('#template-add-btn')).toHaveText('+ Add / Edit');
 
             await page.click('#template-add-btn');
@@ -999,6 +1018,7 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#templates-list')).toContainText('no pitch');
             await expect(page.locator('#templates-list')).toContainText('Would it be okay');
             await expect(page.locator('#templates-list')).toContainText('No pressure either way');
+            await expect(page.locator('#templates-list')).toContainText('Post-Demo ₹999 Pilot Pitch');
             await page.click('#template-add-preset-btn');
             await expect(page.locator('#template-editor-sheet')).toBeVisible();
             await page.fill('#template-label-input', 'Day 7 — Case Study');
@@ -1007,11 +1027,11 @@ test.describe('ClientHub v2 redesign', () => {
             await page.locator('#template-editor-sheet .v2-token-chip:has-text("{Company}")').click();
             await page.click('#template-save-btn');
             await expect(page.locator('#template-editor-sheet')).toBeHidden();
-            await expect(page.locator('#template-step-pills .v2-step-pill')).toHaveCount(5);
+            await expect(page.locator('#template-step-pills .v2-step-pill')).toHaveCount(14);
             await expect(page.locator('#template-step-pills')).toContainText('Day 7 — Case Study');
 
             let saved = await app.readState();
-            expect(saved.templates).toHaveLength(5);
+            expect(saved.templates).toHaveLength(14);
             const added = saved.templates.find((tpl) => tpl.label === 'Day 7 — Case Study');
             expect(added).toBeTruthy();
             expect(added.text).toContain('{FirstName}');
@@ -1045,7 +1065,7 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#wa-step-pills')).toContainText('Day 14 — Referral');
 
             saved = await app.readState();
-            expect(saved.templates).toHaveLength(6);
+            expect(saved.templates).toHaveLength(15);
             expect(saved.templates.find((tpl) => tpl.label === 'Day 14 — Referral')).toBeTruthy();
 
             app.assertClean();
@@ -1160,6 +1180,61 @@ test.describe('ClientHub v2 redesign', () => {
             await page.click('[data-wa-stamp="done"]');
             persisted = await app.readState();
             expect(persisted.leads[0].status).toBe('Done');
+
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('audience discovery templates keep placeholders, bullets, and line breaks when copied', async ({ browser }) => {
+        const state = {
+            leads: [seedLead({
+                id: 'lead_discovery',
+                name: 'Rajesh Mehta',
+                company: 'Mehta Hardware',
+                phones: [{ number: '9820411223', type: 'whatsapp' }],
+                status: 'Pending'
+            })]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.locator('.v2-lead-row[data-lead-id="lead_discovery"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            await page.evaluate(() => {
+                window.__copied = '';
+                Object.defineProperty(navigator, 'clipboard', {
+                    configurable: true,
+                    value: {
+                        writeText: (text) => {
+                            window.__copied = text;
+                            return Promise.resolve();
+                        }
+                    }
+                });
+            });
+
+            const messageBox = page.locator('#wa-message-box');
+            await page.locator('#wa-step-pills .v2-step-pill', { hasText: 'Trade Exhibition Exhibitors — Follow-up Questions' }).click();
+            const followup = await messageBox.inputValue();
+            expect(followup.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(4);
+            await page.click('#wa-copy-btn');
+            await expect(page.locator('#v2-toast')).toContainText('Message copied.');
+            expect(await page.evaluate(() => window.__copied)).toBe(followup);
+
+            await page.locator('#wa-step-pills .v2-step-pill', { hasText: 'Trade Exhibition Exhibitors — Opener' }).click();
+            const opener = await messageBox.inputValue();
+            expect(opener).toBe('Hi [Name], saw you exhibited at [Expo Name]. Quick question — after the show, how many visitor cards did your team end up with, and are they all followed up yet?');
+            await page.click('#wa-copy-btn');
+            expect(await page.evaluate(() => window.__copied)).toBe(opener);
+
+            await page.locator('#wa-step-pills .v2-step-pill', { hasText: 'Real Estate Brokers — Opener' }).click();
+            const brokerOpener = await messageBox.inputValue();
+            expect(brokerOpener).toContain('Hi [Name], quick question from a fellow [City/Area] networking circle');
+            expect(brokerOpener).not.toContain('{FirstName}');
+            await page.click('#wa-copy-btn');
+            expect(await page.evaluate(() => window.__copied)).toBe(brokerOpener);
 
             app.assertClean();
         } finally {
@@ -1538,7 +1613,7 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#template-editor-sheet')).toBeHidden();
             await expect(page.locator('#wa-step-pills')).toContainText('Event & Expo - Day 3 Value Follow-Up');
             const saved = await app.readState();
-            expect(saved.templates).toHaveLength(5);
+            expect(saved.templates).toHaveLength(14);
             const savedOutreach = saved.templates.find((tpl) => tpl.label === 'Event & Expo - Day 3 Value Follow-Up');
             expect(savedOutreach.step).toBe(3);
             expect(savedOutreach.text).toContain('{{proof}}');
@@ -1568,34 +1643,97 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
-    test('saves custom presets with pack and touch stage, records outcomes, and displays preset performance readout', async ({ browser }) => {
-        test.setTimeout(60000);
-        const app = await openApp(browser);
+    test('duplicates an existing template', async ({ browser }) => {
+        const state = {
+            leads: [],
+            templates: [{ id: 'tpl_1', step: 0, label: 'Day 0 — Intro', text: 'Hi {FirstName}' }]
+        };
+        const app = await openApp(browser, { state });
         try {
             const { page } = app;
-            // Wait for navigation and app mount, then click the tab
-            await page.waitForSelector('#tab-whatsapp', { state: 'visible', timeout: 30000 });
-            await page.click('#tab-whatsapp');
-            await page.fill('#whatsapp-message-template', 'Hi {{name}}, custom preset note.');
+            await page.click('#bottom-nav-followups');
+            await page.click('#template-add-btn');
+            await page.waitForFunction(() => window.Alpine.$data(document.querySelector('#v2-app')).followTemplatesManageOpen === true);
+
+            const firstTpl = page.locator('.v2-template-card').first();
+            const originalLabel = await firstTpl.locator('.v2-template-card__label').textContent();
+            await firstTpl.locator('button:has-text("Edit")').click();
+
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await page.click('button:has-text("Duplicate")');
+
+            await expect(page.locator('#template-editor-sheet')).toBeVisible();
+            await expect(page.locator('#template-label-input')).toHaveValue(`Copy of ${originalLabel.trim()}`);
+            await page.click('#template-save-btn');
+
+            await expect(page.locator('#template-step-pills')).toContainText(`Copy of ${originalLabel.trim()}`);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('saves custom presets with pack and touch stage, records outcomes, and displays preset performance readout', async ({ browser }) => {
+        test.setTimeout(60000);
+        const state = {
+            leads: [seedLead({
+                id: 'lead_outcome_test',
+                name: 'Test Lead',
+                phones: [{ number: '9820400000', type: 'whatsapp' }]
+            })]
+        };
+        const app = await openApp(browser, { state });
+        try {
+            const { page } = app;
+            await page.locator('.v2-lead-row[data-lead-id="lead_outcome_test"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            await page.fill('#wa-message-box', 'Hi {FirstName}, custom preset note.');
             await page.fill('#whatsapp-custom-preset-name', 'My Custom Preset');
             await page.selectOption('#whatsapp-custom-preset-pack', 'event');
             await page.selectOption('#whatsapp-custom-preset-stage', 'Day 3');
             await page.click('#whatsapp-save-custom-preset');
             await expect(page.locator('#whatsapp-preset-notice')).toContainText('Saved "My Custom Preset"');
+            await expect(page.locator('#wa-active-preset')).toContainText('Day 3 My Custom Preset');
+            await expect(page.locator('#wa-preset-select')).toContainText('Day 3 - My Custom Preset');
 
-            // Record outcome
+            const savedPreset = await page.evaluate(async () => {
+                const items = await window.ClientHubWhatsAppPresets.listCustomPresets();
+                return items[0] || null;
+            });
+            expect(savedPreset).toMatchObject({
+                label: 'My Custom Preset',
+                pack: 'event',
+                touchStage: 'Day 3',
+                template: 'Hi {FirstName}, custom preset note.'
+            });
+
+            // Queue opening records an opened outcome against the last selected preset.
+            await page.click('#wa-close-btn');
+            await expect(page.locator('#wa-sheet')).toBeHidden();
+            await page.click('#open-outreach-queue-btn');
+            await expect(page.locator('#queue-sheet')).toBeVisible();
+            await page.evaluate(() => {
+                window.__outcomeOpened = [];
+                window.open = (url) => {
+                    window.__outcomeOpened.push(url);
+                    return null;
+                };
+            });
+            await page.click('#open-next-queue-btn');
+            await expect(page.locator('#queue-session-progress')).toContainText('1 opened this session');
             const leadId = 'lead_outcome_test';
-            await page.evaluate((id) => window.ClientHubLeadStore.saveLead({ id, name: 'Test Lead', phones: [{ number: '9820400000', type: 'whatsapp' }] }), leadId);
-            
-            // Add to contacted list directly for outcome recording test
-            await page.evaluate((id) => {
-                const data = window.Alpine.$data(document.querySelector('#v2-app'));
-                data.queuedContactedIds.push(id);
-            }, leadId);
-
             await expect(page.locator('[data-wa-replied="' + leadId + '"]')).toBeVisible();
             await page.click('[data-wa-replied="' + leadId + '"]');
-            await expect(page.locator('#whatsapp-preset-performance-text')).toContainText('Replied: 1');
+            await expect(page.locator('#v2-toast')).toContainText('Outcome recorded: replied');
+
+            await page.click('#queue-close-btn');
+            await expect(page.locator('#queue-sheet')).toBeHidden();
+            await page.locator('.v2-lead-row[data-lead-id="' + leadId + '"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
+            await page.selectOption('#wa-preset-select', savedPreset.id);
+            await expect(page.locator('#wa-active-preset')).toContainText('Day 3 My Custom Preset');
+            await expect(page.locator('#whatsapp-preset-performance-text'))
+                .toHaveText('Opened: 1 \u2022 Replied: 1 (100%) \u2022 Meetings: 0');
             app.assertClean();
         } finally {
             await app.close();
@@ -1604,23 +1742,45 @@ test.describe('ClientHub v2 redesign', () => {
 
     test('voice capture prefills WhatsApp outreach context fields', async ({ browser }) => {
         test.setTimeout(60000);
-        const app = await openApp(browser);
+        const state = {
+            leads: [seedLead({
+                id: 'lead_voice_context',
+                name: 'Context Lead',
+                phones: [{ number: '9820400000', type: 'whatsapp' }]
+            })]
+        };
+        const app = await openApp(browser, { state });
         try {
             const { page } = app;
-            // Setup voice parser
+            await page.waitForFunction(
+                () => Boolean(window.ClientHubVoice && typeof window.ClientHubVoice.parse === 'function'),
+                null,
+                { timeout: 20000 }
+            );
             await page.evaluate(() => {
                 window.ClientHubVoice.isSupported = () => true;
-                window.ClientHubVoice.parse = (text) => ({
-                    event: 'TechExpo',
-                    hook: 'interested in API',
-                    proof: '10x growth'
-                });
+                window.ClientHubVoice.start = (opts) => {
+                    if (opts && typeof opts.onStateChange === 'function') opts.onStateChange('listening');
+                    const parsed = window.ClientHubVoice.parse(
+                        'Meera Nair WhatsApp nine eight two zero four seven seven eight eight nine, '
+                        + 'company Nair Logistics, role Founder, event TechExpo, '
+                        + 'hook interested in API, proof 10x growth.'
+                    );
+                    if (opts && typeof opts.onResult === 'function') opts.onResult(parsed);
+                    if (opts && typeof opts.onStateChange === 'function') opts.onStateChange('idle');
+                    return { stop: () => {} };
+                };
             });
             await page.click('#bottom-nav-scan');
+            await expect(page.locator('#voice-capture-panel')).toBeVisible();
             await page.click('#voice-capture-btn');
-            
-            // Go to WhatsApp to check prefill
-            await page.click('#tab-whatsapp');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#v2-toast')).toContainText('Voice details captured');
+
+            await page.click('#bottom-nav-leads');
+            await expect(page.locator('#v2-leads-view')).toBeVisible();
+            await page.locator('.v2-lead-row[data-lead-id="lead_voice_context"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
             await expect(page.locator('#wa-event-context')).toHaveValue('TechExpo');
             await expect(page.locator('#wa-hook-note')).toHaveValue('interested in API');
             await expect(page.locator('#wa-proof-point')).toHaveValue('10x growth');
@@ -1636,6 +1796,7 @@ test.describe('ClientHub v2 redesign', () => {
             leads: [seedLead({
                 id: 'lead_email_test',
                 name: 'Email User',
+                company: 'Example Co',
                 phones: [{ number: '123', type: 'whatsapp' }], // Invalid
                 email: 'test@example.com'
             })]
@@ -1643,12 +1804,23 @@ test.describe('ClientHub v2 redesign', () => {
         const app = await openApp(browser, { state });
         try {
             const { page } = app;
-            await page.click('#tab-whatsapp');
+            const fallbackUrl = await page.evaluate(() => window.ClientHubWhatsAppLink.buildEmailFallbackUrl(
+                { Name: 'Email User', Email: 'test@example.com', Business: 'Example Co' },
+                { template: 'Hi {{Name}} from {{Company}}' }
+            ));
+            expect(fallbackUrl.startsWith('mailto:test@example.com?subject=')).toBeTruthy();
+            expect(decodeURIComponent(fallbackUrl)).toContain('Hi Email User from Example Co');
+
+            await page.locator('.v2-lead-row[data-lead-id="lead_email_test"] .v2-row-btn--wa').click();
+            await expect(page.locator('#wa-sheet')).toBeVisible();
             await page.evaluate(() => {
                 window.open = (url) => { window.__openedUrl = url; return null; };
             });
             await page.click('#wa-open-btn');
             await expect(page.locator('#v2-toast')).toContainText('email fallback triggered');
+            await expect(page.locator('#wa-sheet')).toBeHidden();
+            const persisted = await app.readState();
+            expect(persisted.leads.find((lead) => lead.id === 'lead_email_test').status).toBe('Contacted');
             app.assertClean();
         } finally {
             await app.close();
@@ -2782,7 +2954,7 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v51-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v52-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });

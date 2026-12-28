@@ -189,6 +189,9 @@
             waJobTitle: '',
             waMessageDirty: false,
             waOutcomes: [],
+            waOutcomePresetId: 'event_day0',
+            _waOutcomeWrite: null,
+            waCustomPresets: [],
             waCustomPresetName: '',
             waCustomPresetPack: 'custom',
             waCustomPresetStage: 'Day 0',
@@ -220,6 +223,7 @@
                 this.registerServiceWorker();
                 this.maybeImportLegacyIndexedDb();
                 this.loadWaOutcomes();
+                this.loadWaCustomPresets();
             },
 
             get waPresetPerformanceText() {
@@ -241,13 +245,60 @@
                 }
             },
 
+            async loadWaCustomPresets() {
+                const api = globalScope.ClientHubWhatsAppPresets;
+                if (!api || typeof api.listCustomPresets !== 'function') return;
+                try {
+                    const items = await api.listCustomPresets();
+                    this.waCustomPresets = Array.isArray(items) ? items : [];
+                } catch (_err) {
+                    this.waCustomPresets = [];
+                }
+            },
+
+            get waOutcomePreset() {
+                const api = whatsAppLinkApi();
+                if (!api || typeof api.getWhatsAppPresetById !== 'function') return null;
+                const presetId = this.waPresetId || this.waOutcomePresetId || 'event_day0';
+                return api.getWhatsAppPresetById(presetId, this.waCustomPresets || []) || null;
+            },
+
+            queueWaOutcome(work) {
+                const run = () => Promise.resolve().then(work);
+                const chained = (this._waOutcomeWrite || Promise.resolve()).then(run, run);
+                this._waOutcomeWrite = chained.catch(() => {});
+                return chained;
+            },
+
+            async recordOpenedOutcomes(openedEntries) {
+                const entries = Array.isArray(openedEntries) ? openedEntries : [];
+                const preset = this.waOutcomePreset;
+                const api = globalScope.ClientHubWhatsAppPresets;
+                if (!entries.length || !preset || !api || typeof api.recordOutcome !== 'function') return;
+                await this.queueWaOutcome(async () => {
+                    for (const entry of entries) {
+                        const leadId = entry && (entry.id || entry.leadId || '');
+                        if (!leadId) continue;
+                        await api.recordOutcome({
+                            presetId: preset.id,
+                            leadId,
+                            leadName: entry.name || entry.business || '',
+                            eventType: 'opened'
+                        });
+                    }
+                    await this.loadWaOutcomes();
+                });
+            },
+
             async recordWaOutcome(lead, type) {
-                const preset = this.waActivePreset;
+                const preset = this.waOutcomePreset;
                 if (!preset || !lead) return;
                 const api = globalScope.ClientHubWhatsAppPresets;
                 if (api && typeof api.recordOutcome === 'function') {
-                    await api.recordOutcome({ presetId: preset.id, leadId: lead.id, leadName: lead.name, eventType: type });
-                    await this.loadWaOutcomes();
+                    await this.queueWaOutcome(async () => {
+                        await api.recordOutcome({ presetId: preset.id, leadId: lead.id, leadName: lead.name, eventType: type });
+                        await this.loadWaOutcomes();
+                    });
                     this.toast(`Outcome recorded: ${type}`, 'success');
                 }
             },
@@ -264,6 +315,7 @@
                     });
                     this.waPresetNotice = `Saved "${preset.label}" to ${preset.touchStage}.`;
                     this.waCustomPresetName = '';
+                    await this.loadWaCustomPresets();
                     this.applyWaPreset(preset);
                 } catch (err) {
                     this.waPresetNotice = `Error: ${err.message}`;
@@ -277,7 +329,9 @@
                 if (api && typeof api.deleteCustomPreset === 'function') {
                     await api.deleteCustomPreset(preset.id);
                     this.waPresetNotice = `Deleted "${preset.label}".`;
+                    await this.loadWaCustomPresets();
                     this.waPresetId = '';
+                    this.waOutcomePresetId = 'event_day0';
                     this.waTemplateId = this.templates[0] ? this.templates[0].id : '';
                     this.waMessage = this.renderOutreachMessage(this.templates[0] ? this.templates[0].text : '');
                 }
@@ -1668,6 +1722,7 @@
                 const summary = queueApi.batchOpenOutreachQueue(items, { maxBatchSize: 1 });
                 const openedEntries = this.resolveOpenedQueueEntries(items, summary);
                 this.markOpenedLeadsContacted(openedEntries);
+                this.recordOpenedOutcomes(openedEntries);
                 const openedName = openedEntries[0]
                     ? (openedEntries[0].name || openedEntries[0].business || openedEntries[0].id)
                     : '';
@@ -1687,6 +1742,7 @@
                 });
                 const openedEntries = this.resolveOpenedQueueEntries(items, summary);
                 this.markOpenedLeadsContacted(openedEntries);
+                this.recordOpenedOutcomes(openedEntries);
                 const remaining = Number(summary.remainingEligible || 0);
                 this.queueNotice = `Opened ${summary.openedCount} of ${summary.attempted || summary.openedCount} queued WhatsApp chat(s)` +
                     (remaining > 0 ? ` · ${remaining} still in queue` : '');
@@ -1726,7 +1782,7 @@
             get waPresetsForPack() {
                 const api = whatsAppLinkApi();
                 if (!api || typeof api.getWhatsAppPresetsByPack !== 'function') return [];
-                const presets = api.getWhatsAppPresetsByPack(this.waPack || 'event') || [];
+                const presets = api.getWhatsAppPresetsByPack(this.waPack || 'event', this.waCustomPresets || []) || [];
                 return presets.filter((preset) => preset && preset.channel !== 'email');
             },
 
@@ -1742,7 +1798,7 @@
                 if (!this.waPresetId) return null;
                 const api = whatsAppLinkApi();
                 if (!api || typeof api.getWhatsAppPresetById !== 'function') return null;
-                return api.getWhatsAppPresetById(this.waPresetId) || null;
+                return api.getWhatsAppPresetById(this.waPresetId, this.waCustomPresets || []) || null;
             },
 
             get waActivePresetLabel() {
@@ -1819,8 +1875,8 @@
                 const context = Core.parseOutreachContext(lead);
                 const stickyEvent = readLocalValue(OUTREACH_EVENT_STORAGE_KEY);
                 this.waEventContext = context.event || stickyEvent || '';
-                this.waHookNote = context.hook || '';
-                this.waProofPoint = context.proof || '';
+                this.waHookNote = context.hook || this.waHookNote || '';
+                this.waProofPoint = context.proof || this.waProofPoint || '';
                 this.waJobTitle = context.jobTitle || '';
                 const validPackIds = this.waPackOptions.map((pack) => pack.id);
                 const storedPack = readLocalValue(OUTREACH_PACK_STORAGE_KEY);
@@ -1876,9 +1932,16 @@
                 if (preset) this.applyWaPreset(preset);
             },
 
+            selectWaPresetById(presetId) {
+                if (!presetId) return;
+                const preset = this.waPresetsForPack.find((item) => item && (item.id === presetId || item.ID === presetId)) || null;
+                if (preset) this.applyWaPreset(preset);
+            },
+
             applyWaPreset(preset) {
                 if (!preset) return;
                 this.waPresetId = preset.id || '';
+                this.waOutcomePresetId = preset.id || this.waOutcomePresetId || 'event_day0';
                 this.waPack = preset.pack || this.waPack;
                 this.waTouchStage = preset.touchStage || 'Day 0';
                 this.waTemplateId = '';
@@ -2008,7 +2071,7 @@
                     // Fallback to email
                     const api = whatsAppLinkApi();
                     if (api && typeof api.sendEmailFallback === 'function') {
-                        api.sendEmailFallback(lead, this.waMessage, 'Follow-up');
+                        api.sendEmailFallback(lead, { template: this.waMessage, stage: 'Follow-up' });
                         this.toast('No WhatsApp number - email fallback triggered.', 'info');
                         if (lead.status === 'Pending') lead.status = 'Contacted';
                         lead.lastContacted = new Date().toISOString();

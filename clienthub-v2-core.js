@@ -39,8 +39,72 @@
             step: 10,
             label: 'Day 10 — Loyalty Offer',
             text: 'Hi {FirstName}, last quick note — we are opening a limited loyalty offer this month for {Company}: faster WhatsApp replies and more repeat orders without hiring extra staff. Would it be crazy if I sent the details? No pressure either way.\n\n{NoteContext}'
+        },
+        {
+            id: 'tpl_expo_opener',
+            step: 0,
+            label: 'Trade Exhibition Exhibitors — Opener',
+            text: 'Hi [Name], saw you exhibited at [Expo Name]. Quick question — after the show, how many visitor cards did your team end up with, and are they all followed up yet?'
+        },
+        {
+            id: 'tpl_expo_followup',
+            step: 1,
+            label: 'Trade Exhibition Exhibitors — Follow-up Questions',
+            text: '- Where are those cards right now — in a bag, on a desk, or already typed into Excel?\n- Who usually enters them, and how many days after the expo does the first WhatsApp or email go out?\n- Was there any promising buyer enquiry from your last show that went quiet because follow-up got delayed?\n- Did anyone on your team accidentally message the same visitor twice or hit a wrong phone number/email?'
+        },
+        {
+            id: 'tpl_expo_demo',
+            step: 2,
+            label: 'Trade Exhibition Exhibitors — Free 5-Card Demo Handoff',
+            text: 'If you still have a stack sitting around, send me photos of just 5 cards right here. I\'ll send back a clean verified list, flag any duplicates, and write ready-to-send WhatsApp drafts for free so you can see if it saves your team hours.'
+        },
+        {
+            id: 'tpl_expo_pilot',
+            step: 3,
+            label: 'Trade Exhibition Exhibitors — Post-Demo ₹999 Pilot Pitch',
+            text: 'Glad that helped! If you want the rest cleaned up the same way, our Lead Rescue Pilot is ₹999 one-time (no subscription) for up to 25 visiting cards — verified list, duplicate check, WhatsApp drafts, action checklist, and CSV export. Want to drop the remaining cards now?'
+        },
+        {
+            id: 'tpl_expo_pricing',
+            step: 4,
+            label: 'Trade Exhibition Exhibitors — Pricing Probe',
+            text: 'For your next big show with ~100 cards, what would you expect a per-expo pack like this to cost?'
+        },
+        {
+            id: 'tpl_re_opener',
+            step: 0,
+            label: 'Real Estate Brokers — Opener',
+            text: 'Hi [Name], quick question from a fellow [City/Area] networking circle — after a busy property expo or weekend of site visits, how do you usually track the visiting cards and contact slips you collect?'
+        },
+        {
+            id: 'tpl_re_followup',
+            step: 1,
+            label: 'Real Estate Brokers — Follow-up Questions',
+            text: '- How many physical cards or slips did you collect in the last 30 days?\n- How long does it usually take before you send floor plans or follow-up texts to everyone?\n- Think back to the last month — did a warm buyer or investor slip through the cracks because you didn\'t message fast enough?\n- Are you paying for any CRM/app or assistant time to enter contacts right now?'
+        },
+        {
+            id: 'tpl_re_demo',
+            step: 2,
+            label: 'Real Estate Brokers — Free 5-Card Demo Handoff',
+            text: 'Send me photos of 5 recent buyer or investor cards on WhatsApp. I\'ll organize them, catch any duplicates, and send back personalized site-visit WhatsApp drafts for free before you decide anything.'
+        },
+        {
+            id: 'tpl_re_pilot',
+            step: 3,
+            label: 'Real Estate Brokers — Post-Demo ₹999 Pilot Pitch',
+            text: 'Ready to clear the rest of your pile? We organize up to 25 visiting cards for ₹999 one-time — no monthly app or subscription. You get clean contacts, duplicate removal, WhatsApp drafts to book visits, and an exportable sheet. Should I reserve one slot for your next 25 cards?'
         }
     ]);
+
+    const LEGACY_DEFAULT_TEMPLATE_IDS = Object.freeze([
+        'tpl_day0_intro',
+        'tpl_day2_value',
+        'tpl_day5_brochure',
+        'tpl_day10_loyalty'
+    ]);
+    const AUDIENCE_SEED_TEMPLATES = Object.freeze(
+        SEED_TEMPLATES.filter((tpl) => tpl.id.indexOf('tpl_expo_') === 0 || tpl.id.indexOf('tpl_re_') === 0)
+    );
 
     // Only untouched legacy default copy is upgraded; user-edited templates stay intact.
     const LEGACY_SEED_TEXTS = Object.freeze({
@@ -680,13 +744,27 @@
         return Object.assign({}, tpl, { text: seed.text });
     }
 
+    function appendMissingAudienceTemplates(normalized) {
+        const hasLegacyDefaults = normalized.some((tpl) => LEGACY_DEFAULT_TEMPLATE_IDS.includes(tpl.id));
+        const alreadyHasAudienceCatalog = normalized.some((tpl) => (
+            AUDIENCE_SEED_TEMPLATES.some((seed) => seed.id === tpl.id)
+        ));
+        if (!hasLegacyDefaults || alreadyHasAudienceCatalog) return normalized;
+        const existingIds = new Set(normalized.map((tpl) => tpl.id));
+        const existingLabels = new Set(normalized.map((tpl) => String(tpl.label || '').toLowerCase()));
+        const additions = AUDIENCE_SEED_TEMPLATES
+            .filter((seed) => !existingIds.has(seed.id) && !existingLabels.has(seed.label.toLowerCase()))
+            .map((seed) => Object.assign({}, seed));
+        return additions.length > 0 ? normalized.concat(additions) : normalized;
+    }
+
     function normalizeTemplates(list) {
         if (!Array.isArray(list) || list.length === 0) return cloneSeedTemplates();
         const normalized = list
             .map((item, index) => normalizeTemplate(item, index))
             .filter((item) => item.text || item.label)
             .map(upgradeLegacySeedTemplate);
-        return normalized.length > 0 ? normalized : cloneSeedTemplates();
+        return normalized.length > 0 ? appendMissingAudienceTemplates(normalized) : cloneSeedTemplates();
     }
 
     // ── Lead normalization ─────────────────────────────────────────────────

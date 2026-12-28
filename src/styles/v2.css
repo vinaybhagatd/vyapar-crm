@@ -2337,6 +2337,10 @@ ul {
   margin-top: 8px;
 }
 
+.v2-wa-scenario .v2-field {
+  margin-bottom: 0;
+}
+
 .v2-wa-context-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

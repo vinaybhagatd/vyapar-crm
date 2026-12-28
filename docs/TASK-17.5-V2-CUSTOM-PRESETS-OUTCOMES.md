@@ -31,7 +31,7 @@ Restore V38 custom outreach presets (persistence, save, delete) and outcome trac
     *   Extend `waActivePreset` getter to compute performance stats from IndexedDB.
     *   Add methods for `saveCustomPreset`, `deleteCustomPreset`, and `recordOutcome` actions.
 3.  **Infrastructure:**
-    *   Bump `sw.js` `CACHE_NAME` to `clienthub-v51-cache`.
+    *   Bump `sw.js` `CACHE_NAME` to `clienthub-v51-cache` (later raised to `clienthub-v52-cache` with the discovery templates update).
     *   Update all active cache pins in specs and docs.
 4.  **Tests:**
     *   Add Task 17.5 tests to `tests/v2-redesign.spec.js` covering custom preset save/delete, outcome recording, and performance readout.

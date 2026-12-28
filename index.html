@@ -1192,12 +1192,24 @@
                                                 @click="selectWaStage(stage)" x-text="stage"></button>
                                         </template>
                                     </div>
+                                    <div class="v2-field v2-mt-8">
+                                        <label class="v2-label" for="wa-preset-select">Preset</label>
+                                        <select id="wa-preset-select" class="v2-input" :value="waPresetId"
+                                            aria-label="WhatsApp preset"
+                                            @change="selectWaPresetById($event.target.value)">
+                                            <template x-for="preset in waPresetsForPack" :key="preset.id">
+                                                <option :value="preset.id" :selected="waPresetId === preset.id"
+                                                    x-text="preset.touchStage + ' - ' + preset.label"></option>
+                                            </template>
+                                        </select>
+                                    </div>
                                     <p id="wa-active-preset" class="v2-help"
                                         x-text="waActivePresetLabel ? 'Loaded: ' + waActivePresetLabel : 'Tap a pack to load its Day 0 / Day 3 / Day 7 cadence.'"></p>
                                     <p id="whatsapp-preset-performance-text" class="v2-help" x-show="waActivePreset" x-text="waPresetPerformanceText"></p>
                                     <div class="v2-wa-custom-preset-row">
                                         <input id="whatsapp-custom-preset-name" type="text" class="v2-input" placeholder="Preset name" x-model="waCustomPresetName" />
                                         <select id="whatsapp-custom-preset-pack" class="v2-input" x-model="waCustomPresetPack">
+                                            <option value="custom">Custom</option>
                                             <option value="event">Event & Expo</option>
                                             <option value="founder">Founder & SaaS</option>
                                             <option value="msme">MSME & Local Business</option>

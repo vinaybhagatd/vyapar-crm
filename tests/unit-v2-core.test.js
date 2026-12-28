@@ -219,7 +219,16 @@ test('Template normalization seeds defaults and supports CRUD data', () => {
         'Day 0 — Intro Pitch',
         'Day 2 — Value Follow-Up',
         'Day 5 — Send Brochure',
-        'Day 10 — Loyalty Offer'
+        'Day 10 — Loyalty Offer',
+        'Trade Exhibition Exhibitors — Opener',
+        'Trade Exhibition Exhibitors — Follow-up Questions',
+        'Trade Exhibition Exhibitors — Free 5-Card Demo Handoff',
+        'Trade Exhibition Exhibitors — Post-Demo ₹999 Pilot Pitch',
+        'Trade Exhibition Exhibitors — Pricing Probe',
+        'Real Estate Brokers — Opener',
+        'Real Estate Brokers — Follow-up Questions',
+        'Real Estate Brokers — Free 5-Card Demo Handoff',
+        'Real Estate Brokers — Post-Demo ₹999 Pilot Pitch'
     ]);
     const custom = core.normalizeTemplate({ id: 'tpl_day7', step: 7, label: 'Day 7 — Case Study', text: 'Hi {FirstName}' });
     assert.strictEqual(custom.step, 7);
@@ -228,7 +237,7 @@ test('Template normalization seeds defaults and supports CRUD data', () => {
 
 test('Seed templates use concise high-conversion pitch frameworks and upgrade untouched defaults', () => {
     const seeds = core.normalizeTemplates([]);
-    assert.strictEqual(seeds.length, 4);
+    assert.strictEqual(seeds.length, 13);
     assert.ok(seeds[0].text.includes('no pitch'));
     assert.ok(seeds[0].text.includes('Would it be okay'));
     assert.ok(seeds[1].text.includes('Quick example from a fellow founder'));
@@ -237,7 +246,7 @@ test('Seed templates use concise high-conversion pitch frameworks and upgrade un
     assert.ok(seeds[3].text.includes('No pressure either way'));
 
     const lead = { name: 'Meera Nair', company: 'Nair Logistics' };
-    for (const seed of seeds) {
+    for (const seed of seeds.filter((tpl) => tpl.id.indexOf('tpl_day') === 0)) {
         assert.ok(seed.text.includes('{FirstName}'), `${seed.id} should personalize the first name`);
         assert.ok(seed.text.includes('{Company}'), `${seed.id} should personalize the company`);
         const rendered = core.interpolateTemplate(seed.text, lead);
@@ -270,6 +279,118 @@ test('Seed templates use concise high-conversion pitch frameworks and upgrade un
     ]);
     assert.strictEqual(upgraded.find((tpl) => tpl.id === 'tpl_day0_intro').text, seeds[0].text);
     assert.strictEqual(upgraded.find((tpl) => tpl.id === 'tpl_day2_value').text, 'My edited template for {Company}.');
+});
+
+test('Audience discovery templates preserve literal placeholders, labels, and line breaks', () => {
+    const seeds = core.normalizeTemplates([]);
+    const expected = [
+        {
+            id: 'tpl_expo_opener',
+            label: 'Trade Exhibition Exhibitors — Opener',
+            step: 0,
+            placeholders: ['[Name]', '[Expo Name]'],
+            includes: ['Hi [Name], saw you exhibited at [Expo Name]. Quick question — after the show, how many visitor cards did your team end up with, and are they all followed up yet?']
+        },
+        {
+            id: 'tpl_expo_followup',
+            label: 'Trade Exhibition Exhibitors — Follow-up Questions',
+            step: 1,
+            bullets: 4,
+            includes: [
+                '- Where are those cards right now — in a bag, on a desk, or already typed into Excel?',
+                '- Did anyone on your team accidentally message the same visitor twice or hit a wrong phone number/email?'
+            ]
+        },
+        {
+            id: 'tpl_expo_demo',
+            label: 'Trade Exhibition Exhibitors — Free 5-Card Demo Handoff',
+            step: 2,
+            includes: ['send me photos of just 5 cards right here', 'send back a clean verified list']
+        },
+        {
+            id: 'tpl_expo_pilot',
+            label: 'Trade Exhibition Exhibitors — Post-Demo ₹999 Pilot Pitch',
+            step: 3,
+            includes: ['Lead Rescue Pilot is ₹999 one-time (no subscription)', 'up to 25 visiting cards', 'action checklist, and CSV export']
+        },
+        {
+            id: 'tpl_expo_pricing',
+            label: 'Trade Exhibition Exhibitors — Pricing Probe',
+            step: 4,
+            includes: ['For your next big show with ~100 cards, what would you expect a per-expo pack like this to cost?']
+        },
+        {
+            id: 'tpl_re_opener',
+            label: 'Real Estate Brokers — Opener',
+            step: 0,
+            placeholders: ['[Name]', '[City/Area]'],
+            includes: ['Hi [Name], quick question from a fellow [City/Area] networking circle']
+        },
+        {
+            id: 'tpl_re_followup',
+            label: 'Real Estate Brokers — Follow-up Questions',
+            step: 1,
+            bullets: 4,
+            includes: [
+                '- How many physical cards or slips did you collect in the last 30 days?',
+                '- Are you paying for any CRM/app or assistant time to enter contacts right now?'
+            ]
+        },
+        {
+            id: 'tpl_re_demo',
+            label: 'Real Estate Brokers — Free 5-Card Demo Handoff',
+            step: 2,
+            includes: ['Send me photos of 5 recent buyer or investor cards on WhatsApp', 'personalized site-visit WhatsApp drafts for free']
+        },
+        {
+            id: 'tpl_re_pilot',
+            label: 'Real Estate Brokers — Post-Demo ₹999 Pilot Pitch',
+            step: 3,
+            includes: ['up to 25 visiting cards for ₹999 one-time', 'Should I reserve one slot for your next 25 cards?']
+        }
+    ];
+
+    for (const spec of expected) {
+        const tpl = seeds.find((item) => item.id === spec.id);
+        assert.ok(tpl, `${spec.id} should be seeded`);
+        assert.strictEqual(tpl.label, spec.label);
+        assert.strictEqual(tpl.step, spec.step);
+        assert.deepStrictEqual(Object.keys(tpl).sort(), ['id', 'label', 'step', 'text']);
+        for (const placeholder of spec.placeholders || []) {
+            assert.ok(tpl.text.includes(placeholder), `${spec.id} should keep ${placeholder}`);
+        }
+        for (const snippet of spec.includes) {
+            assert.ok(tpl.text.includes(snippet), `${spec.id} should include: ${snippet}`);
+        }
+        if (spec.bullets) {
+            const bulletLines = tpl.text.split('\n').filter((line) => line.startsWith('- '));
+            assert.strictEqual(bulletLines.length, spec.bullets, `${spec.id} should keep bullet line breaks`);
+        }
+        assert.ok(!/\{(?:FirstName|Event|City|NoteContext)\}/.test(tpl.text), `${spec.id} should not replace audience placeholders`);
+    }
+
+    const followup = seeds.find((item) => item.id === 'tpl_expo_followup');
+    const rendered = core.interpolateTemplate(followup.text, { name: 'Meera Nair', company: 'Nair Logistics' });
+    assert.strictEqual(rendered, followup.text);
+    assert.strictEqual(rendered.split('\n').filter((line) => line.startsWith('- ')).length, 4);
+});
+
+test('Template normalization migrates legacy defaults to audience templates without duplicates', () => {
+    const legacyDefaults = core.SEED_TEMPLATES
+        .filter((tpl) => tpl.id.indexOf('tpl_day') === 0)
+        .map((tpl) => Object.assign({}, tpl));
+    const migrated = core.normalizeTemplates(legacyDefaults);
+    assert.strictEqual(migrated.length, 13);
+    const ids = migrated.map((tpl) => tpl.id);
+    const labels = migrated.map((tpl) => tpl.label.toLowerCase());
+    assert.strictEqual(new Set(ids).size, ids.length);
+    assert.strictEqual(new Set(labels).size, labels.length);
+    assert.strictEqual(core.normalizeTemplates(migrated).length, 13);
+
+    const customOnly = core.normalizeTemplates([
+        { id: 'tpl_custom', step: 1, label: 'Custom Template', text: 'Hi {FirstName}' }
+    ]);
+    assert.deepStrictEqual(customOnly.map((tpl) => tpl.label), ['Custom Template']);
 });
 
 test('WhatsApp URL uses 91 + last 10 digits and encoded message', () => {

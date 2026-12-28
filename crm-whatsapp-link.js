@@ -340,25 +340,23 @@
     function buildEmailFallbackUrl(lead, options) {
         const opts = options && typeof options === 'object' ? options : {};
         const rec = lead && typeof lead === 'object' ? lead : {};
-        
-        // Skip if no email address
-        if (!rec.Email) {
-            return null;
-        }
-        
-        const stage = rec.OutreachStage || 'new';
-        
+        const email = cleanText(rec.Email || rec.email || '');
+        if (!email) return null;
+
+        const stage = cleanText(opts.stage || rec.OutreachStage || rec.outreachStage || 'new');
+        const company = rec.Business || rec.Company || rec.company || rec.business || '';
+
         // Determine subject based on outreach stage
         let subject;
         if (stage === 'day0_sent' || stage === 'day0') {
             subject = 'Great meeting you at {{event}}'.replace('{{event}}', (rec.Event || rec.event || rec.EventName || ''));
             if (!subject || subject.trim() === '{{event}}') {
-                subject = 'Great connecting — {{company}}'.replace('{{company}}', rec.Business || rec.Company || '');
+                subject = 'Great connecting — {{company}}'.replace('{{company}}', company);
             }
         } else if (stage === 'day3_sent' || stage === 'day3') {
-            subject = 'Quick follow-up for {{company}}'.replace('{{company}}', rec.Business || rec.Company || '');
+            subject = 'Quick follow-up for {{company}}'.replace('{{company}}', company);
         } else if (stage === 'day7_sent' || stage === 'day7') {
-            subject = 'Closing the loop — {{company}}'.replace('{{company}}', rec.Business || rec.Company || '');
+            subject = 'Closing the loop — {{company}}'.replace('{{company}}', company);
         } else {
             subject = 'Quick follow-up';
         }
@@ -370,7 +368,7 @@
         
         const values = {
             Name: rec.Name || rec.name || '',
-            Company: rec.Business || rec.Company || '',
+            Company: company,
             Event: rec.Event || rec.event || '',
             Hook: rec.Hook || rec.hook || '',
             Proof: rec.Proof || rec.proof || ''
@@ -407,89 +405,32 @@
         const encodedBody = encodeURIComponent(fullBody);
         const encodedSubject = encodeURIComponent(subject);
         
-        return 'mailto:?subject=' + encodedSubject + '&body=' + encodedBody;
+        return 'mailto:' + email + '?subject=' + encodedSubject + '&body=' + encodedBody;
     }
 
     function sendEmailFallback(lead, options) {
         // Use the lead from options or global state
         const rec = lead || (window && window.lead ? window.lead : {});
-        
+        const opts = options && typeof options === 'object' ? options : {};
+        const url = buildEmailFallbackUrl(rec, opts);
+        if (!url) return false;
+
         // Determine outreach stage
-        const stage = rec.OutreachStage || (window && window.outreachStage ? window.outreachStage : 'new');
-        
-        // Build email subject based on stage
-        let subject;
-        if (stage === 'day0_sent' || stage === 'day0') {
-            subject = "Great meeting you at {{event}}".replace("{{event}}", rec.Event || rec.event || '');
-            if (!subject || subject.trim() === "{{event}}") {
-                subject = "Great connecting — {{company}}".replace("{{company}}", rec.Business || rec.Company || '');
-            }
-        } else if (stage === 'day3_sent' || stage === 'day3') {
-            subject = "Quick follow-up for {{company}}".replace("{{company}}", rec.Business || rec.Company || '');
-        } else if (stage === 'day7_sent' || stage === 'day7') {
-            subject = "Closing the loop — {{company}}".replace("{{company}}", rec.Business || rec.Company || '');
-        } else {
-            subject = "Follow-up";
-        }
-        
-        // Build body from template with token interpolation
-        const template = options && options.template 
-            ? options.template 
-            : (rec.template || "Hi {{name}}, quick follow-up—{{proof}}.");
-        
-        const values = {
-            Name: rec.Name || rec.name || '',
-            Company: rec.Business || rec.Company || '',
-            Event: rec.Event || rec.event || '',
-            Hook: rec.Hook || rec.hook || '',
-            Proof: rec.Proof || rec.proof || ''
-        };
-        
-        let message = template;
-        for (const [canonical, names] of Object.entries({
-            Name: ['Name', 'name'],
-            Company: ['Business', 'business', 'Company', 'company'],
-            Event: ['Event', 'event'],
-            Hook: ['Hook', 'hook'],
-            Proof: ['Proof', 'proof']
-        })) {
-            for (const name of names) {
-                const pattern = new RegExp("\\{\\{\\s*" + name + "\\s*\\}\\}", "gi");
-                message = message.replace(pattern, values[canonical] || "");
-            }
-        }
-        
-        // Clean up optional tokens
-        message = message
-            .replace(/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/g, "")
-            .replace(/\(\s*\)/g, "")
-            .replace(/\s+([,.;:!?])/g, "$1")
-            .replace(/\s*[—–-]\s*(?=[,.;:!?]|$)/g, "")
-            .replace(/\s{2,}/g, " ");
-        
-        message = message.trim();
-        
-        // Append sign-off
-        const signOff = "\n\nBest,\n";
-        const fullBody = message + signOff;
-        
-        // Encode and construct mailto: URL
-        const encodedBody = encodeURIComponent(fullBody);
-        const encodedSubject = encodeURIComponent(subject);
-        
+        const stage = cleanText(rec.OutreachStage || rec.outreachStage || (window && window.outreachStage ? window.outreachStage : 'new')) || 'new';
+
         // Navigate to mailto: URL
-        window.location.href = "mailto:" + (rec.Email || "") + "?subject=" + encodedSubject + "&body=" + encodedBody;
-        
+        window.location.href = url;
+
         // Update outreach stage and due dates (advance to next stage)
-        if (window && window.updateOutreachStage) {
-            window.updateOutreachStage(stage, rec.ID);
+        if (window && typeof window.updateOutreachStage === 'function') {
+            window.updateOutreachStage(stage, rec.ID || rec.id);
         }
-        
+
         // Increment preset opened counter
-        if (window && window.incrementPresetOpened) {
+        if (window && typeof window.incrementPresetOpened === 'function') {
             window.incrementPresetOpened(rec.WhatsAppPresetId || rec.presetId);
         }
-        
+
         return true;
     }
 function getWhatsAppPresetById(presetId, customPresets) {
