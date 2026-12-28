@@ -23,6 +23,82 @@
         Object.freeze({ id: 'custom', label: 'Custom' })
     ]);
 
+    const MAX_SCAN_IMAGE_SIDE = 1400;
+    const SCAN_PREVIEW_QUALITY = 0.85;
+
+    function fitScanDimensions(width, height, maxSide) {
+        const safeWidth = Math.max(1, Math.round(Number(width) || 0));
+        const safeHeight = Math.max(1, Math.round(Number(height) || 0));
+        const limit = Math.max(1, Number(maxSide) || MAX_SCAN_IMAGE_SIDE);
+        const longest = Math.max(safeWidth, safeHeight);
+        if (longest <= limit) return { width: safeWidth, height: safeHeight };
+        const scale = limit / longest;
+        return {
+            width: Math.max(1, Math.round(safeWidth * scale)),
+            height: Math.max(1, Math.round(safeHeight * scale))
+        };
+    }
+
+    function renderResizedScanImage(source, sourceWidth, sourceHeight, maxSide) {
+        const dimensions = fitScanDimensions(sourceWidth, sourceHeight, maxSide);
+        const canvas = document.createElement('canvas');
+        canvas.width = dimensions.width;
+        canvas.height = dimensions.height;
+        try {
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            if (!context) throw new Error('Could not prepare image for OCR.');
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, dimensions.width, dimensions.height);
+            context.drawImage(source, 0, 0, dimensions.width, dimensions.height);
+            const preview = canvas.toDataURL('image/jpeg', SCAN_PREVIEW_QUALITY);
+            const imageData = context.getImageData(0, 0, dimensions.width, dimensions.height);
+            return {
+                preview,
+                imageData,
+                width: dimensions.width,
+                height: dimensions.height
+            };
+        } finally {
+            // Release the temporary backing store immediately; iOS WebKit keeps
+            // canvas memory alive until dimensions are zeroed.
+            canvas.width = 0;
+            canvas.height = 0;
+        }
+    }
+
+    function loadImageFromObjectUrl(objectUrl) {
+        return new Promise((resolve, reject) => {
+            const image = new Image();
+            image.decoding = 'async';
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error('Could not decode image file.'));
+            image.src = objectUrl;
+        });
+    }
+
+    async function decodeFileToScanImage(file) {
+        if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+            throw new Error('Image preview is not supported in this browser.');
+        }
+        const objectUrl = URL.createObjectURL(file);
+        try {
+            const image = await loadImageFromObjectUrl(objectUrl);
+            const width = image.naturalWidth || image.width;
+            const height = image.naturalHeight || image.height;
+            if (!width || !height) throw new Error('Image has no readable dimensions.');
+            return renderResizedScanImage(image, width, height, MAX_SCAN_IMAGE_SIDE);
+        } finally {
+            if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(objectUrl);
+        }
+    }
+
+    function captureVideoFrameToScanImage(video) {
+        const width = Math.max(1, Math.round(Number(video && video.videoWidth) || 0));
+        const height = Math.max(1, Math.round(Number(video && video.videoHeight) || 0));
+        if (!width || !height) throw new Error('Could not capture camera frame.');
+        return renderResizedScanImage(video, width, height, MAX_SCAN_IMAGE_SIDE);
+    }
+
     function whatsAppLinkApi() {
         return globalScope.ClientHubWhatsAppLink || null;
     }
@@ -215,15 +291,57 @@
             restorePreview: null,
             pwaHealth: 'Checking…',
             pwaHealthy: false,
+            _swControllerChangeBound: false,
+            _swRefreshing: false,
+            _visibilityHandler: null,
+            _pageHideHandler: null,
 
             // ── Alpine lifecycle ─────────────────────────────────────────────
             init() {
                 this.persist();
-                this.initWorker();
                 this.registerServiceWorker();
+                this.bindLifecycleCleanup();
                 this.maybeImportLegacyIndexedDb();
                 this.loadWaOutcomes();
                 this.loadWaCustomPresets();
+            },
+
+            bindLifecycleCleanup() {
+                if (typeof document !== 'undefined' && !this._visibilityHandler) {
+                    this._visibilityHandler = () => {
+                        if (document.visibilityState === 'hidden') {
+                            this.stopScanCamera();
+                            this.disposeOcrWorker();
+                        } else if (this.activeTab === 'scan' && !this._worker) {
+                            this.initWorker();
+                        }
+                    };
+                    document.addEventListener('visibilitychange', this._visibilityHandler);
+                }
+                if (typeof window !== 'undefined' && !this._pageHideHandler) {
+                    this._pageHideHandler = () => {
+                        this.stopScanCamera();
+                        this.disposeOcrWorker();
+                    };
+                    window.addEventListener('pagehide', this._pageHideHandler);
+                }
+            },
+
+            destroy() {
+                this.stopScanCamera();
+                this.disposeOcrWorker();
+                if (typeof document !== 'undefined' && this._visibilityHandler) {
+                    document.removeEventListener('visibilitychange', this._visibilityHandler);
+                    this._visibilityHandler = null;
+                }
+                if (typeof window !== 'undefined' && this._pageHideHandler) {
+                    window.removeEventListener('pagehide', this._pageHideHandler);
+                    this._pageHideHandler = null;
+                }
+                if (this._toastTimer) {
+                    clearTimeout(this._toastTimer);
+                    this._toastTimer = null;
+                }
             },
 
             get waPresetPerformanceText() {
@@ -388,6 +506,9 @@
                     this.stopScanCamera();
                 } else if (tab === 'scan') {
                     this.currentView = 'scan';
+                    // Lazily start the OCR engine only when the scanner is opened
+                    // instead of loading the models on every app mount.
+                    this.initWorker();
                     this.runNextTick(() => this.startScanCamera(true));
                 }
             },
@@ -584,9 +705,15 @@
                         if (this._rejectReady) this._rejectReady(error);
                         this._resolveReady = null;
                         this._rejectReady = null;
+                        this._readyPromise = null;
                         if (this._pendingOcr) {
                             this._pendingOcr.reject(error);
                             this._pendingOcr = null;
+                        }
+                        const failedWorker = this._worker;
+                        this._worker = null;
+                        if (failedWorker) {
+                            try { failedWorker.terminate(); } catch (_err) { /* ignore */ }
                         }
                     };
                     this._worker.postMessage({ type: 'INIT', payload: {} });
@@ -597,16 +724,35 @@
                     if (this._rejectReady) this._rejectReady(new Error(this.ocrError));
                     this._resolveReady = null;
                     this._rejectReady = null;
+                    this._readyPromise = null;
+                    this._worker = null;
                 }
             },
 
-            retryOcrWorker() {
-                if (this._worker) {
-                    try { this._worker.terminate(); } catch (_err) { /* ignore */ }
+            disposeOcrWorker() {
+                if (this._pendingOcr) {
+                    const pending = this._pendingOcr;
+                    this._pendingOcr = null;
+                    try { pending.reject(new Error('OCR worker released.')); } catch (_err) { /* ignore */ }
                 }
+                const worker = this._worker;
                 this._worker = null;
-                this._pendingOcr = null;
+                if (worker) {
+                    try {
+                        worker.onmessage = null;
+                        worker.onerror = null;
+                        worker.terminate();
+                    } catch (_err) { /* ignore */ }
+                }
+                this._readyPromise = null;
+                this._resolveReady = null;
+                this._rejectReady = null;
                 this.workerReady = false;
+                if (!this.scanBusy) this.ocrStatus = 'IDLE';
+            },
+
+            retryOcrWorker() {
+                this.disposeOcrWorker();
                 this.workerFailed = false;
                 this.ocrStatus = 'IDLE';
                 this.ocrError = '';
@@ -667,30 +813,6 @@
                 }));
             },
 
-            async imageFileToImageData(file) {
-                const bitmap = await createImageBitmap(file);
-                try {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = bitmap.width;
-                    canvas.height = bitmap.height;
-                    const context = canvas.getContext('2d', { willReadFrequently: true });
-                    if (!context) throw new Error('Could not prepare image for OCR.');
-                    context.drawImage(bitmap, 0, 0);
-                    return context.getImageData(0, 0, canvas.width, canvas.height);
-                } finally {
-                    if (typeof bitmap.close === 'function') bitmap.close();
-                }
-            },
-
-            readFileAsDataUrl(file) {
-                return new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = () => resolve(String(reader.result || ''));
-                    reader.onerror = () => reject(reader.error || new Error('Could not read image file.'));
-                    reader.readAsDataURL(file);
-                });
-            },
-
             applyOcrTextForSide(side, text) {
                 const cleanText = typeof text === 'string' ? text : '';
                 if (side === 'front') this.frontText = cleanText;
@@ -746,18 +868,22 @@
                 this._lastScanFile = file;
                 const side = this.scanSide;
                 let succeeded = false;
+                let imageData = null;
                 try {
-                    const preview = await this.readFileAsDataUrl(file);
+                    const prepared = await decodeFileToScanImage(file);
+                    const preview = prepared.preview;
                     if (side === 'front') this.frontPreview = preview;
                     else this.backPreview = preview;
-                    const imageData = await this.imageFileToImageData(file);
+                    imageData = prepared.imageData;
                     await this.finishOcrForSide(side, preview, imageData);
+                    imageData = null;
                     succeeded = true;
                 } catch (err) {
                     this.ocrStatus = 'ERROR';
                     this.ocrError = err && err.message ? err.message : 'Could not scan this card.';
                     this.toast(this.ocrError, 'error');
                 } finally {
+                    imageData = null;
                     if (succeeded) this._lastScanFile = null;
                     this.scanBusy = false;
                     this.scanStage = 'capture';
@@ -791,6 +917,7 @@
 
             openCameraCapture() {
                 if (this.scanBusy) return;
+                this.stopScanCamera();
                 const input = this.$refs && this.$refs.scanCameraInput ? this.$refs.scanCameraInput : document.getElementById('scan-camera-input');
                 if (input && typeof input.click === 'function') input.click();
             },
@@ -804,18 +931,13 @@
                         this.scanStage = 'scanning';
                         this.ocrError = '';
                         const side = this.scanSide;
+                        let imageData = null;
                         try {
-                            const width = Math.max(1, Math.round(video.videoWidth));
-                            const height = Math.max(1, Math.round(video.videoHeight));
-                            const canvas = document.createElement('canvas');
-                            canvas.width = width;
-                            canvas.height = height;
-                            const context = canvas.getContext('2d', { willReadFrequently: true });
-                            if (!context) throw new Error('Could not capture camera frame.');
-                            context.drawImage(video, 0, 0, width, height);
-                            const preview = canvas.toDataURL('image/jpeg', 0.85);
-                            const imageData = context.getImageData(0, 0, width, height);
+                            const prepared = captureVideoFrameToScanImage(video);
+                            const preview = prepared.preview;
+                            imageData = prepared.imageData;
                             await this.finishOcrForSide(side, preview, imageData);
+                            imageData = null;
                             return;
                         } catch (err) {
                             this.ocrStatus = 'ERROR';
@@ -823,6 +945,7 @@
                             this.toast(this.ocrError, 'error');
                             return;
                         } finally {
+                            imageData = null;
                             this.scanBusy = false;
                             this.scanStage = 'capture';
                         }
@@ -2588,6 +2711,20 @@
                     return;
                 }
                 try {
+                    if (!this._swControllerChangeBound) {
+                        this._swControllerChangeBound = true;
+                        this._swRefreshing = false;
+                        const hadController = Boolean(navigator.serviceWorker.controller);
+                        navigator.serviceWorker.addEventListener('controllerchange', () => {
+                            // Never reload on first-install claim, and never reload
+                            // more than once per page lifetime (prevents update loops).
+                            if (!hadController || this._swRefreshing) return;
+                            this._swRefreshing = true;
+                            if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+                                window.location.reload();
+                            }
+                        });
+                    }
                     navigator.serviceWorker.register('./sw.js', { scope: './' })
                         .then(() => this.checkPwaHealth())
                         .catch((err) => {

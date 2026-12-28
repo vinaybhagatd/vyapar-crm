@@ -97,7 +97,7 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
         }
 
         const sw = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
-        expect(sw).toContain("const CACHE_NAME = 'clienthub-v52-cache';");
+        expect(sw).toContain("const CACHE_NAME = 'clienthub-v53-cache';");
         expect(sw).toContain('"./src/styles/v2.css"');
         expect(sw).toContain('"./crm-whatsapp-link.js"');
         expect(sw).toContain('"./google-reviews.js"');
@@ -161,7 +161,9 @@ test.describe('Phase 10.7 - Subpath portable asset paths', () => {
             );
             expect(String(await scope.jsonValue())).toContain('/vyapar-crm/');
 
-            // The worker still reaches READY (real models or documented fallback).
+            // The OCR worker is lazily initialized on entering the scanner and
+            // still reaches READY (real models or documented fallback).
+            await page.click('#bottom-nav-scan');
             await page.waitForFunction(
                 () => {
                     const el = document.querySelector('#v2-app');

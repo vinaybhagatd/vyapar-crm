@@ -185,8 +185,10 @@ function fakeOcrWorkerInit() {
     window.__ocrMode = 'success';
     window.__workerMessages = [];
     window.__workerUrl = '';
+    window.__workerInstances = 0;
     window.Worker = class FakeWorker {
         constructor(url) {
+            window.__workerInstances += 1;
             window.__workerUrl = url;
             this.onmessage = null;
             this.onerror = null;
@@ -269,6 +271,8 @@ test.describe('ClientHub v2 redesign', () => {
             await page.click('#bottom-nav-scan');
             await expect(page.locator('#v2-scan-view')).toBeVisible();
             await expect(page.locator('#scan-upload-card-btn')).toContainText('Upload card');
+            await expect(page.locator('#scan-upload-card-btn')).toHaveAttribute('type', 'button');
+            await expect(page.locator('form')).toHaveCount(0);
             await expect(page.locator('#scan-viewfinder')).not.toContainText('Gallery');
             await expect(page.locator('#scan-side-front')).toHaveAttribute('aria-pressed', 'true');
             await expect(page.locator('#scan-side-back')).toBeVisible();
@@ -428,7 +432,7 @@ test.describe('ClientHub v2 redesign', () => {
                 };
             }, ocrText);
 
-            // Full-resolution upload input matches the V38 scanner path.
+            // Large uploads are downscaled to a maximum side of 1400px before OCR.
             const buffer = await createCardBuffer(page, 1600, 1000);
             await page.setInputFiles('#scan-upload-input', {
                 name: 'visiting-card.png',
@@ -437,7 +441,7 @@ test.describe('ClientHub v2 redesign', () => {
             });
             await expect(page.locator('#scan-continue-btn')).toBeVisible();
             const imageSize = await page.evaluate(() => window.__workerImageSize);
-            expect(imageSize).toEqual({ width: 1600, height: 1000 });
+            expect(imageSize).toEqual({ width: 1400, height: 875 });
 
             await page.click('#scan-continue-btn');
             await expect(page.locator('#v2-review-view')).toBeVisible();
@@ -519,7 +523,7 @@ test.describe('ClientHub v2 redesign', () => {
                     scanStage: data.scanStage
                 };
             });
-            expect(previewState.src.startsWith('data:image/png')).toBeTruthy();
+            expect(previewState.src.startsWith('data:image/jpeg')).toBeTruthy();
             expect(previewState.cameraActive).toBe(false);
             expect(previewState.scanStage).toBe('scanning');
 
@@ -701,6 +705,94 @@ test.describe('ClientHub v2 redesign', () => {
             await expect(page.locator('#scan-error')).toBeHidden();
             const messages = await page.evaluate(() => window.__workerMessages.map((message) => message.type));
             expect(messages.filter((type) => type === 'RUN_OCR')).toHaveLength(2);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('downscales large uploads to 1400px, releases temporary resources, and reuses one OCR worker', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+
+            const largeBuffer = await createCardBuffer(page, 3200, 1800);
+            await page.evaluate(() => {
+                window.__objectUrls = { created: [], revoked: [] };
+                const originalCreate = URL.createObjectURL.bind(URL);
+                const originalRevoke = URL.revokeObjectURL.bind(URL);
+                URL.createObjectURL = (blob) => {
+                    const url = originalCreate(blob);
+                    window.__objectUrls.created.push(url);
+                    return url;
+                };
+                URL.revokeObjectURL = (url) => {
+                    window.__objectUrls.revoked.push(url);
+                    return originalRevoke(url);
+                };
+                window.__trackedCanvases = [];
+                const originalCreateElement = document.createElement.bind(document);
+                document.createElement = function (tag, options) {
+                    const element = originalCreateElement(tag, options);
+                    if (String(tag).toLowerCase() === 'canvas') window.__trackedCanvases.push(element);
+                    return element;
+                };
+            });
+
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'large-card.png',
+                mimeType: 'image/png',
+                buffer: largeBuffer
+            });
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+
+            const resizeState = await page.evaluate(async () => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                const previewDims = await new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+                    img.onerror = () => reject(new Error('preview failed to load'));
+                    img.src = data.frontPreview;
+                });
+                return {
+                    workerImageSize: window.__workerImageSize,
+                    previewDims,
+                    created: window.__objectUrls.created.slice(),
+                    revoked: window.__objectUrls.revoked.slice(),
+                    canvasStates: window.__trackedCanvases.map((canvas) => ({
+                        width: canvas.width,
+                        height: canvas.height
+                    })),
+                    workerInstances: window.__workerInstances,
+                    previewPrefix: String(data.frontPreview || '').slice(0, 24)
+                };
+            });
+            expect(resizeState.workerImageSize).toEqual({ width: 1400, height: 788 });
+            expect(resizeState.previewDims).toEqual({ width: 1400, height: 788 });
+            expect(resizeState.previewPrefix.startsWith('data:image/jpeg')).toBeTruthy();
+            expect(resizeState.created.length).toBeGreaterThan(0);
+            expect(resizeState.revoked).toEqual(resizeState.created);
+            expect(resizeState.canvasStates.length).toBeGreaterThan(0);
+            expect(resizeState.canvasStates.every((state) => state.width === 0 && state.height === 0)).toBeTruthy();
+            expect(resizeState.workerInstances).toBe(1);
+
+            const secondBuffer = await createCardBuffer(page, 900, 500);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'second-card.png',
+                mimeType: 'image/png',
+                buffer: secondBuffer
+            });
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.scanBusy === false && data.backText !== '';
+            }, null, { timeout: 5000 });
+            const workerInstances = await page.evaluate(() => window.__workerInstances);
+            expect(workerInstances).toBe(1);
             app.assertClean();
         } finally {
             await app.close();
@@ -2948,13 +3040,19 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).not.toMatch(/<style[\s>]/i);
         expect(html).not.toMatch(/\sstyle\s*=\s*["']/i);
         expect(uiJs).toContain("register('./sw.js', { scope: './' })");
+        expect(uiJs).toContain("addEventListener('controllerchange'");
+        expect(uiJs).toContain('_swRefreshing');
+        expect(uiJs).toContain('MAX_SCAN_IMAGE_SIDE = 1400');
+        expect(uiJs).toContain('URL.revokeObjectURL');
+        expect(uiJs).toContain('canvas.width = 0');
+        expect(uiJs).toContain('disposeOcrWorker');
         expect(html).toContain('crm-whatsapp-queue.js');
         expect(html).toContain('google-reviews.js');
         expect(html).toContain('clienthub-v2-core.js');
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v52-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v53-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });
