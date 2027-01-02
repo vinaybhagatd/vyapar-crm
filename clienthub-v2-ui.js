@@ -209,11 +209,13 @@
             ocrStatus: 'IDLE',
             ocrError: '',
             workerReady: false,
+            workerInitialized: false,
             workerFailed: false,
             _worker: null,
-            _readyPromise: null,
-            _resolveReady: null,
-            _rejectReady: null,
+            _ocrWorkerGeneration: 0,
+            _initPromise: null,
+            _resolveInit: null,
+            _rejectInit: null,
             _pendingOcr: null,
             voiceCaptureListening: false,
             voiceCaptureStatus: '',
@@ -683,93 +685,198 @@
             },
 
             // ── OCR worker ───────────────────────────────────────────────────
-            initWorker() {
-                if (this._worker || typeof Worker === 'undefined') return;
-                this.ocrStatus = 'LOADING';
-                this.ocrError = '';
-                this.workerFailed = false;
-                this._readyPromise = new Promise((resolve, reject) => {
-                    this._resolveReady = resolve;
-                    this._rejectReady = reject;
-                });
-                this._readyPromise.catch(() => {});
+            isOcrNotInitializedError(error) {
+                const message = error && error.message ? error.message : String(error || '');
+                return /models not initialized\.\s*run init first\.?/i.test(message);
+            },
+
+            _logOcrInitFailure(error) {
+                const message = error && error.message ? error.message : String(error || 'Unknown OCR initialization error');
+                const lower = message.toLowerCase();
+                const context = [];
+                if (/worker|script|importscripts|load failed|failed to fetch|networkerror|not found|404/.test(lower)) {
+                    context.push('missing worker/model asset in the offline cache');
+                }
+                if (/onnx|model|inference|wasm|ort/.test(lower)) {
+                    context.push('verify ./vendor/ort/ and ./models/ are available and precached');
+                }
+                if (/timeout/.test(lower)) {
+                    context.push('model initialization timed out; retry once assets are cached');
+                }
+                if (/quota|indexeddb|idb|storage|cache/.test(lower)) {
+                    context.push('check Cache API/IndexedDB availability and storage quota');
+                }
+                if (typeof caches === 'undefined') {
+                    context.push('Cache API unavailable (requires HTTPS/localhost and storage permission)');
+                }
+                if (typeof indexedDB === 'undefined') {
+                    context.push('IndexedDB unavailable; offline model caching may fail');
+                }
+                if (context.length === 0) {
+                    context.push('verify ./ocr.worker.js, ./vendor/ort/, and ./models/ are cached');
+                }
+                const detail = `[OCR] Initialization failed: ${message} (${context.join('; ')})`;
+                if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+                    console.warn(detail);
+                }
+                return detail;
+            },
+
+            _terminateOcrWorker() {
+                this._ocrWorkerGeneration = (this._ocrWorkerGeneration || 0) + 1;
+                const worker = this._worker;
+                this._worker = null;
+                if (!worker) return;
                 try {
-                    this._worker = new Worker('./ocr.worker.js');
-                    this._worker.onmessage = (event) => this.handleWorkerMessage(event);
-                    this._worker.onerror = (err) => {
-                        this.workerFailed = true;
-                        this.workerReady = false;
-                        this.ocrStatus = 'ERROR';
-                        this.ocrError = err && err.message ? err.message : 'OCR worker failed to start.';
-                        const error = new Error(this.ocrError);
-                        if (this._rejectReady) this._rejectReady(error);
-                        this._resolveReady = null;
-                        this._rejectReady = null;
-                        this._readyPromise = null;
-                        if (this._pendingOcr) {
-                            this._pendingOcr.reject(error);
-                            this._pendingOcr = null;
-                        }
-                        const failedWorker = this._worker;
-                        this._worker = null;
-                        if (failedWorker) {
-                            try { failedWorker.terminate(); } catch (_err) { /* ignore */ }
-                        }
-                    };
-                    this._worker.postMessage({ type: 'INIT', payload: {} });
-                } catch (err) {
-                    this.workerFailed = true;
-                    this.ocrStatus = 'ERROR';
-                    this.ocrError = err && err.message ? err.message : 'Unable to start OCR worker.';
-                    if (this._rejectReady) this._rejectReady(new Error(this.ocrError));
-                    this._resolveReady = null;
-                    this._rejectReady = null;
-                    this._readyPromise = null;
-                    this._worker = null;
+                    worker.onmessage = null;
+                    worker.onerror = null;
+                    worker.terminate();
+                } catch (_err) { /* ignore */ }
+            },
+
+            _startOcrWorker() {
+                this._terminateOcrWorker();
+                const generation = this._ocrWorkerGeneration;
+                const worker = new Worker('./ocr.worker.js');
+                this._worker = worker;
+                worker.onmessage = (event) => {
+                    if (this._ocrWorkerGeneration !== generation) return;
+                    this.handleWorkerMessage(event);
+                };
+                worker.onerror = (event) => {
+                    if (this._ocrWorkerGeneration !== generation) return;
+                    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+                    const raw = event && event.message
+                        ? event.message
+                        : 'OCR worker failed to load. Verify ./ocr.worker.js is available and cached.';
+                    const error = new Error(raw);
+                    this._logOcrInitFailure(error);
+                    this._failOcrInitialization(error);
+                };
+            },
+
+            _failOcrInitialization(error) {
+                const failure = error instanceof Error ? error : new Error(String(error || 'OCR engine failed to initialize.'));
+                const rejectInit = this._rejectInit;
+                this._resolveInit = null;
+                this._rejectInit = null;
+                this._initPromise = null;
+                this.workerReady = false;
+                this.workerInitialized = false;
+                this.workerFailed = true;
+                this.ocrStatus = 'ERROR';
+                this.ocrError = failure.message || 'OCR engine failed to initialize.';
+                const pending = this._pendingOcr;
+                this._pendingOcr = null;
+                if (pending) {
+                    try { pending.reject(failure); } catch (_err) { /* ignore */ }
+                }
+                this._terminateOcrWorker();
+                if (rejectInit) {
+                    try { rejectInit(failure); } catch (_err) { /* ignore */ }
                 }
             },
 
+            initWorker() {
+                return this.ensureOcrInitialized().catch(() => {});
+            },
+
+            ensureOcrInitialized() {
+                if (this._worker && this.workerReady && this.workerInitialized) {
+                    return Promise.resolve();
+                }
+                if (this._initPromise) return this._initPromise;
+                if (typeof Worker === 'undefined') {
+                    const error = new Error('OCR worker is not supported in this browser.');
+                    this._logOcrInitFailure(error);
+                    this._failOcrInitialization(error);
+                    const rejected = Promise.reject(error);
+                    rejected.catch(() => {});
+                    return rejected;
+                }
+                if (this.workerFailed) this._terminateOcrWorker();
+                this.workerFailed = false;
+                this.workerReady = false;
+                this.workerInitialized = false;
+                this.ocrStatus = 'LOADING';
+                this.ocrError = '';
+                let resolveInit;
+                let rejectInit;
+                const initPromise = new Promise((resolve, reject) => {
+                    resolveInit = resolve;
+                    rejectInit = reject;
+                });
+                // Fire-and-forget callers (scan tab, lifecycle recovery) must never
+                // trigger an unhandled rejection if initialization fails.
+                initPromise.catch(() => {});
+                this._initPromise = initPromise;
+                this._resolveInit = resolveInit;
+                this._rejectInit = rejectInit;
+                try {
+                    if (!this._worker) this._startOcrWorker();
+                    this._worker.postMessage({ type: 'INIT', payload: {} });
+                } catch (err) {
+                    const failure = err instanceof Error ? err : new Error(String(err || 'Unable to start OCR worker.'));
+                    this._logOcrInitFailure(failure);
+                    this._failOcrInitialization(failure);
+                }
+                return initPromise;
+            },
+
             disposeOcrWorker() {
+                const rejectInit = this._rejectInit;
+                this._resolveInit = null;
+                this._rejectInit = null;
+                this._initPromise = null;
                 if (this._pendingOcr) {
                     const pending = this._pendingOcr;
                     this._pendingOcr = null;
                     try { pending.reject(new Error('OCR worker released.')); } catch (_err) { /* ignore */ }
                 }
-                const worker = this._worker;
-                this._worker = null;
-                if (worker) {
-                    try {
-                        worker.onmessage = null;
-                        worker.onerror = null;
-                        worker.terminate();
-                    } catch (_err) { /* ignore */ }
-                }
-                this._readyPromise = null;
-                this._resolveReady = null;
-                this._rejectReady = null;
+                this._terminateOcrWorker();
                 this.workerReady = false;
-                if (!this.scanBusy) this.ocrStatus = 'IDLE';
+                this.workerInitialized = false;
+                if (!this.scanBusy) this.ocrStatus = this.workerFailed ? 'ERROR' : 'IDLE';
+                if (rejectInit) {
+                    try { rejectInit(new Error('OCR worker released.')); } catch (_err) { /* ignore */ }
+                }
             },
 
             retryOcrWorker() {
                 this.disposeOcrWorker();
                 this.workerFailed = false;
+                this.workerInitialized = false;
+                this.workerReady = false;
                 this.ocrStatus = 'IDLE';
                 this.ocrError = '';
-                this.initWorker();
+                return this.initWorker();
             },
 
             handleWorkerMessage(event) {
                 const msg = event && event.data ? event.data : {};
                 const status = String(msg.status || msg.type || '').toUpperCase();
                 const payload = msg.payload && typeof msg.payload === 'object' ? msg.payload : msg;
-                if (status === 'INIT_PROGRESS') return;
+                if (status === 'INIT_PROGRESS') {
+                    if (this._initPromise || !this.workerReady) this.ocrStatus = 'LOADING';
+                    return;
+                }
                 if (status === 'READY' || status === 'INIT_COMPLETE') {
+                    if (msg.isInitialized === false || payload.isInitialized === false) {
+                        const error = new Error(msg.message || 'OCR models failed to initialize.');
+                        error.code = 'INIT_FAILED';
+                        this._logOcrInitFailure(error);
+                        this._failOcrInitialization(error);
+                        return;
+                    }
                     this.workerReady = true;
+                    this.workerInitialized = true;
+                    this.workerFailed = false;
                     this.ocrStatus = 'READY';
-                    if (this._resolveReady) this._resolveReady();
-                    this._resolveReady = null;
-                    this._rejectReady = null;
+                    const resolveInit = this._resolveInit;
+                    this._resolveInit = null;
+                    this._rejectInit = null;
+                    this._initPromise = null;
+                    if (resolveInit) resolveInit();
                     return;
                 }
                 if (status === 'COMPLETE') {
@@ -780,25 +887,39 @@
                     return;
                 }
                 if (status === 'ERROR') {
+                    const message = payload.message || msg.message || 'OCR processing error.';
+                    const code = String(msg.code || payload.code || '').toUpperCase();
+                    const isInitError = code === 'INIT_FAILED'
+                        || (this._initPromise && !this._pendingOcr)
+                        || (!this._pendingOcr && this.ocrStatus === 'LOADING');
+                    if (isInitError) {
+                        const error = new Error(message);
+                        error.code = code || 'INIT_FAILED';
+                        this._logOcrInitFailure(error);
+                        this._failOcrInitialization(error);
+                        return;
+                    }
                     this.ocrStatus = 'ERROR';
-                    this.ocrError = payload.message || msg.message || 'OCR processing error.';
+                    this.ocrError = message;
                     const pending = this._pendingOcr;
                     this._pendingOcr = null;
-                    if (pending) pending.reject(new Error(this.ocrError));
+                    if (pending) {
+                        const error = new Error(message);
+                        error.code = code;
+                        pending.reject(error);
+                    }
                     return;
                 }
                 if (status) this.ocrStatus = status;
             },
 
             async ensureWorkerReady() {
-                if (this.workerReady) return;
-                if (!this._readyPromise) this.initWorker();
-                await this._readyPromise;
+                return this.ensureOcrInitialized();
             },
 
-            runOcrImageData(imageData) {
-                return this.ensureWorkerReady().then(() => new Promise((resolve, reject) => {
-                    if (!this._worker || !this.workerReady) {
+            _postOcrJob(imageData) {
+                return new Promise((resolve, reject) => {
+                    if (!this._worker || !this.workerReady || !this.workerInitialized) {
                         reject(new Error('OCR worker is not ready.'));
                         return;
                     }
@@ -808,9 +929,31 @@
                         this._worker.postMessage({ type: 'RUN_OCR', payload: { imageData } });
                     } catch (err) {
                         this._pendingOcr = null;
-                        reject(err);
+                        const error = err instanceof Error ? err : new Error(String(err || 'Unable to send OCR job.'));
+                        reject(error);
                     }
-                }));
+                });
+            },
+
+            async runOcrImageData(imageData) {
+                const runOnce = async () => {
+                    await this.ensureOcrInitialized();
+                    return this._postOcrJob(imageData);
+                };
+                try {
+                    return await runOnce();
+                } catch (error) {
+                    if (!this.isOcrNotInitializedError(error)) throw error;
+                    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+                        console.warn('[OCR] Worker reported uninitialized models; re-running INIT and retrying OCR once.');
+                    }
+                    this.workerReady = false;
+                    this.workerInitialized = false;
+                    this.workerFailed = false;
+                    this.ocrError = '';
+                    this.ocrStatus = 'LOADING';
+                    return runOnce();
+                }
             },
 
             applyOcrTextForSide(side, text) {
@@ -897,7 +1040,7 @@
                     this.retryOcrWorker();
                     if (!file) return;
                     try {
-                        await this.ensureWorkerReady();
+                        await this.ensureOcrInitialized();
                     } catch (_err) {
                         return;
                     }
@@ -1289,6 +1432,12 @@
                 return this.scanAligned
                     ? 'Card ready for scanning'
                     : 'Position the business card inside the frame';
+            },
+
+            get scanProgressText() {
+                return this.ocrStatus === 'LOADING'
+                    ? 'Initializing OCR models...'
+                    : 'Extracting contact details...';
             },
 
             get ocrText() {

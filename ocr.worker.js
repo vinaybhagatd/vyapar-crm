@@ -53,6 +53,8 @@ if (typeof self.ClientHubImagePreprocess === 'undefined') {
 
 let detSession = null;
 let recSession = null;
+let isInitialized = false;
+let initPromise = null;
 
 const ASCII_FALLBACK_DICT = [
     'blank',
@@ -113,34 +115,90 @@ function withInitTimeout(promise, ms = DET_INIT_TIMEOUT_MS) {
     ]);
 }
 
-async function handleInit() {
+function buildInitFailureMessage(error) {
+    const detail = error && error.message ? error.message : String(error || 'Unknown error');
+    const lower = detail.toLowerCase();
+    const hints = [];
+    if (/worker|script|importscripts|load failed|failed to fetch|networkerror|not found|404/.test(lower)) {
+        hints.push('missing worker/model asset in the offline cache');
+    }
+    if (/onnx|model|inference|wasm|ort/.test(lower)) {
+        hints.push('verify ./vendor/ort/ and ./models/ are available and precached');
+    }
+    if (/timeout/.test(lower)) {
+        hints.push('model initialization timed out; retry once assets are cached');
+    }
+    if (/quota|indexeddb|idb|storage|cache/.test(lower)) {
+        hints.push('check Cache API/IndexedDB availability and storage quota');
+    }
+    if (hints.length === 0) {
+        hints.push('verify ./ocr.worker.js, ./vendor/ort/, and ./models/ are cached');
+    }
+    return `OCR models failed to initialize: ${detail} (${hints.join('; ')})`;
+}
+
+async function runInitialization() {
     try {
+        if (typeof ort === 'undefined' || !ort.InferenceSession || typeof ort.InferenceSession.create !== 'function') {
+            throw new Error('ORT runtime unavailable');
+        }
         console.log('[OCR Worker] INIT received — loading models');
 
-        if (typeof ort !== 'undefined' && ort.InferenceSession && typeof ort.InferenceSession.create === 'function') {
-            const detModelUrl = new URL(DET_MODEL_PATH, workerBaseUrl).href;
-            const recModelUrl = new URL(REC_MODEL_PATH, workerBaseUrl).href;
+        const detModelUrl = new URL(DET_MODEL_PATH, workerBaseUrl).href;
+        const recModelUrl = new URL(REC_MODEL_PATH, workerBaseUrl).href;
 
-            // Phase-level progress only: ORT exposes no byte-progress hook, and these
-            // messages exist so a slow first load is explainable instead of looking hung.
-            sendStatus('INIT_PROGRESS', 'Loading OCR engine (first run ~34 MB)', { phase: 'detector' });
+        // Phase-level progress only: ORT exposes no byte-progress hook, and these
+        // messages exist so a slow first load is explainable instead of looking hung.
+        sendStatus('INIT_PROGRESS', 'Loading OCR engine (first run ~34 MB)', { phase: 'detector' });
 
-            detSession = await withInitTimeout(ort.InferenceSession.create(detModelUrl, {
-                executionProviders: ['wasm']
-            }), DET_INIT_TIMEOUT_MS);
+        detSession = await withInitTimeout(ort.InferenceSession.create(detModelUrl, {
+            executionProviders: ['wasm']
+        }), DET_INIT_TIMEOUT_MS);
 
-            sendStatus('INIT_PROGRESS', 'Loading text recogniser (~38 MB)', { phase: 'recogniser' });
+        sendStatus('INIT_PROGRESS', 'Loading text recogniser (~38 MB)', { phase: 'recogniser' });
 
-            recSession = await withInitTimeout(ort.InferenceSession.create(recModelUrl, {
-                executionProviders: ['wasm']
-            }), REC_INIT_TIMEOUT_MS);
+        recSession = await withInitTimeout(ort.InferenceSession.create(recModelUrl, {
+            executionProviders: ['wasm']
+        }), REC_INIT_TIMEOUT_MS);
+
+        if (!detSession || !recSession) {
+            throw new Error('OCR model sessions were not created');
         }
-
-        sendStatus('READY', 'Models loaded and sessions created successfully');
+        isInitialized = true;
+        sendStatus('READY', 'Models loaded and sessions created successfully', {
+            isInitialized: true,
+            mode: 'models'
+        });
+        return true;
     } catch (error) {
-        console.warn('[OCR Worker] Model init fallback to READY:', error && error.message ? error.message : error);
-        sendStatus('READY', 'Initialized in offline fallback mode');
+        detSession = null;
+        recSession = null;
+        isInitialized = false;
+        const message = buildInitFailureMessage(error);
+        console.warn('[OCR Worker] INIT failed:', message);
+        sendStatus('ERROR', message, {
+            code: 'INIT_FAILED',
+            isInitialized: false,
+            detail: error && error.message ? error.message : String(error || '')
+        });
+        return false;
     }
+}
+
+function handleInit() {
+    if (isInitialized && detSession && recSession) {
+        sendStatus('READY', 'Models loaded and sessions created successfully', {
+            isInitialized: true,
+            mode: 'models'
+        });
+        return Promise.resolve(true);
+    }
+    if (!initPromise) {
+        initPromise = runInitialization().finally(() => {
+            initPromise = null;
+        });
+    }
+    return initPromise;
 }
 
 function calculateTargetDimensions(width, height, maxSideLen = 960) {
@@ -1134,7 +1192,12 @@ async function handleRunOcr(payload) {
                 });
                 return;
             }
-            throw new Error('Models not initialized. Run INIT first.');
+            // If INIT is already in flight, wait for it before deciding the worker
+            // is still uninitialized. The UI also gates RUN_OCR behind READY.
+            if (initPromise) await initPromise;
+            if (!detSession || !recSession) {
+                throw new Error('Models not initialized. Run INIT first.');
+            }
         }
 
         const { imageData } = payload || {};
@@ -1240,10 +1303,16 @@ async function handleRunOcr(payload) {
         );
 
     } catch (error) {
-        console.error('[OCR Worker] OCR execution error:', error);
+        const detail = error?.message || 'OCR execution failed';
+        if (/Models not initialized/i.test(detail)) {
+            console.warn('[OCR Worker] OCR requested before INIT:', detail);
+        } else {
+            console.error('[OCR Worker] OCR execution error:', error);
+        }
         sendStatus(
             'ERROR',
-            error?.message || 'OCR execution failed'
+            detail,
+            { code: /Models not initialized/i.test(detail) ? 'NOT_INITIALIZED' : 'OCR_FAILED' }
         );
     }
 }

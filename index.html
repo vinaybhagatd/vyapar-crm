@@ -192,7 +192,7 @@
                         <div class="v2-progress-pill" x-show="scanStage === 'scanning'" role="status"
                             aria-live="polite">
                             <span class="v2-progress-pill__dot" aria-hidden="true"></span>
-                            <span>Extracting contact details...</span>
+                            <span x-text="scanProgressText">Extracting contact details...</span>
                         </div>
                         <span class="v2-card-guide__label" x-text="scanHelperText"></span>
                     </div>
@@ -227,7 +227,7 @@
                     <div class="v2-panel v2-scan-feedback">
                         <span class="v2-status-dot"
                             :class="scanBusy || scanStage === 'scanning' || ocrStatus === 'RUNNING' || ocrStatus === 'LOADING' ? 'v2-status-dot--busy' : (ocrError || workerFailed || ocrStatus === 'ERROR' ? 'v2-status-dot--error' : (workerReady ? 'v2-status-dot--ready' : ''))"></span>
-                        <span x-text="workerFailed ? 'OCR unavailable' : (workerReady ? 'On-device OCR ready' : 'Loading OCR engine…')"></span>
+                        <span x-text="workerFailed ? 'OCR unavailable' : (workerReady ? 'On-device OCR ready' : (scanStage === 'scanning' ? 'Initializing OCR models...' : 'Loading OCR engine…'))"></span>
                         <span id="ocr-status" class="v2-help" x-text="'OCR ' + ocrStatus"></span>
                     </div>
 

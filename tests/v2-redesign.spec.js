@@ -236,6 +236,101 @@ function fakeOcrWorkerInit() {
     };
 }
 
+function fakeOcrWorkerInitAware(options) {
+    const opts = options || {};
+    window.__ocrMode = 'success';
+    window.__workerMessages = [];
+    window.__workerInstances = 0;
+    window.__initCount = 0;
+    window.__readyCount = 0;
+    window.__firstInitDelayMs = Number(opts.firstInitDelayMs || 20);
+    window.__laterInitDelayMs = Number(opts.laterInitDelayMs || 20);
+    window.__failInitCount = Number(opts.failInitCount || 0);
+    window.__failNextRunNotInitialized = false;
+    window.Worker = class FakeWorker {
+        constructor(url) {
+            window.__workerInstances += 1;
+            window.__workerUrl = url;
+            this.onmessage = null;
+            this.onerror = null;
+            this.initialized = false;
+        }
+        postMessage(message) {
+            window.__workerMessages.push(message);
+            const type = message && message.type;
+            if (type === 'INIT') {
+                window.__initCount += 1;
+                const attempt = window.__initCount;
+                const delay = attempt === 1 ? window.__firstInitDelayMs : window.__laterInitDelayMs;
+                setTimeout(() => {
+                    if (typeof this.onmessage !== 'function') return;
+                    if (window.__failInitCount > 0) {
+                        window.__failInitCount -= 1;
+                        this.initialized = false;
+                        this.onmessage({
+                            data: {
+                                status: 'ERROR',
+                                code: 'INIT_FAILED',
+                                message: 'OCR models failed to initialize: Failed to fetch ./models/det_ppocr_v4.onnx (missing worker/model asset in the offline cache)'
+                            }
+                        });
+                        return;
+                    }
+                    this.initialized = true;
+                    window.__readyCount += 1;
+                    this.onmessage({
+                        data: {
+                            status: 'READY',
+                            message: 'Models loaded and sessions created successfully',
+                            isInitialized: true
+                        }
+                    });
+                }, delay);
+            }
+            if (type === 'RUN_OCR') {
+                const imageData = message.payload && message.payload.imageData;
+                if (imageData) {
+                    window.__workerImageSize = { width: imageData.width, height: imageData.height };
+                }
+                setTimeout(() => {
+                    if (typeof this.onmessage !== 'function') return;
+                    if (!this.initialized || window.__failNextRunNotInitialized) {
+                        window.__failNextRunNotInitialized = false;
+                        this.initialized = false;
+                        this.onmessage({
+                            data: {
+                                status: 'ERROR',
+                                code: 'NOT_INITIALIZED',
+                                message: 'Models not initialized. Run INIT first.'
+                            }
+                        });
+                        return;
+                    }
+                    const result = window.__ocrResult && typeof window.__ocrResult === 'object'
+                        ? window.__ocrResult
+                        : {
+                            text: [
+                                'Asha Rao',
+                                'Founder',
+                                'Asha Retail',
+                                'WA: 9876543210',
+                                'asha@asharetail.in'
+                            ].join('\n'),
+                            boxes: [],
+                            lead: { rawText: '' }
+                        };
+                    this.onmessage({
+                        data: Object.assign({ status: 'COMPLETE', message: 'OCR completed' }, result)
+                    });
+                }, 15);
+            }
+        }
+        terminate() {
+            this.initialized = false;
+        }
+    };
+}
+
 const SAMPLE_FRONT = [
     'Mehta Hardware & Tools Pvt Ltd',
     'Rajesh Mehta',
@@ -793,6 +888,126 @@ test.describe('ClientHub v2 redesign', () => {
             }, null, { timeout: 5000 });
             const workerInstances = await page.evaluate(() => window.__workerInstances);
             expect(workerInstances).toBe(1);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('fresh-load first upload waits for INIT, shows initializing progress, and OCRs successfully', async ({ browser }) => {
+        const app = await openApp(browser, {
+            beforeLoad: fakeOcrWorkerInitAware,
+            beforeLoadArg: { firstInitDelayMs: 400, laterInitDelayMs: 400 }
+        });
+        try {
+            const { page } = app;
+            const buffer = await createCardBuffer(page, 800, 460);
+            await page.click('#bottom-nav-scan');
+            await expect(page.locator('#scan-engine-badge')).toHaveText('Loading OCR...');
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'fresh-card.png',
+                mimeType: 'image/png',
+                buffer
+            });
+
+            await expect(page.locator('#scan-viewfinder')).toHaveAttribute('aria-busy', 'true');
+            await expect(page.locator('.v2-progress-pill')).toContainText('Initializing OCR models...');
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+
+            const workerState = await page.evaluate(() => ({
+                types: window.__workerMessages.map((message) => message.type),
+                instances: window.__workerInstances,
+                initCount: window.__initCount,
+                readyCount: window.__readyCount
+            }));
+            expect(workerState.instances).toBe(1);
+            expect(workerState.initCount).toBe(1);
+            expect(workerState.readyCount).toBe(1);
+            expect(workerState.types).toEqual(['INIT', 'RUN_OCR']);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('simulated worker reset re-initializes before upload and self-heals a not-initialized OCR response once', async ({ browser }) => {
+        const app = await openApp(browser, {
+            beforeLoad: fakeOcrWorkerInitAware,
+            beforeLoadArg: { firstInitDelayMs: 20, laterInitDelayMs: 350 }
+        });
+        try {
+            const { page } = app;
+            const firstBuffer = await createCardBuffer(page, 800, 460);
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+
+            await page.evaluate(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                data.disposeOcrWorker();
+            });
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'after-reset.png',
+                mimeType: 'image/png',
+                buffer: firstBuffer
+            });
+            await expect(page.locator('.v2-progress-pill')).toContainText('Initializing OCR models...');
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+
+            await page.evaluate(() => { window.__failNextRunNotInitialized = true; });
+            const secondBuffer = await createCardBuffer(page, 900, 500);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'not-initialized-card.png',
+                mimeType: 'image/png',
+                buffer: secondBuffer
+            });
+            await expect(page.locator('.v2-progress-pill')).toContainText('Initializing OCR models...');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#scan-error')).toBeHidden();
+
+            const workerState = await page.evaluate(() => ({
+                types: window.__workerMessages.map((message) => message.type),
+                instances: window.__workerInstances,
+                initCount: window.__initCount
+            }));
+            expect(workerState.types).toEqual(['INIT', 'INIT', 'RUN_OCR', 'RUN_OCR', 'INIT', 'RUN_OCR']);
+            expect(workerState.instances).toBe(2);
+            expect(workerState.initCount).toBe(3);
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
+    test('surfaces INIT errors cleanly without unhandled rejections and retries initialization', async ({ browser }) => {
+        const app = await openApp(browser, {
+            beforeLoad: fakeOcrWorkerInitAware,
+            beforeLoadArg: { firstInitDelayMs: 20, laterInitDelayMs: 20, failInitCount: 1 }
+        });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await expect(page.locator('#scan-error')).toBeVisible();
+            await expect(page.locator('#scan-error')).toContainText('OCR models failed to initialize');
+            await expect(page.locator('#scan-engine-badge')).toHaveText('OCR unavailable');
+            await expect(page.locator('#scan-retry-ocr-btn')).toBeVisible();
+            app.assertClean();
+
+            await page.click('#scan-retry-ocr-btn');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true && data.workerFailed === false;
+            }, null, { timeout: 5000 });
+            await expect(page.locator('#scan-engine-badge')).toHaveText('OCR Engine Ready');
+            await expect(page.locator('#scan-error')).toBeHidden();
+            const state = await page.evaluate(() => ({
+                initCount: window.__initCount,
+                instances: window.__workerInstances
+            }));
+            expect(state.initCount).toBe(2);
+            expect(state.instances).toBe(2);
             app.assertClean();
         } finally {
             await app.close();
@@ -3032,6 +3247,7 @@ test.describe('ClientHub v2 redesign', () => {
         const uiJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-ui.js'), 'utf8');
         const coreJs = fs.readFileSync(path.join(PROJECT_ROOT, 'clienthub-v2-core.js'), 'utf8');
         const swJs = fs.readFileSync(path.join(PROJECT_ROOT, 'sw.js'), 'utf8');
+        const workerJs = fs.readFileSync(path.join(PROJECT_ROOT, 'ocr.worker.js'), 'utf8');
         for (const [name, source] of [['index.html', html], ['clienthub-v2-ui.js', uiJs], ['clienthub-v2-core.js', coreJs]]) {
             expect(source, `${name} must not call native alert()`).not.toMatch(/\b(?:window\.)?alert\s*\(/);
             expect(source, `${name} must not call native confirm()`).not.toMatch(/\b(?:window\.)?confirm\s*\(/);
@@ -3046,13 +3262,18 @@ test.describe('ClientHub v2 redesign', () => {
         expect(uiJs).toContain('URL.revokeObjectURL');
         expect(uiJs).toContain('canvas.width = 0');
         expect(uiJs).toContain('disposeOcrWorker');
+        expect(uiJs).toContain('ensureOcrInitialized');
+        expect(uiJs).toContain('_initPromise');
+        expect(uiJs).toContain('Initializing OCR models...');
+        expect(workerJs).toContain("code: 'INIT_FAILED'");
+        expect(workerJs).toContain('isInitialized: true');
         expect(html).toContain('crm-whatsapp-queue.js');
         expect(html).toContain('google-reviews.js');
         expect(html).toContain('clienthub-v2-core.js');
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v53-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v54-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });
