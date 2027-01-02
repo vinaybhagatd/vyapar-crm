@@ -683,7 +683,13 @@ function extractPhone(text) {
     }
 
     for (const rawCandidate of matches) {
-        const trimmed = rawCandidate.trim();
+        let trimmed = rawCandidate.trim();
+        const compactCandidate = trimmed.replace(/[\s().-]+/g, '');
+        // OCR can read a trailing pipe as digit "1" (e.g. +91-96501861821).
+        // Trim that lone extra digit from an otherwise valid Indian mobile.
+        if (compactCandidate.endsWith('1') && /^(?:\+?91|0)?[6-9]\d{10}$/.test(compactCandidate)) {
+            trimmed = trimmed.slice(0, -1).trim();
+        }
         const digitsOnly = trimmed.replace(/\D/g, '');
         if (digitsOnly.length >= 7 && digitsOnly.length <= 15) {
             return trimmed.replace(/\s+/g, ' ');

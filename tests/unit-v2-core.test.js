@@ -64,6 +64,36 @@ test('Pipe separators are never converted to digit 1 in phone extraction', () =>
     assert.strictEqual(core.normalizePhoneDigits('|98765|43210|'), '9876543210');
 });
 
+test('OCR trailing pipe read as digit 1 does not shift Indian mobile digits', () => {
+    const card = core.parseIndianVisitingCard([
+        'Sales Team',
+        'Luxurious TripS DMC',
+        '+91-94038 92313（Hotline）',
+        '+91-96501861821+918700695618',
+        'enquiry@luxurioustrips.com'
+    ].join('\n'), '');
+    assert.deepStrictEqual(
+        card.phones.map((phone) => phone.number),
+        ['9403892313', '9650186182', '8700695618']
+    );
+
+    // Plain local, trunk-prefixed, and country-prefixed forms all repair the same way.
+    assert.strictEqual(core.parseIndianVisitingCard('WA: 96501861821', '').phones[0].number, '9650186182');
+    assert.strictEqual(core.parseIndianVisitingCard('WA: 096501861821', '').phones[0].number, '9650186182');
+    assert.strictEqual(core.parseIndianVisitingCard('WA: +91-96501861821', '').phones[0].number, '9650186182');
+
+    // A genuine 10-digit number and a valid +91 number ending in 1 remain untouched.
+    assert.strictEqual(core.parseIndianVisitingCard('WA: +91 9650186182', '').phones[0].number, '9650186182');
+    assert.strictEqual(core.normalizePhoneDigits('+91-9650186182'), '9650186182');
+    assert.strictEqual(core.normalizePhoneDigits('+91-96501861821'), '9650186182');
+
+    const merged = core.mergeOcrLeadIntoCard(
+        core.parseIndianVisitingCard('Asha Rao\nAsha Retail', ''),
+        { phone: '+91-96501861821' }
+    );
+    assert.deepStrictEqual(merged.phones, [{ number: '9650186182', type: 'whatsapp' }]);
+});
+
 test('Name vs company vs role separation', () => {
     const parsed = core.parseIndianVisitingCard(
         'Mehta Hardware & Tools Pvt Ltd\nRajesh Mehta\nManaging Director',

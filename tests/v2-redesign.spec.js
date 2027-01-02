@@ -604,6 +604,55 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('repairs a trailing pipe OCR read as digit 1 on the Luxurious Trips card', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+
+            const ocrText = [
+                'Sales Team',
+                'Luxurious TripS DMC',
+                '+91-94038 92313（Hotline）',
+                '+91-96501861821+918700695618',
+                'enquiry@luxurioustrips.com'
+            ].join('\n');
+            await page.evaluate((text) => {
+                window.__ocrResult = {
+                    text,
+                    boxes: [],
+                    lead: {
+                        name: '',
+                        email: 'enquiry@luxurioustrips.com',
+                        phone: '+91-94038 92313',
+                        company: 'Luxurious TripS DMC',
+                        rawText: text
+                    }
+                };
+            }, ocrText);
+
+            const buffer = await createCardBuffer(page, 800, 460);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'luxurious-trips-card.png',
+                mimeType: 'image/png',
+                buffer
+            });
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            await page.click('#scan-continue-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-phone-0')).toHaveValue('9403892313');
+            await expect(page.locator('#review-phone-1')).toHaveValue('9650186182');
+            await expect(page.locator('#review-phone-2')).toHaveValue('8700695618');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
     test('shows uploaded card scanning instead of camera and resets between non-duplicate cards', async ({ browser }) => {
         const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
         try {
@@ -3316,13 +3365,14 @@ test.describe('ClientHub v2 redesign', () => {
         expect(workerJs).toContain('isInitialized: true');
         expect(coreJs).toContain("replace(/[lI]/g, '1')");
         expect(coreJs).not.toContain('[lI|]');
+        expect(coreJs).toContain('repairTrailingPipeDigit');
         expect(html).toContain('crm-whatsapp-queue.js');
         expect(html).toContain('google-reviews.js');
         expect(html).toContain('clienthub-v2-core.js');
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v55-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v56-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });

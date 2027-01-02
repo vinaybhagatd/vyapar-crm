@@ -257,6 +257,12 @@ test.describe('Phase 5 - Task 5.2.7 Deterministic Lead Normalization', () => {
         expect(extractPhone('WA: +91 98204|11223')).toBe('+91 98204 11223');
         expect(extractPhone('WA: 98204 | 11223')).toBe('98204 11223');
         expect(extractPhone('|9820411223|')).toBe('9820411223');
+
+        // OCR may emit the pipe as digit 1 instead of a pipe glyph.
+        expect(extractPhone('+91-96501861821')).toBe('+91-9650186182');
+        expect(extractPhone('WA: 96501861821')).toBe('9650186182');
+        expect(extractPhone('+91-96501861821+918700695618')).toBe('+91-9650186182');
+        expect(extractPhone('+91 9650186182')).toBe('+91 9650186182');
     });
 
     test('worker COMPLETE payloads always carry a normalized lead and validation result', async () => {

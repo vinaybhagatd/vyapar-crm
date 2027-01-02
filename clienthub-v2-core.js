@@ -131,10 +131,17 @@
         return value.replace(/\r\n/g, '\n').split('\n').map((line) => line.trim()).filter(Boolean);
     }
 
+    function repairTrailingPipeDigit(value) {
+        // OCR often renders a trailing "|" separator as the digit "1".
+        // A valid Indian mobile has 10 digits after an optional +91/0 prefix;
+        // drop a lone trailing 1 instead of shifting the last-10 slice.
+        return String(value || '').replace(/(^|[^\d])((?:\+?91|0)?[6-9]\d{9})1(?!\d)/g, '$1$2');
+    }
+
     function normalizePhoneDigits(value) {
         if (typeof value !== 'string' && typeof value !== 'number') return '';
         const raw = String(value);
-        const digits = raw.replace(/\D/g, '');
+        const digits = repairTrailingPipeDigit(raw.replace(/\D/g, ''));
         if (!digits) return '';
         return digits.length > 10 ? digits.slice(-10) : digits;
     }
@@ -193,7 +200,9 @@
             if (digitStream.length < 10) continue;
             if (isGstinOnlyLine(line)) continue;
 
-            const compact = cleaned.replace(/[\s\-().]/g, '').replace(/[^\d+]/g, '');
+            const compact = repairTrailingPipeDigit(
+                cleaned.replace(/[\s\-().]/g, '').replace(/[^\d+]/g, '')
+            );
             const mobileRegex = /(?:\+?91|0)?([6-9]\d{9})(?!\d)/g;
             let rest = compact;
             let matched = false;
