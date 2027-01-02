@@ -35,7 +35,7 @@ and manages customer leads without cloud connectivity or paid OCR APIs.
 | :--- | :--- | :--- |
 | **Frontend UI & Reactivity** | **Alpine.js 3** (`./vendor/alpine.min.js`) + prebuilt Tailwind (`./vendor/tailwind.css`) | Zero-build-step reactive state and mobile-first UI. Both are vendored locally — no CDN at runtime. |
 | **OCR Models** | **PaddleOCR (PP-OCRv4)** exported to ONNX | `./models/det_ppocr_v4.onnx` (≈4.7 MB) and the INT8 QDQ build `./models/rec_ppocr_v4_int8.onnx` (≈37.6 MB, from the 111.6 MB float model). |
-| **Inference Engine** | **ONNX Runtime Web** (`./vendor/ort/ort.min.js`) | Executes the graphs in-browser via WASM. `numThreads = 1`, `executionProviders: ['wasm']`. |
+| **Inference Engine** | **ONNX Runtime Web** (`./vendor/ort/ort.wasm.min.js`) | Plain WASM build (not the JSEP/WebGPU bundle) to keep iOS memory use below jetsam limits. `numThreads = 1`, `executionProviders: ['wasm']`. |
 | **Concurrency** | **Classic Web Worker** (`ocr.worker.js`) | Keeps tensor math and session execution off the main thread. |
 | **Image Conditioning** | `ocr-image-preprocess.js` | DOM-free, deterministic deskew and percentile contrast lift for photographed cards before detection. |
 | **Character Set** | `ocr-character-dict.js` | 6,625 classes: `blank` (0) + 6,623 `ppocr_keys_v1` entries + space (last). |
@@ -117,9 +117,9 @@ both the flat and wrapped shapes are accepted.
 
 - **Logging:** standard `console.log` / `console.error` / `console.warn` only.
 - **Initialization (`INIT`):**
-  - `importScripts(new URL('./vendor/ort/ort.min.js', workerBaseUrl).href)` — the runtime is vendored,
-    never fetched from a CDN. `ort.env.wasm.wasmPaths` points at the same local directory and
-    `ort.env.wasm.numThreads = 1`.
+  - `importScripts(new URL('./vendor/ort/ort.wasm.min.js', workerBaseUrl).href)` - the plain WASM
+    runtime is vendored, never fetched from a CDN. `ort.env.wasm.wasmPaths` points at the same
+    local directory and `ort.env.wasm.numThreads = 1`.
   - Loads `./ocr-character-dict.js` when present and exposes `self.PPOCR_CHARACTER_DICT`; the worker
     keeps a 63-entry ASCII dictionary as a last-resort fallback so unit specs that source-eval the
     worker still run.
@@ -239,7 +239,7 @@ CSV (formula-injection escaped) and JSON.
 └── vendor/
     ├── alpine.min.js
     ├── tailwind.css
-    └── ort/                   # ort.min.js + WASM binaries (.mjs/.wasm)
+    └── ort/                   # ort.wasm.min.js + plain WASM runtime (.mjs/.wasm)
 ```
 
 ### 5.2 Offline Caching Strategy (`sw.js`)

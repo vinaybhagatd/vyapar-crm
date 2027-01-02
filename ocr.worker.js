@@ -7,7 +7,9 @@ const workerBaseUrl = (typeof self.location !== 'undefined' && self.location.pro
     ? `${self.origin}/`
     : self.location.href;
 
-const ortScriptUrl = new URL('./vendor/ort/ort.min.js', workerBaseUrl).href;
+// Plain WASM build: the JSEP bundle pulls in the 29.5 MB WebGPU/WebNN runtime,
+// whose initialization peak (~950 MB in WebKit) triggered iOS jetsam reloads.
+const ortScriptUrl = new URL('./vendor/ort/ort.wasm.min.js', workerBaseUrl).href;
 const wasmBaseUrl = new URL('./vendor/ort/', workerBaseUrl).href;
 
 if (typeof self.ort === 'undefined') {
@@ -100,9 +102,9 @@ const DET_MODEL_PATH = './models/det_ppocr_v4.onnx';
 const REC_MODEL_PATH = './models/rec_ppocr_v4_int8.onnx';
 // Budgets are sized against the payload each phase actually transfers, not guessed.
 // The detector phase also bootstraps the ORT WASM runtime: ORT fetches
-// ort-wasm-simd-threaded.jsep.wasm (~29.5 MB) lazily on the first
+// ort-wasm-simd-threaded.wasm (~14.8 MB) lazily on the first
 // InferenceSession.create, so that phase carries wasm + detector model.
-//   detector phase   29.5 MB wasm + 4.7 MB model = 34.3 MB -> 137 s at the floor
+//   detector phase   14.8 MB wasm + 4.7 MB model = 19.5 MB -> 78 s at the floor
 //   recogniser phase                            = 37.6 MB -> 150 s at the floor
 const INIT_BUDGET_FLOOR_BYTES_PER_SEC = 250000;
 const DET_INIT_TIMEOUT_MS = 180000;
@@ -149,7 +151,7 @@ async function runInitialization() {
 
         // Phase-level progress only: ORT exposes no byte-progress hook, and these
         // messages exist so a slow first load is explainable instead of looking hung.
-        sendStatus('INIT_PROGRESS', 'Loading OCR engine (first run ~34 MB)', { phase: 'detector' });
+        sendStatus('INIT_PROGRESS', 'Loading OCR engine (first run ~20 MB)', { phase: 'detector' });
 
         detSession = await withInitTimeout(ort.InferenceSession.create(detModelUrl, {
             executionProviders: ['wasm']

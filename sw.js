@@ -1,5 +1,5 @@
 // sw.js - Resilient Offline-First Service Worker
-const CACHE_NAME = 'clienthub-v56-cache';
+const CACHE_NAME = 'clienthub-v57-cache';
 const CORE_ASSETS = [
     "./",
     "./index.html",
@@ -12,11 +12,8 @@ const CORE_ASSETS = [
     "./hubspot-tokens.css",
     "./src/styles/tokens.css",
     "./vendor/alpine.min.js",
-    "./vendor/ort/ort-wasm-simd-threaded.asyncify.mjs",
-    "./vendor/ort/ort-wasm-simd-threaded.jsep.mjs",
-    "./vendor/ort/ort-wasm-simd-threaded.jspi.mjs",
     "./vendor/ort/ort-wasm-simd-threaded.mjs",
-    "./vendor/ort/ort.min.js",
+    "./vendor/ort/ort.wasm.min.js",
     "./ocr-review-workflow.js",
     "./ocr.worker.js",
     "./ocr-character-dict.js",
@@ -33,11 +30,9 @@ const CORE_ASSETS = [
     "./voice-capture.js"
 ];
 const HEAVY_ASSETS = [
-    // Only the jsep WASM variant is ever requested by the shipped ORT build.
-    // Precaching the asyncify / jspi / plain variants added 61.4 MB of install
-    // traffic that competed with the worker's own model fetches on a cold load.
-    // They remain in the artifact, so an online runtime fetch still works.
-    "./vendor/ort/ort-wasm-simd-threaded.jsep.wasm",
+    // Only the plain WASM variant requested by ort.wasm.min.js is precached.
+    // The JSEP bundle/runtime is unused and inflated WebKit memory on iOS.
+    "./vendor/ort/ort-wasm-simd-threaded.wasm",
     "./models/det_ppocr_v4.onnx",
     "./models/rec_ppocr_v4_int8.onnx"
 ];

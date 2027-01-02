@@ -10,8 +10,9 @@
 
 ### Runtime bootstrap (`INIT`)
 
-- `importScripts(new URL('./vendor/ort/ort.min.js', workerBaseUrl).href)` — ONNX Runtime is
-  vendored locally; no CDN is used at runtime.
+- `importScripts(new URL('./vendor/ort/ort.wasm.min.js', workerBaseUrl).href)` - the plain WASM
+  ONNX Runtime build is vendored locally; no CDN is used at runtime and the heavy JSEP/WebGPU
+  runtime is not loaded on iOS.
 - `ort.env.wasm.wasmPaths` points at `./vendor/ort/`, `ort.env.wasm.numThreads = 1`.
 - Sessions are created with `{ executionProviders: ['wasm'] }`:
   `./models/det_ppocr_v4.onnx` (30 s budget) and `./models/rec_ppocr_v4_int8.onnx` (120 s budget).

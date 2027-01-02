@@ -1077,6 +1077,127 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('releases the OCR worker on tab leave, review handoff, and reset, then restores it on demand', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInitAware });
+        try {
+            const { page } = app;
+            const buffer = await createCardBuffer(page, 800, 460);
+            const readOcrState = () => page.evaluate(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return {
+                    workerReady: data.workerReady,
+                    hasWorker: Boolean(data._worker),
+                    ocrStatus: data.ocrStatus,
+                    scanBusy: data.scanBusy,
+                    scanSide: data.scanSide,
+                    currentView: data.currentView,
+                    instances: window.__workerInstances
+                };
+            });
+
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+            expect(await readOcrState()).toMatchObject({
+                workerReady: true,
+                hasWorker: true,
+                ocrStatus: 'READY',
+                instances: 1
+            });
+
+            await page.click('#bottom-nav-leads');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === false && !data._worker;
+            }, null, { timeout: 5000 });
+            expect(await readOcrState()).toMatchObject({
+                workerReady: false,
+                hasWorker: false,
+                ocrStatus: 'IDLE',
+                instances: 1
+            });
+
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true && window.__workerInstances === 2;
+            }, null, { timeout: 5000 });
+
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'lifecycle-front.png',
+                mimeType: 'image/png',
+                buffer
+            });
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.scanBusy === false && data.scanSide === 'back' && data.frontText !== '';
+            }, null, { timeout: 5000 });
+            expect(await readOcrState()).toMatchObject({
+                workerReady: true,
+                hasWorker: true,
+                instances: 2
+            });
+
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'lifecycle-back.png',
+                mimeType: 'image/png',
+                buffer
+            });
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.currentView === 'review' && data.workerReady === false && !data._worker;
+            }, null, { timeout: 5000 });
+            expect(await readOcrState()).toMatchObject({
+                workerReady: false,
+                hasWorker: false,
+                currentView: 'review',
+                instances: 2
+            });
+
+            await page.locator('#v2-review-view').getByRole('button', { name: /Back to scan/i }).click();
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.currentView === 'scan' && data.workerReady === true && window.__workerInstances === 3;
+            }, null, { timeout: 5000 });
+
+            await page.evaluate(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                data.resetScan();
+            });
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === false && !data._worker;
+            }, null, { timeout: 5000 });
+            expect(await readOcrState()).toMatchObject({
+                workerReady: false,
+                hasWorker: false,
+                ocrStatus: 'IDLE',
+                instances: 3
+            });
+
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'lifecycle-after-reset.png',
+                mimeType: 'image/png',
+                buffer
+            });
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.scanBusy === false && data.scanSide === 'back' && data.frontText !== '';
+            }, null, { timeout: 5000 });
+            expect(await readOcrState()).toMatchObject({
+                workerReady: true,
+                hasWorker: true,
+                instances: 4
+            });
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
     test('surfaces INIT errors cleanly without unhandled rejections and retries initialization', async ({ browser }) => {
         const app = await openApp(browser, {
             beforeLoad: fakeOcrWorkerInitAware,
@@ -3363,6 +3484,9 @@ test.describe('ClientHub v2 redesign', () => {
         expect(uiJs).toContain('Initializing OCR models...');
         expect(workerJs).toContain("code: 'INIT_FAILED'");
         expect(workerJs).toContain('isInitialized: true');
+        expect(workerJs).toContain("./vendor/ort/ort.wasm.min.js");
+        expect(workerJs).not.toContain("./vendor/ort/ort.min.js");
+        expect(fs.existsSync(path.join(PROJECT_ROOT, 'vendor', 'ort', 'ort.wasm.min.js'))).toBe(true);
         expect(coreJs).toContain("replace(/[lI]/g, '1')");
         expect(coreJs).not.toContain('[lI|]');
         expect(coreJs).toContain('repairTrailingPipeDigit');
@@ -3372,8 +3496,13 @@ test.describe('ClientHub v2 redesign', () => {
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v56-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v57-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
+        expect(swJs).toContain('"./vendor/ort/ort.wasm.min.js"');
+        expect(swJs).toContain('"./vendor/ort/ort-wasm-simd-threaded.mjs"');
+        expect(swJs).toContain('"./vendor/ort/ort-wasm-simd-threaded.wasm"');
+        expect(swJs).not.toContain('./vendor/ort/ort.min.js');
+        expect(swJs).not.toContain('jsep');
     });
 });

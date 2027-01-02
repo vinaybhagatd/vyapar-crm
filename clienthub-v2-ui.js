@@ -503,9 +503,11 @@
                 if (tab === 'leads') {
                     this.currentView = 'leads';
                     this.stopScanCamera();
+                    if (!this.scanBusy) this.disposeOcrWorker();
                 } else if (tab === 'followups') {
                     this.currentView = 'followups';
                     this.stopScanCamera();
+                    if (!this.scanBusy) this.disposeOcrWorker();
                 } else if (tab === 'scan') {
                     this.currentView = 'scan';
                     // Lazily start the OCR engine only when the scanner is opened
@@ -1030,6 +1032,7 @@
                     if (succeeded) this._lastScanFile = null;
                     this.scanBusy = false;
                     this.scanStage = 'capture';
+                    if (this.activeTab !== 'scan') this.disposeOcrWorker();
                 }
             },
 
@@ -1091,6 +1094,7 @@
                             imageData = null;
                             this.scanBusy = false;
                             this.scanStage = 'capture';
+                            if (this.activeTab !== 'scan') this.disposeOcrWorker();
                         }
                     }
                 }
@@ -1402,6 +1406,7 @@
             resetScan() {
                 this.cancelVoiceCapture();
                 this.stopScanCamera();
+                this.disposeOcrWorker();
                 this.frontPreview = '';
                 this.backPreview = '';
                 this.frontText = '';
@@ -1494,6 +1499,9 @@
                 this.currentView = 'review';
                 this.activeTab = 'scan';
                 this.stopScanCamera();
+                // OCR is finished; release the WASM heap before the user spends
+                // time editing the lead on memory-constrained iOS WebKit.
+                this.disposeOcrWorker();
             },
 
             get reviewValidation() {
