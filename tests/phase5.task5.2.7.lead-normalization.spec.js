@@ -243,6 +243,22 @@ test.describe('Phase 5 - Task 5.2.7 Deterministic Lead Normalization', () => {
         });
     });
 
+    test('worker phone extraction treats pipe separators as spacing, not digit 1', () => {
+        const workerCode = fs.readFileSync(WORKER_PATH, 'utf8');
+        const regexMatch = workerCode.match(/const PHONE_CANDIDATE_REGEX = ([^;]+);/);
+        expect(regexMatch).toBeTruthy();
+        const phoneRegex = new Function(`return ${regexMatch[1]};`)();
+        const extractPhone = new Function(
+            'PHONE_CANDIDATE_REGEX',
+            `${extractFunctionSource(workerCode, 'extractPhone')}; return extractPhone;`
+        )(phoneRegex);
+
+        expect(extractPhone('WA: 98765|43210')).toBe('98765 43210');
+        expect(extractPhone('WA: +91 98204|11223')).toBe('+91 98204 11223');
+        expect(extractPhone('WA: 98204 | 11223')).toBe('98204 11223');
+        expect(extractPhone('|9820411223|')).toBe('9820411223');
+    });
+
     test('worker COMPLETE payloads always carry a normalized lead and validation result', async () => {
         const workerCode = fs.readFileSync(WORKER_PATH, 'utf8');
 

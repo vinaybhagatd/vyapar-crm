@@ -41,6 +41,29 @@ test('OCR digit noise & GSTIN & city', () => {
     assert.strictEqual(parsed.city, 'Thane');
 });
 
+test('Pipe separators are never converted to digit 1 in phone extraction', () => {
+    const tight = core.parseIndianVisitingCard('Mob: 98765|43210', '');
+    assert.deepStrictEqual(tight.phones, [{ number: '9876543210', type: 'whatsapp' }]);
+
+    const prefixed = core.parseIndianVisitingCard('WA: +91 98204|11223', '');
+    assert.deepStrictEqual(prefixed.phones, [{ number: '9820411223', type: 'whatsapp' }]);
+
+    const bordered = core.parseIndianVisitingCard('WA: |98204 11223|', '');
+    assert.deepStrictEqual(bordered.phones, [{ number: '9820411223', type: 'whatsapp' }]);
+
+    // OCR letter repairs still work on each side of a pipe separator.
+    const noisy = core.parseIndianVisitingCard('Mob: +91 982O4|ll223', '');
+    assert.deepStrictEqual(noisy.phones, [{ number: '9820411223', type: 'whatsapp' }]);
+
+    // Worker-reported phone values with pipes also pass through extraction intact.
+    const merged = core.mergeOcrLeadIntoCard(
+        core.parseIndianVisitingCard('Asha Rao\nAsha Retail', ''),
+        { phone: '98765|43210' }
+    );
+    assert.deepStrictEqual(merged.phones, [{ number: '9876543210', type: 'whatsapp' }]);
+    assert.strictEqual(core.normalizePhoneDigits('|98765|43210|'), '9876543210');
+});
+
 test('Name vs company vs role separation', () => {
     const parsed = core.parseIndianVisitingCard(
         'Mehta Hardware & Tools Pvt Ltd\nRajesh Mehta\nManaging Director',

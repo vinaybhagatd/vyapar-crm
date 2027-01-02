@@ -673,7 +673,11 @@ function extractPhone(text) {
         return '';
     }
 
-    const matches = text.match(PHONE_CANDIDATE_REGEX);
+    // Pipe glyphs separate columns/groups on visiting cards. Treat them as
+    // spacing so they never become a numeric "1" or cut a number in half.
+    const candidateText = text.replace(/[|｜│¦]/g, ' ').replace(/\s+/g, ' ');
+
+    const matches = candidateText.match(PHONE_CANDIDATE_REGEX);
     if (!matches) {
         return '';
     }

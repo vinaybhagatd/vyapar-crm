@@ -557,6 +557,53 @@ test.describe('ClientHub v2 redesign', () => {
         }
     });
 
+    test('treats pipe separators as spacing instead of phone digit 1 during OCR upload', async ({ browser }) => {
+        const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
+        try {
+            const { page } = app;
+            await page.click('#bottom-nav-scan');
+            await page.waitForFunction(() => {
+                const data = window.Alpine.$data(document.querySelector('#v2-app'));
+                return data && data.workerReady === true;
+            }, null, { timeout: 5000 });
+
+            const ocrText = [
+                'Asha Rao',
+                'Founder',
+                'Asha Retail',
+                'WA: 98765|43210',
+                'asha@asharetail.in'
+            ].join('\n');
+            await page.evaluate((text) => {
+                window.__ocrResult = {
+                    text,
+                    boxes: [],
+                    lead: {
+                        name: 'Asha Rao',
+                        email: 'asha@asharetail.in',
+                        phone: '98765|43210',
+                        company: 'Asha Retail',
+                        rawText: text
+                    }
+                };
+            }, ocrText);
+
+            const buffer = await createCardBuffer(page, 800, 460);
+            await page.setInputFiles('#scan-upload-input', {
+                name: 'pipe-card.png',
+                mimeType: 'image/png',
+                buffer
+            });
+            await expect(page.locator('#scan-continue-btn')).toBeVisible();
+            await page.click('#scan-continue-btn');
+            await expect(page.locator('#v2-review-view')).toBeVisible();
+            await expect(page.locator('#review-phone-0')).toHaveValue('9876543210');
+            app.assertClean();
+        } finally {
+            await app.close();
+        }
+    });
+
     test('shows uploaded card scanning instead of camera and resets between non-duplicate cards', async ({ browser }) => {
         const app = await openApp(browser, { beforeLoad: fakeOcrWorkerInit });
         try {
@@ -3267,13 +3314,15 @@ test.describe('ClientHub v2 redesign', () => {
         expect(uiJs).toContain('Initializing OCR models...');
         expect(workerJs).toContain("code: 'INIT_FAILED'");
         expect(workerJs).toContain('isInitialized: true');
+        expect(coreJs).toContain("replace(/[lI]/g, '1')");
+        expect(coreJs).not.toContain('[lI|]');
         expect(html).toContain('crm-whatsapp-queue.js');
         expect(html).toContain('google-reviews.js');
         expect(html).toContain('clienthub-v2-core.js');
         expect(html).toContain('clienthub-v2-ui.js');
         expect(html).toContain('id="queue-sheet"');
         expect(html).toContain('id="google-reviews-sheet"');
-        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v54-cache';");
+        expect(swJs).toContain("const CACHE_NAME = 'clienthub-v55-cache';");
         expect(swJs).toContain('./crm-whatsapp-queue.js');
         expect(swJs).toContain('./google-reviews.js');
     });

@@ -142,11 +142,12 @@
     function cleanPhoneNoise(line) {
         // Only repair OCR letter noise inside digit-bearing alphanumeric runs.
         // Rewriting words like "Hotline" turns labels into spurious phone digits.
-        return String(line || '').replace(/[0-9OoIl|]+/g, (run) => {
+        // Pipe is a visual separator on cards, never an OCR stand-in for "1".
+        return String(line || '').replace(/[0-9OoIl]+/g, (run) => {
             if (!/\d/.test(run)) return run;
             return run
                 .replace(/[Oo]/g, '0')
-                .replace(/[lI|]/g, '1');
+                .replace(/[lI]/g, '1');
         });
     }
 
