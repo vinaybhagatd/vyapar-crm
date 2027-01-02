@@ -18,6 +18,13 @@ No task is open; choose the next UI/UX slice before writing code. See §Current 
 
 State at session close, 2026-12-19:
 
+- **Confirmed on physical iPhone and Simulated WebKit (2027-01-02):** Commit `6c6ba4d`
+  (`fix(v2): restore plain WASM OCR runtime for iOS memory safety`), tag `v2.17.12`:
+  **"ClientHub worked on iPhone and WebKit is terminating and reloading the page repeatedly issue is fixed."**
+  The plain WASM ORT runtime (`vendor/ort/ort.wasm.min.js`, `ort-wasm-simd-threaded.wasm`),
+  worker disposal on lifecycle/review/reset, and `clienthub-v57-cache` resolved the iOS reload loop.
+  Deployed to GitHub Pages and Netlify production (`https://clienthub-crm.netlify.app/`,
+  deploy `6b38d9758b3b66c3c7514689`, state `ready`).
 - **Latest shipped:** Task 15.4 Google review ID collision fix: generated IDs now combine a
   17-digit millisecond timestamp, a monotonic base-36 sequence and 6 random base-36 characters
   (`review_<stamp>_<seq>_<entropy>`), so rapid same-second adds and batch imports can never
@@ -1178,6 +1185,23 @@ Gate: **64/64**.
   `npx playwright test tests/ --reporter=line` -> **145 passed / 0 failed**.
 - Commit `91add56` (`fix(crm): prevent duplicate Google review IDs`). Not pushed or deployed; site
   remains private under MABS Team SSO.
+
+### 2027-01-02 - iOS WebKit reload loop fixed and confirmed on iPhone
+
+- Commit `6c6ba4d` (`fix(v2): restore plain WASM OCR runtime for iOS memory safety`), tag
+  `v2.17.12`, confirmed working on physical iPhone and simulated WebKit:
+  **"ClientHub worked on iPhone and WebKit is terminating and reloading the page repeatedly issue is fixed."**
+- Root cause: the JSEP/WebGPU ORT bundle loaded the ~29.5 MB JSEP WASM and peaked near 975 MB
+  during OCR session creation on WebKit. `ocr.worker.js` now loads plain `ort.wasm.min.js`
+  (14.8 MB WASM), and `sw.js` precaches the plain runtime under `clienthub-v57-cache`.
+- Worker lifecycle additionally disposes OCR on tab leave, review handoff, and reset; idle memory
+  drops and repeated scans do not accumulate WASM heaps.
+- Verification: `npm test` 104 passed, real corpus 7/7 (18/18 fields); iPhone 13 WebKit local and
+  live upload extracted `9403892313`, `9650186182`, `8700695618` with no reload loop, errors, or
+  JSEP requests.
+- GitHub Pages deploy succeeded (run `53285140726`); Netlify production deploy
+  `6b38d9758b3b66c3c7514689` published from the `6c6ba4d` archive and verified serving
+  `clienthub-v57-cache` / plain WASM on `https://clienthub-crm.netlify.app/`.
 
 ---
 

@@ -475,6 +475,13 @@ something that actually happened in this repository. Do not record speculation.
   docs describe what ships; they must never imply a surviving original plan.
 - Stop and investigate on any failing test. Do not continue into a later task.
 - Update `docs/CLIENTHUB-PROJECT-CONTEXT.md` and this file whenever a lesson or status changes.
+- **iOS WebKit OCR reload loop is fixed (confirmed 2027-01-02):** commit `6c6ba4d`, tag
+  `v2.17.12` — **"ClientHub worked on iPhone and WebKit is terminating and reloading the page
+  repeatedly issue is fixed."** On iOS, load the plain WASM ONNX Runtime
+  (`vendor/ort/ort.wasm.min.js` + `ort-wasm-simd-threaded.wasm`), never the JSEP/WebGPU bundle
+  that spiked memory near 975 MB, and dispose the OCR worker on backgrounding, tab leave, review
+  handoff, and reset. Keep the plain runtime pinned in `ocr.worker.js`, `sw.js`
+  (`clienthub-v57-cache`), and regression tests including `tests/ios-webkit-ocr.spec.js`.
 
 Never embed a PowerShell here-string delimiter
 (@' or '@)
